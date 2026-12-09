@@ -1,0 +1,55 @@
+name: Verify public Roku playback origin
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-origin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify anonymous catalog, MP4 hash and streaming ranges
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, re, time
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          from pathlib import Path
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          http=build_opener(NoRedirect())
+          base="https://diversifiedcompany.github.io/swc-public-forecasts/"
+          expected={x["id"]:x for x in json.loads(Path("approved-media.json").read_text())}
+          for attempt in range(6):
+              try:
+                  with http.open(base+"catalog.json",timeout=20) as r:
+                      assert r.status==200 and r.headers.get_content_type()=="application/json"
+                      rows=json.load(r)["items"]
+                  assert len(rows)==len(expected)>0
+                  for row in rows:
+                      receipt=expected[row["id"]]
+                      url=base+receipt["filename"]
+                      assert row["url"]==url and row["streamFormat"]=="mp4" and row["sha256"]==receipt["sha256"] and row["bytes"]==receipt["bytes"]
+                      with http.open(Request(url,headers={"Range":"bytes=0-4095","Accept-Encoding":"identity"}),timeout=20) as r:
+                          assert r.status==206 and r.headers.get_content_type()=="video/mp4"
+                          assert r.headers.get("Content-Range")==f"bytes 0-4095/{receipt['bytes']}"
+                          head=r.read()
+                          assert len(head)==4096 and head[4:8]==b"ftyp"
+                      with http.open(url,timeout=30) as r:
+                          assert r.status==200 and r.headers.get_content_type()=="video/mp4"
+                          data=r.read(receipt["bytes"]+1)
+                          assert len(data)==receipt["bytes"] and hashlib.sha256(data).hexdigest()==receipt["sha256"]
+                      print("Anonymous MP4 and checksum verified:",row["id"],len(data))
+                  print("Public catalog verified:",base+"catalog.json")
+                  break
+              except Exception as exc:
+                  if attempt==5: raise
+                  print("Origin not ready:",type(exc).__name__,str(exc))
+                  time.sleep(5)
+          PY
