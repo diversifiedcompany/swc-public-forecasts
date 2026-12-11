@@ -1,7 +1,7 @@
 name: Publish verified SWC forecasts
 on:
   push:
-    branches: [main]
+    branches: [main, develop/roku-recording-chronology]
     paths:
       - '*.mp4'
       - approved-media.json
@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -39,11 +40,15 @@ jobs:
               raise ValueError("Invalid approval manifest")
           dest = Path("_site")
           dest.mkdir()
-          items, seen = [], set()
+          items, seen, recorded_by_id = [], set(), {}
           for row in rows:
               name, ident = row["filename"], row["id"]
               if not re.fullmatch(r"[a-zA-Z0-9_-]+[.]mp4",name) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,255}",ident) or ident in seen:
                   raise ValueError("Invalid file or ID")
+              recorded = datetime.strptime(row["recordedAt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+              if recorded.strftime("swc-%Y%m%dT%H%M%SZ") != ident or recorded.strftime("%Y-%m-%dT%H:%M:%SZ") != row["recordedAt"]:
+                  raise ValueError("Recording timestamp does not match stable ID")
+              recorded_by_id[ident] = recorded
               path = Path(name)
               if not path.is_file() or path.is_symlink():
                   raise ValueError("Approved media file missing: "+name)
@@ -54,10 +59,12 @@ jobs:
               published = datetime.fromisoformat(stamp).astimezone(timezone.utc).isoformat().replace("+00:00","Z")
               if datetime.fromisoformat(published.replace("Z","+00:00")) > datetime.now(timezone.utc):
                   raise ValueError("Future publication date")
+              if recorded > datetime.fromisoformat(published.replace("Z","+00:00")):
+                  raise ValueError("Recording timestamp follows publication")
               shutil.copyfile(path,dest/name)
               seen.add(ident)
               items.append({"id":ident,"title":row["title"],"url":"https://diversifiedcompany.github.io/swc-public-forecasts/"+name,"streamFormat":"mp4","publishedAt":published,"sha256":row["sha256"],"bytes":len(data)})
-          items.sort(key=lambda row:(row["publishedAt"],row["id"]),reverse=True)
+          items.sort(key=lambda row:(recorded_by_id[row["id"]],row["id"]),reverse=True)
           (dest/"catalog.json").write_text(json.dumps({"schemaVersion":1,"items":items},indent=2)+"\n")
           (dest/"index.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><title>Stevens Weather Center</title><h1>Stevens Weather Center forecast library</h1><a href="catalog.json">Forecast catalog</a></html>')
           print("Verified approved forecast files:",len(items))
@@ -79,3 +86,38 @@ jobs:
           exit 1
       - uses: actions/deploy-pages@v4
         id: deployment
+  verify-chronology:
+    if: github.ref == 'refs/heads/develop/roku-recording-chronology'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exercise exact Pages generator and verify unchanged public metadata
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, textwrap, urllib.request
+          from pathlib import Path
+          source = Path(".github/workflows/pages.yml").read_text()
+          block = source.split("      - name: Validate approved media and generate public catalog\n", 1)[1].split("      - uses: actions/upload-pages-artifact", 1)[0]
+          script = textwrap.dedent(block.split("python3 - <<'PY'\n", 1)[1].rsplit("          PY", 1)[0])
+          exec(compile(script, "pages-generator", "exec"), {})
+          generated = json.loads(Path("_site/catalog.json").read_text())
+          rows = json.loads(Path("approved-media.json").read_text())
+          expected = sorted(rows, key=lambda r: (r["recordedAt"], r["id"]), reverse=True)
+          assert [r["id"] for r in generated["items"]] == [r["id"] for r in expected]
+          with urllib.request.urlopen("https://diversifiedcompany.github.io/swc-public-forecasts/catalog.json", timeout=30) as response:
+              live = json.load(response)
+          by_id = {r["id"]: r for r in generated["items"]}
+          live_by_id = {r["id"]: r for r in live["items"]}
+          # A concurrent new forecast can make this snapshot stale; fail closed.
+          assert len(by_id) == len(generated["items"]) == len(live_by_id) == len(live["items"])
+          assert by_id == live_by_id, "Public media fields or inventory changed"
+          assert generated["schemaVersion"] == live["schemaVersion"]
+          assert "swc-20261209T171810Z" in by_id
+          print("Verified exact generator, unchanged metadata for", len(by_id), "recordings, and newest recording first.")
+          PY
