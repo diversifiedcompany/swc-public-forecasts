@@ -1,7 +1,7 @@
 name: Publish verified SWC forecasts
 on:
   push:
-    branches: [main, develop/roku-recording-chronology]
+    branches: [main, develop/roku-recording-chronology, develop/roku-chronology-marker]
     paths:
       - '*.mp4'
       - approved-media.json
@@ -65,7 +65,7 @@ jobs:
               seen.add(ident)
               items.append({"id":ident,"title":row["title"],"url":"https://diversifiedcompany.github.io/swc-public-forecasts/"+name,"streamFormat":"mp4","publishedAt":published,"sha256":row["sha256"],"bytes":len(data)})
           items.sort(key=lambda row:(recorded_by_id[row["id"]],row["id"]),reverse=True)
-          (dest/"catalog.json").write_text(json.dumps({"schemaVersion":1,"items":items},indent=2)+"\n")
+          (dest/"catalog.json").write_text(json.dumps({"schemaVersion":1,"order":"recordedAt","items":items},indent=2)+"\n")
           (dest/"index.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><title>Stevens Weather Center</title><h1>Stevens Weather Center forecast library</h1><a href="catalog.json">Forecast catalog</a></html>')
           print("Verified approved forecast files:",len(items))
           PY
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deployment
   verify-chronology:
-    if: github.ref == 'refs/heads/develop/roku-recording-chronology'
+    if: github.ref == 'refs/heads/develop/roku-recording-chronology' || github.ref == 'refs/heads/develop/roku-chronology-marker'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -118,6 +118,7 @@ jobs:
           assert len(by_id) == len(generated["items"]) == len(live_by_id) == len(live["items"])
           assert by_id == live_by_id, "Public media fields or inventory changed"
           assert generated["schemaVersion"] == live["schemaVersion"]
+          assert generated["order"] == "recordedAt"
           assert "swc-20261209T171810Z" in by_id
           print("Verified exact generator, unchanged metadata for", len(by_id), "recordings, and newest recording first.")
           PY
