@@ -146,6 +146,14 @@ def check_plan():
  assert not narrated_warnings_current(selected,selected+[dict(tied,priority=(1,4,1))])
  assert not narrated_warnings_current(selected[:1],selected[:2])
  assert narrated_warnings_current([],[])
+ air=stamp("2026-12-12T16:00:00Z")
+ short=dict(tied,id="a",end=air.isoformat())
+ lasting=[dict(short,id=i,end=(air+dt.timedelta(hours=1)).isoformat()) for i in "bcd"]
+ ordered=select_for_air([short]+lasting,air)
+ assert ordered==lasting+[short] and narrated_warnings_current(ordered,lasting)
+ critical=dict(short,id="z",priority=(1,4,1))
+ assert select_for_air(ordered+[critical],air)[0]==critical
+ assert not narrated_warnings_current(ordered,lasting+[critical])
  print("All hourly scheduling, spoken time, geography, exact narrated warning safety, original theme and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
@@ -180,6 +188,11 @@ def ranked_warnings(rows):
  # Stable tie-break prevents a provider's array order from selecting different
  # equally ranked warnings. Never alter the actual severity/urgency priority.
  return sorted(rows,key=lambda a:(tuple(-n for n in a["priority"]),a["id"]))
+def select_for_air(rows,air):
+ # Keep the full inventory and priority order. Break ties in favor of
+ # alerts valid through the ten-minute admission window plus playback.
+ cutoff=air+dt.timedelta(minutes=20)
+ return sorted(ranked_warnings(rows),key=lambda a:(tuple(-n for n in a["priority"]),stamp(a["end"])<=cutoff))
 def warning_signature(rows):
  return {(a["id"],a["event"],a["area"],stamp(a["end"]),tuple(a["priority"])) for a in ranked_warnings(rows)[:3]}
 def narrated_warnings_current(recorded, active):
@@ -336,7 +349,7 @@ def capture(root,air,key):
   for f in cf.as_completed(fs):
    try:p[fs[f]]=f.result()
    except Exception as e:print("Point held",fs[f],type(e).__name__)
-  a=aa.result();w=ww.result();n=nn.result()
+  a=select_for_air(aa.result(),air);w=ww.result();n=nn.result()
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src,city=None,periods=None,national=None):
