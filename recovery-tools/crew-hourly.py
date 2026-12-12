@@ -84,6 +84,9 @@ def check_plan():
  assert spoken_geo("Santa Fe, NM")=="Santa Fe, New Mexico"
  assert "local time" in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
  assert "indicated valid time" not in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
+ assert drama(dict(comedyClear=False),[dict(temp=25,conditions="Sunny")],dt.datetime(2026,12,12,tzinfo=U),0) is None
+ assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"]=="snow"
+ assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Heavy Snow",day=True)],dt.datetime(2026,12,12,tzinfo=U),0) is None
  assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
  with tempfile.TemporaryDirectory() as d:
   p=pl.Path(d);air=dt.datetime(2026,12,12,10,tzinfo=U)
@@ -116,9 +119,13 @@ def point(pair,air):
  for x in p["periods"]:
   if stamp(x["endTime"])<=max(now(),air):continue
   assert type(x["temperature"]) is int and x["temperatureUnit"]=="F" and -120<x["temperature"]<150
-  rows.append(dict(period=safe(x["name"]),temp=x["temperature"],conditions=safe(x["shortForecast"]),start=x["startTime"],end=x["endTime"],day=x["isDaytime"],wind=safe(x["windDirection"]+" "+x["windSpeed"])))
+  rows.append(dict(period=safe(x["name"]),temp=x["temperature"],conditions=safe(x["shortForecast"]),start=x["startTime"],end=x["endTime"],day=x["isDaytime"],detail=safe(x["detailedForecast"],3000),wind=safe(x["windDirection"]+" "+x["windSpeed"])))
  assert len(rows)>=6 and stamp(rows[0]["start"])<=air<stamp(rows[0]["end"])
- return dict(city=city,issue=issue.isoformat(),source=u,periods=rows)
+ try:
+  local=get("https://api.weather.gov/alerts/active?status=actual&point="+coord,2000000,60)
+  clear=local["type"]=="FeatureCollection" and not (local.get("pagination") or {}).get("next") and local["features"]==[]
+ except Exception:clear=False
+ return dict(city=city,issue=issue.isoformat(),source=u,periods=rows,comedyClear=clear)
 def alerts():
  j=get("https://api.weather.gov/alerts/active?status=actual",12000000,60)
  assert j["type"]=="FeatureCollection" and not (j.get("pagination") or {}).get("next")
@@ -144,7 +151,7 @@ def world(air):
    x=min(p["timeseries"],key=lambda a:abs((stamp(a["time"])-air).total_seconds()))
    assert abs((stamp(x["time"])-air).total_seconds())<=7200
    t=x["data"]["instant"]["details"]["air_temperature"];assert -100<t<70
-   rows.append(dict(city=name,temp=round(t*9/5+32),valid=x["time"],issue=issue.isoformat(),source="MET Norway via SWC (CC BY 4.0)"))
+   rows.append(dict(city=name,lat=lat,lon=lon,temp=round(t*9/5+32),valid=x["time"],issue=issue.isoformat(),source="MET Norway via SWC (CC BY 4.0)"))
   except Exception as e:print("World point held",name,type(e).__name__)
  assert len(rows)>=2
  return rows
@@ -173,6 +180,23 @@ def spoken_geo(s):
  states={"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","DC":"District of Columbia"}
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
+DRAMA={
+ "snow":("Snow Devil", "snow", ("The Snow Devil has declared a national emergency for abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding an emergency meeting.")),
+ "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
+ "sun":("Lady Sunshine","sun",("Lady Sunshine has arrived to save civilization from the tyranny of gloomy windows. The clouds are requesting a recount.", "Lady Sunshine is planning a victory parade so spectacular the sunglasses industry is declaring a holiday.", "Lady Sunshine has entered the building. The clouds have called an emergency meeting of their fictional parliament.")),
+ "heat":("Heat Tyrant","heat",("The Heat Tyrant is plotting the end of civilization as we know it, starting with the ice in my glass.", "The Heat Tyrant has demanded the throne beside the freezer. The ice cubes are organizing a rebellion.", "The Heat Tyrant is threatening the entire popsicle economy. The freezer has requested diplomatic immunity."))
+}
+def drama(city,periods,air,desk):
+ if not city.get("comedyClear") or not periods:return None
+ for q in periods:
+  if not 15<=q["temp"]<=90:return None
+  if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
+  if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
+ q=periods[-1];c=q["conditions"].lower()
+ kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "sun" if "sunny" in c or "clear" in c and q["day"] else None
+ if kind is None:return None
+ name,asset,bits=DRAMA[kind]
+ return dict(name=name,asset=asset,text=bits[(int(air.timestamp()//3600)+desk)%len(bits)])
 def capture(root,air,key):
  t=now().replace(microsecond=0)
  p=requested_plan(root.parent,air,t)
@@ -189,15 +213,15 @@ def capture(root,air,key):
   a=aa.result();w=ww.result();n=nn.result()
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
- def report(i,lines,script,src):
-  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5))
+ def report(i,lines,script,src,city=None,periods=None):
+  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=drama(city,periods,air,i) if i<3 and city else None))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Let's start in Chicago with your {spoken_time(air)} Central weather update. "+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service")
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Let's start in Chicago with your {spoken_time(air)} Central weather update. "+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
   closing="Keep that in mind when making your plans over the next few days." if i==1 else "There is still time for that outlook to change, so check back as we get closer."
-  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service")
+  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
  chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
@@ -229,11 +253,23 @@ def render(root,index,out,models):
  portrait=out/"portrait.jpg";portrait.write_bytes(raw)
  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
  intro,rate=tts.create(d["intro"],voice=d["voice"],lang=d["lang"],speed=1.0)
- body,body_rate=tts.create(d["script"],voice=d["voice"],lang=d["lang"],speed=1.0)
- assert rate==body_rate==24000
- intro=np.asarray(intro,dtype=np.float32);body=np.asarray(body,dtype=np.float32)
- assert len(intro)>2*rate and np.max(np.abs(intro))>.02 and np.max(np.abs(body))>.02
- audio=np.concatenate((intro,np.zeros(rate//5,dtype=np.float32),body))
+ assert rate==24000
+ intro=np.asarray(intro,dtype=np.float32)
+ assert len(intro)>2*rate and np.max(np.abs(intro))>.02
+ # Separate complete sentences into actual speech cues, never arbitrary visual timers.
+ sentences=re.split(r"(?<=[.!?])\s+(?=[A-Z])",d["script"])
+ chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
+ for i,phrase in enumerate(sentences):
+  body,body_rate=tts.create(phrase,voice=d["voice"],lang=d["lang"],speed=1.0)
+  body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
+  start=sum(len(x) for x in chunks)/rate
+  chunks.append(np.zeros(rate//5,dtype=np.float32));chunks.append(body)
+  cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
+ if d.get("drama"):
+  body,body_rate=tts.create(d["drama"]["text"],voice=d["voice"],lang=d["lang"],speed=1.0)
+  body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
+  chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
+ audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
  duration=len(audio)/rate;assert 8<duration<150
  speech=out/"speech.wav";sf.write(speech,intro,rate)
@@ -261,38 +297,89 @@ def render(root,index,out,models):
  assert d["serious"] or np.sqrt(np.mean(bed**2))>.005
  mix=np.clip(audio*.88+bed,-.98,.98)
  sf.write(out/"mix.wav",mix,rate)
- im=Image.new("RGB",(1280,720),"#102b46");dr=ImageDraw.Draw(im)
- def font(s,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",s)
- def wrapped(s,width,size):
-  lines=[];line=""
-  for w in s.split():
-   test=(line+" "+w).strip()
-   if line and dr.textlength(test,font=font(size))>width:lines.append(line);line=w
-   else:line=test
-  if line:lines.append(line)
-  return lines
- dr.rectangle((0,0,1280,105),fill="#081a2c");dr.text((30,22),"STEVENS WEATHER CENTER",font=font(34,True),fill="white");dr.text((31,65),j["label"]+"  |  "+d["title"].upper(),font=font(21),fill="#87d9ff")
- dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
  from PIL import ImageOps
- with Image.open(portrait) as original:
-  still=ImageOps.contain(original.convert("RGB"),(500,450),Image.Resampling.LANCZOS)
-  im.paste(still,(23+(500-still.width)//2,121+(450-still.height)//2))
- y=145
- for line in d["lines"]:
-  for s in wrapped(line,690,22):
-   assert y<605,"Forecast text overflow"
-   dr.text((550,y),s,font=font(22),fill="white");y+=29
-  y+=10
- dr.rectangle((20,575,526,625),fill="#081a2c");dr.text((35,585),d["name"],font=font(29,True),fill="white")
- dr.rectangle((0,640,1280,720),fill="#081a2c")
- dr.text((30,650),"RECORDED "+fmt(stamp(j["capturedAt"]))+" | OFFICIAL WEATHER SOURCES",font=font(22,True),fill="#ffd397")
- dr.text((30,686),d["source"]+" | AI presenter | weather.gov",font=font(18),fill="#d5ecff")
- plate=out/"plate.png";im.save(plate)
- # Standard newsroom CPU format: animated introduction, then voiced forecast card; no falsely lip-synced loop.
+ import io,math,cairosvg
+ def font(size,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",size)
+ def project(lon,lat,world):
+  r=math.pi/180
+  if world:
+   m=math.sqrt(3)/2;theta=math.asin(m*math.sin(lat*r));t2=theta*theta;t6=t2*t2*t2
+   x=1000*lon*r*math.cos(theta)/(m*(1.340264-3*.081106*t2+t6*(7*.000893+9*.003796*t2)))
+   y=1000*(-theta*(1.340264-.081106*t2+t6*(.000893+.003796*t2)))
+   return (x+2780)/5560,(y+1390)/2780
+  p1,p2=29.5*r,45.5*r;n=(math.sin(p1)+math.sin(p2))/2;c=math.cos(p1)**2+2*n*math.sin(p1);rho0=math.sqrt(c-2*n*math.sin(37.5*r))/n
+  rho=math.sqrt(c-2*n*math.sin(lat*r))/n;theta=n*(lon+96)*r
+  return (1000*rho*math.sin(theta)+399)/784,(1000*(rho*math.cos(theta)-rho0)+277)/514
+ def fit(dr,xy,text,width,size,color="white",bold=False):
+  while size>14 and dr.textlength(text,font=font(size,bold))>width:size-=1
+  dr.text(xy,text,font=font(size,bold),fill=color)
+ points=[]
+ if index<3 or index==6:
+  city=d["lines"][0] if index<3 else "Boston"
+  if city in CITIES:
+   lat,lon=map(float,CITIES[city].split(","));points=[(city,lat,lon)]
+ elif index==3:
+  for row in d["lines"]:
+   city=row.split(":")[0]
+   if city in CITIES:
+    lat,lon=map(float,CITIES[city].split(","));points.append((city,lat,lon))
+ elif index==4:points=[(x["city"],x["lat"],x["lon"]) for x in j["world"]]
+ isworld=index==4
+ mapfile=pl.Path(__file__).parent/"maps"/("villain-world.svg" if isworld else "villain-us.svg")
+ mw,mh=(470,235) if isworld else (470,308)
+ mapimg=Image.open(io.BytesIO(cairosvg.svg2png(url=str(mapfile),output_width=mw,output_height=mh))).convert("RGB") if points else None
+ def plate(kind,idx,path):
+  im=Image.new("RGB",(1280,720),"#102b46");dr=ImageDraw.Draw(im)
+  dr.rectangle((0,0,1280,105),fill="#081a2c");fit(dr,(30,22),"STEVENS WEATHER CENTER",1200,34,bold=True);fit(dr,(31,65),j["label"]+"  |  "+d["title"].upper(),1200,21,"#87d9ff")
+  dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
+  if kind=="drama":
+   art=d["drama"]
+   raw=get("https://stevensweathercenter.com/characters/"+art["asset"]+".webp",3000000,86400,True)
+   with Image.open(io.BytesIO(raw)) as original:
+    picture=ImageOps.contain(original.convert("RGBA"),(490,410))
+    im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
+   fit(dr,(40,540),art["name"].upper()+"  |  WEATHER DRAMA",465,22,"#ffcf98",True)
+  elif mapimg:
+   mx,my=38,190;im.paste(mapimg,(mx,my))
+   for city,lat,lon in points:
+    u,v=project(lon,lat,isworld)
+    if 0<=u<=1 and 0<=v<=1:
+     px,py=mx+u*mw,my+v*mh
+     dr.ellipse((px-7,py-7,px+7,py+7),fill="#ffcf6c",outline="#071827",width=2)
+     fit(dr,(max(mx,min(px+10,mx+mw-100)),max(my,py-20)),city,100,15,"white",True)
+   fit(dr,(40,545),"FORECAST LOCATIONS  |  NOT RADAR",465,18,"#87d9ff")
+  else:
+   fit(dr,(40,210),"OFFICIAL WEATHER ALERTS" if index==5 else "WEATHER OUTLOOK",465,25,"#ffcf98",True)
+   fit(dr,(40,265),"National Weather Service" if index==5 else d["title"],465,22)
+  dr.rectangle((20,575,526,625),fill="#081a2c");fit(dr,(35,585),d["name"],470,29,bold=True)
+  lines=d["lines"];y=135
+  active=min(idx,len(lines)-1)
+  # Highlight the row corresponding to the spoken forecast when its text is present.
+  if kind=="forecast":
+   phrase=sentences[idx].lower()
+   for k,line in enumerate(lines):
+    label=line.split(":")[0].split(" | ")[0].lower()
+    if len(label)>2 and label in phrase:active=k;break
+  for k,line in enumerate(lines):
+   dr.rounded_rectangle((540,y,1255,y+61),radius=8,fill="#235c80" if kind=="forecast" and k==active else "#122b43")
+   fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
+   assert y<=620
+  dr.rectangle((0,640,1280,720),fill="#081a2c")
+  fit(dr,(30,650),"RECORDED "+fmt(stamp(j["capturedAt"]))+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
+  fit(dr,(30,686),d["source"]+" | AI presenter",1200,18,"#d5ecff")
+  im.save(path)
+  return path
+ listing=out/"plates.txt";entries=[]
+ for i,(kind,idx,seconds) in enumerate(cues):
+  frame=plate(kind,idx,out/f"plate-{i:03}.png")
+  entries.extend([f"file '{frame.resolve()}'",f"duration {seconds:.6f}"])
+ entries.append(f"file '{frame.resolve()}'");listing.write_text("\n".join(entries)+"\n")
+ bg=out/"plates.mp4"
+ call(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i",listing,"-vf","fps=25,format=yuv420p","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast",bg])
  final=out/"segment.mp4"
- call(["ffmpeg","-nostdin","-v","error","-y","-loop","1","-framerate","25","-i",plate,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex","[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass,format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
+ call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-and-narrated-forecast",bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),comedy=bool(d.get("drama")),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
