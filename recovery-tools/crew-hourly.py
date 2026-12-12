@@ -22,9 +22,9 @@ TENS=("","","twenty","thirty","forty","fifty")
 def number_word(n):
  if n<20:return NUMBERS[n]
  return TENS[n//10]+(" "+NUMBERS[n%10] if n%10 else "")
-def spoken_time(t):
+def spoken_time(t,zone=CT):
  # Fully spelled-out times avoid the neural model reading AM as the word "am".
- local=t.astimezone(CT)
+ local=t.astimezone(zone)
  hour=number_word(local.hour%12 or 12)
  minute=local.minute
  minute_text=(" oh "+number_word(minute) if minute<10 else " "+number_word(minute)) if minute else " o'clock"
@@ -40,7 +40,7 @@ def target(t):
  return air,key,label
 def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
- valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=2700) if not capture else (1200<=delta<=2700)
+ valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=900) if not capture else (300<=delta<=900)
  assert valid,"Outside authorized hourly production window"
  assert air.astimezone(CT).hour not in (6,12,18),"Reserved flagship slot"
 def requested_plan(root,air,t=None):
@@ -49,12 +49,12 @@ def requested_plan(root,air,t=None):
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  delta=(air-t).total_seconds()
  late=-480<=delta<=0
- eligible=air.minute==air.second==air.microsecond==0 and local.hour not in (6,12,18) and (late or 1200<=delta<=2700) and not (root/"recovery"/key).exists()
+ eligible=air.minute==air.second==air.microsecond==0 and local.hour not in (6,12,18) and (late or 300<=delta<=900) and not (root/"recovery"/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=local.strftime("%I %p CENTRAL").lstrip("0"),late=late)
 def plan(root,t=None):
  t=t or now()
  air,key,label=target(t)
- eligible=15<=t.minute<=39 and air.astimezone(CT).hour not in (6,12,18) and not (root/"recovery"/key).exists()
+ eligible=45<=t.minute<=54 and air.astimezone(CT).hour not in (6,12,18) and not (root/"recovery"/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=label)
 def check_plan():
  # Independent time-window, weekday, midnight, DST and duplicate tests.
@@ -62,13 +62,13 @@ def check_plan():
  with tempfile.TemporaryDirectory() as d:
   p=pl.Path(d)
   for hour in range(24):
-   t=dt.datetime(2026,12,12,hour,20,tzinfo=U)
+   t=dt.datetime(2026,12,12,hour,47,tzinfo=U)
    q=plan(p,t);a=stamp(q["airAt"])
-   assert (a-t).total_seconds()==2400
+   assert (a-t).total_seconds()==780
    assert q["eligible"]==(a.astimezone(CT).hour not in (6,12,18))
   assert not plan(p,dt.datetime(2026,12,12,9,10,tzinfo=U))["eligible"]
-  assert not plan(p,dt.datetime(2026,12,12,9,40,tzinfo=U))["eligible"]
-  t=dt.datetime(2026,12,12,9,20,tzinfo=U);q=plan(p,t)
+  assert not plan(p,dt.datetime(2026,12,12,9,55,tzinfo=U))["eligible"]
+  t=dt.datetime(2026,12,12,9,47,tzinfo=U);q=plan(p,t)
   assert q["slot"]=="2026-12-12-04" and q["eligible"]
   (p/"recovery"/q["slot"]).mkdir(parents=True)
   assert not plan(p,t)["eligible"]
@@ -82,11 +82,15 @@ def check_plan():
  assert spoken_time(dt.datetime(2026,12,13,1,30,tzinfo=U))=="seven thirty in the evening"
  assert spoken_geo("10 NM from Chicago, IL")=="10 nautical miles from Chicago, Illinois"
  assert spoken_geo("Santa Fe, NM")=="Santa Fe, New Mexico"
+ assert "local time" in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
+ assert "indicated valid time" not in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
+ assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
  with tempfile.TemporaryDirectory() as d:
   p=pl.Path(d);air=dt.datetime(2026,12,12,10,tzinfo=U)
   assert requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]
   assert not requested_plan(p,air,air+dt.timedelta(minutes=9))["eligible"]
-  assert requested_plan(p,air,air-dt.timedelta(minutes=30))["eligible"]
+  assert requested_plan(p,air,air-dt.timedelta(minutes=12))["eligible"]
+  assert not requested_plan(p,air,air-dt.timedelta(minutes=30))["eligible"]
   (p/"recovery"/"2026-12-12-04").mkdir(parents=True)
   assert not requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]
  print("All hourly scheduling, spoken time, geography and nonduplication tests passed.")
@@ -148,7 +152,14 @@ def tropical():
  j=get("https://www.nhc.noaa.gov/CurrentStorms.json");rows=j["activeStorms"];assert isinstance(rows,list)
  for x in rows:assert -300<=(now()-stamp(x["lastUpdate"])).total_seconds()<=43200
  return rows
-def words(p):return f"{p['period']}: {p['conditions'].lower()}, with a forecast {'high' if p['day'] else 'low'} of {p['temp']} degrees Fahrenheit."
+def words(p):
+ return f"{p['period']}, expect {p['conditions'].lower()}, with a {'high' if p['day'] else 'low'} around {p['temp']} degrees."
+def world_words(x):
+ zone=ZoneInfo({'London':'Europe/London','Tokyo':'Asia/Tokyo','Sydney':'Australia/Sydney'}[x['city']])
+ return f"In {x['city']}, we're expecting about {x['temp']} degrees Fahrenheit around {spoken_time(stamp(x['valid']),zone)} local time."
+def alert_words(rows):
+ if not rows:return "The National Weather Service had no matching weather warnings, watches or advisories in this report. Keep checking your local forecast."
+ return "Here are some of the weather alerts we're watching across the country. "+" ".join(f"A {x['event'].lower()} is in effect for areas including {spoken_geo(x['area'].split(';')[0].strip())}. It is scheduled to expire at {spoken_time(stamp(x['end']))}, Central Time." for x in rows[:3])+" If you're in an affected area, check the latest instructions from your local weather office at weather dot gov. Other warnings, watches and advisories may also be in effect."
 DIRECTIONS={"N":"north","NE":"northeast","E":"east","SE":"southeast","S":"south","SW":"southwest","W":"west","NW":"northwest","NNE":"north northeast","ENE":"east northeast","ESE":"east southeast","SSE":"south southeast","SSW":"south southwest","WSW":"west southwest","WNW":"west northwest","NNW":"north northwest"}
 def detailed_words(p):
  text=words(p)
@@ -179,27 +190,27 @@ def capture(root,air,key):
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src):
-  d=DESKS[i];intro=f"I'm {d[1]}. Here is your {d[4].lower()}.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5))
+  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Here is your weather update for {spoken_time(air)}, Central Time. Recorded at {spoken_time(t)}. Chicago. "+ " ".join(detailed_words(q) for q in v)+" These are forecast periods, not thermometer readings. Check the local forecast for changes during the day.","National Weather Service")
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Let's start in Chicago with your {spoken_time(air)} Central weather update. "+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service")
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
-  closing="Conditions can change from one forecast period to the next." if i==1 else "Forecast confidence generally decreases farther into the outlook, so check back for updates."
-  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service")
+  closing="Keep that in mind when making your plans over the next few days." if i==1 else "There is still time for that outlook to change, so check back as we get closer."
+  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service")
  chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
- comparison=f"Among these selected forecast points, {warm['city']} is forecast to reach {warm['periods'][0]['temp']} degrees during its applicable period, compared with {cold['periods'][0]['temp']} in {cold['city']}."
+ comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
  report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points")
- report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Here are selected international model temperatures, not observations. "+ " ".join(f"In {x['city']}, the forecast model temperature is {x['temp']} degrees Fahrenheit for the indicated valid time." for x in w)+" These snapshots represent different regions of the world. They are model estimates, so follow the local meteorological service for conditions and official warnings.","MET Norway via SWC (CC BY 4.0)")
+ report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
  def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
- report(5,[x["event"]+" | "+x["area"].split(";")[0].strip() for x in top]+["Selected active alerts; full instructions at weather.gov"],"The National Weather Service alert feed "+("reports "+str(len(a))+" matching active products. "+ " ".join(x["event"]+" in areas including "+area_first(x)+". This alert is scheduled to expire at "+spoken_time(stamp(x["end"]))+", Central Time." for x in top) if a else "returned no qualifying products at recording time. This is not an all-clear.")+" These are selected alerts, not the complete warning footprint. Follow local official instructions at weather dot gov, and never use a recorded forecast as an all-clear.","National Weather Service active alerts")
+ report(5,[x["event"]+" | "+x["area"].split(";")[0].strip() for x in top]+["Selected active alerts; full instructions at weather.gov"],alert_words(a),"National Weather Service active alerts")
  b=p["Boston"];v=b["periods"][:3]
  if n:
   ts="The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in n[:4])+". See the latest official advisories."
- else:ts="The National Hurricane Center feed reports no active storms at recording time."
+ else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service")
  j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
@@ -262,9 +273,10 @@ def render(root,index,out,models):
   return lines
  dr.rectangle((0,0,1280,105),fill="#081a2c");dr.text((30,22),"STEVENS WEATHER CENTER",font=font(34,True),fill="white");dr.text((31,65),j["label"]+"  |  "+d["title"].upper(),font=font(21),fill="#87d9ff")
  dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
- dr.text((45,275),"SWC WEATHER DESK",font=font(29,True),fill="#87d9ff")
- dr.text((45,325),"Narrated forecast",font=font(28),fill="white")
- dr.text((45,375),j["label"],font=font(24),fill="white")
+ from PIL import ImageOps
+ with Image.open(portrait) as original:
+  still=ImageOps.contain(original.convert("RGB"),(500,450),Image.Resampling.LANCZOS)
+  im.paste(still,(23+(500-still.width)//2,121+(450-still.height)//2))
  y=145
  for line in d["lines"]:
   for s in wrapped(line,690,22):
