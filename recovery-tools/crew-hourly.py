@@ -386,6 +386,43 @@ def narration_bed_target(voice_rms):
  # Target roughly 18 dB below speech; at most 15 dB below quiet narration.
  return min(.045,max(.025,voice_rms*10**(-18/20)),voice_rms*10**(-15/20))
 
+def desk_render_digest(j,index):
+ """Bind reused segment to every snapshot input consumed by the renderer.
+ A selective refresh must keep unchanged desks' original capture times.
+ """
+ d=j["reports"][index]
+ at=d.get("capturedAt",j["capturedAt"])
+ assert stamp(j["capturedAt"])<=stamp(at), "Desk capture precedes original edition"
+ payload=dict(version=1,edition=j["id"],slot=j["slot"],airAt=j["airAt"],
+              label=j["label"],capturedAt=at,index=index,report=d)
+ if index==4:payload["world"]=j["world"]
+ return hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()).hexdigest()
+
+def verify_desk_render(j,index,r):
+ d=j["reports"][index]
+ assert r["reportSha256"]==desk_render_digest(j,index),"Desk report changed; render required"
+ assert r["reportCapturedAt"]==d.get("capturedAt",j["capturedAt"]),"Incorrect desk capture time"
+ assert stamp(r["reportCapturedAt"])<=now()+dt.timedelta(seconds=10),"Future desk capture"
+
+def test_desk_render_digest():
+ import copy
+ j=dict(id="swc-test",slot="2026-12-12-14",airAt="2026-12-12T20:00:00Z",label="2 PM CENTRAL",
+        capturedAt="2026-12-12T19:45:00Z",reports=[dict(id=str(i),script="original",voice="v") for i in range(7)],
+        world=[dict(city="Tokyo",lat=35,lon=139)])
+ old=[desk_render_digest(j,i) for i in range(7)]
+ k=copy.deepcopy(j);k["reports"][5].update(script="corrected warning",capturedAt="2026-12-12T19:49:00Z")
+ assert [i for i in range(7) if desk_render_digest(k,i)!=old[i]]==[5]
+ k=copy.deepcopy(j);k["world"][0]["lat"]=36
+ assert [i for i in range(7) if desk_render_digest(k,i)!=old[i]]==[4]
+ k=copy.deepcopy(j);k["reports"][0]["drama"]={"text":"changed"}
+ assert desk_render_digest(k,0)!=old[0]
+ k=copy.deepcopy(j);k["airAt"]="2026-12-12T21:00:00Z"
+ assert all(desk_render_digest(k,i)!=old[i] for i in range(7))
+ k=copy.deepcopy(j);k["reports"][6]["capturedAt"]="2026-12-12T19:50:00Z"
+ assert desk_render_digest(k,6)!=old[6]
+ assert desk_render_digest(j,0)!=desk_render_digest(j,1)
+ print("Selective-refresh digest isolation checks passed")
+
 def render(root,index,out,models):
  import numpy as np, soundfile as sf, torch, cv2
  from PIL import Image,ImageDraw,ImageFont
@@ -546,7 +583,7 @@ def render(root,index,out,models):
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
   dr.rectangle((0,640,1280,720),fill="#081a2c")
-  fit(dr,(30,650),"RECORDED "+fmt(stamp(j["capturedAt"]))+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
+  fit(dr,(30,650),"RECORDED "+fmt(stamp(d.get("capturedAt",j["capturedAt"])))+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
   fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
   im.save(path)
   return path
@@ -560,7 +597,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],reportSha256=desk_render_digest(j,index),reportCapturedAt=d.get("capturedAt",j["capturedAt"]),duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
@@ -598,8 +635,9 @@ def hourly_opening(out):
  return v,receipt
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
- for d in j["reports"]:
+ for index,d in enumerate(j["reports"]):
   p=segments/d["id"];r=json.loads((p/"receipt.json").read_text());v=p/"segment.mp4"
+  verify_desk_render(j,index,r)
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
   assert r["sha256"]==sha(v) and r["bytes"]==v.stat().st_size
   rs.append(r)
@@ -631,7 +669,7 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan()
+ elif mode=="test":check_plan();test_desk_render_digest()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:
