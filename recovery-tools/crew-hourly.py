@@ -97,8 +97,15 @@ def check_plan():
  assert editorial_drama(0,air,dict(clear_city,comedyClear=False),[safe_period]) is None
  assert editorial_drama(5,air,clear_city,[safe_period]) is None
  assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
- assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="Chicago: "+words(safe_period)
+ assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="In Chicago, "+words(safe_period)
  assert editorial_drama(6,air) is None
+ assert condition_copy("Partly Sunny")=="we'll see some sunshine between the clouds"
+ assert condition_copy("Chance Light Rain")=="there's a chance of light rain"
+ assert condition_copy("Rain Showers Likely")=="rain showers are likely"
+ assert condition_copy("Mostly Sunny then Chance Thunderstorms")=="we'll see plenty of sunshine, then there's a chance of thunderstorms"
+ assert words(safe_period)=="On Sunday, we'll see some sunshine between the clouds, and temperatures should reach about 42 degrees."
+ assert "The wind will be coming from the west at 5 miles per hour." in detailed_words(safe_period)
+ assert "partly sunny" not in words(safe_period).lower()
  for level in (.06,.12,.25,.5):
   bed_level=narration_bed_target(level)
   assert .005<bed_level<=level*.18 and bed_level<=.045
@@ -192,8 +199,36 @@ def tropical():
  j=get("https://www.nhc.noaa.gov/CurrentStorms.json");rows=j["activeStorms"];assert isinstance(rows,list)
  for x in rows:assert -300<=(now()-stamp(x["lastUpdate"])).total_seconds()<=43200
  return rows
+def condition_copy(raw):
+ # Spoken weather is prose, not a recitation of the abbreviated map legend.
+ c=" ".join(raw.lower().split()).rstrip(".")
+ parts=re.split(r"\s+(?:then|followed by)\s+",c,maxsplit=1)
+ if len(parts)==2:return condition_copy(parts[0])+", then "+condition_copy(parts[1])
+ m=re.match(r"^(slight chance|chance|possibility of)\s+(?:of\s+)?(.+)$",c)
+ if m:return "there's a "+("slight chance" if m[1]=="slight chance" else "chance")+" of "+m[2]
+ m=re.match(r"^(.+?)\s+likely(?:\s+(.*))?$",c)
+ if m:return m[1]+(" are likely" if m[1].endswith(("showers","storms","flurries")) else " is likely")+(" "+m[2] if m[2] else "")
+ skies={"sunny":"the sun will be out","mostly sunny":"we'll see plenty of sunshine","partly sunny":"we'll see some sunshine between the clouds","partly cloudy":"we'll have a mix of clouds and clear skies","mostly cloudy":"clouds will cover most of the sky","cloudy":"clouds will fill the sky","clear":"the skies should stay clear","mostly clear":"the skies should be mostly clear","overcast":"we'll have an overcast sky"}
+ for key,value in skies.items():
+  if c==key:return value
+  if c.startswith(key+" "):
+   tail=c[len(key):].strip()
+   if tail.startswith("and ") or tail.startswith("with "):return value+", and "+condition_copy(tail.split(" ",1)[1])
+   if tail.startswith("becoming "):return value+", becoming "+tail[9:]
+ if c=="windy":return "the wind will pick up"
+ if c.startswith(("isolated ","scattered ","numerous ","widespread ")):
+  return c+(" are possible" if c.endswith(("showers","storms","flurries")) else " is possible")
+ return "we're looking at "+c
+
 def words(p):
- return f"{p['period']}, expect {p['conditions'].lower()}, with a {'high' if p['day'] else 'low'} around {p['temp']} degrees."
+ label=p["period"].strip();lower=label.lower()
+ when=label.capitalize() if lower in ("today","tonight","this morning","this afternoon","this evening","overnight") else ("On "+label)
+ temp=p["temp"]
+ number=("minus "+str(abs(temp))) if temp<0 else str(temp)
+ phrase=condition_copy(p["conditions"])
+ # One complete natural sentence, so character cue anchors remain exact.
+ end=("temperatures should reach about "+number+" degrees") if p["day"] else ("temperatures should drop to around "+number+" degrees")
+ return when+", "+phrase+", and "+end+"."
 def world_words(x):
  zone=ZoneInfo({'London':'Europe/London','Tokyo':'Asia/Tokyo','Sydney':'Australia/Sydney'}[x['city']])
  return f"In {x['city']}, we're expecting about {x['temp']} degrees Fahrenheit around {spoken_time(stamp(x['valid']),zone)} local time."
@@ -205,7 +240,8 @@ def detailed_words(p):
  text=words(p)
  if p.get("wind"):
   direction,_,speed=p["wind"].partition(" ")
-  text+=" Wind from the "+DIRECTIONS.get(direction,direction.lower())+", "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
+  if direction.lower()=="calm":text+=" The wind should stay calm."
+  else:text+=" The wind will be coming from the "+DIRECTIONS.get(direction,direction.lower())+" at "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
  return text
 def short_line(p):
  return f"{p['period']}: {p['temp']} F | {p['conditions']}"
@@ -248,7 +284,7 @@ def editorial_drama(index,air,city=None,periods=None,national=None):
   for q in ps:
    bit=drama(s,[q],air,index)
    if bit:
-    return dict(bit,anchor=(s["city"]+": " if national is not None else "")+words(q))
+    return dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q))
  return None
 
 def approved_logo_bytes():
@@ -285,7 +321,7 @@ def capture(root,air,key):
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
  comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
- report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
+ report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join("In "+c["city"]+", "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
  report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
  def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
@@ -329,7 +365,7 @@ def render(root,index,out,models):
   anchor=bit.get("anchor")
   drama_after=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
   if drama_after is None:bit=None
-  elif index in (0,1,2,6) and drama_after+1<len(sentences) and sentences[drama_after+1].startswith("Wind from the "):drama_after+=1
+  elif index in (0,1,2,6) and drama_after+1<len(sentences) and sentences[drama_after+1].startswith("The wind "):drama_after+=1
  for i,phrase in enumerate(sentences):
   body,body_rate=tts.create(phrase,voice=d["voice"],lang=d["lang"],speed=1.0)
   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
