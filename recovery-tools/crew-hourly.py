@@ -42,9 +42,11 @@ def target(t):
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  label=local.strftime("%I %p CENTRAL").lstrip("0")
  return air,key,label
+def recovery_mode():return os.getenv("SWC_FRESH_RECOVERY")=="1"
 def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
  valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=900) if not capture else (300<=delta<=900)
+ if recovery_mode() and late:valid=(-1200<=delta<=0) if capture else (-2100<delta<=0)
  assert valid,"Outside authorized hourly production window"
  assert air.astimezone(CT).hour not in (6,12,18),"Reserved flagship slot"
 def requested_plan(root,air,t=None):
@@ -52,8 +54,8 @@ def requested_plan(root,air,t=None):
  local=air.astimezone(CT)
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  delta=(air-t).total_seconds()
- late=-480<=delta<=0
- eligible=air.minute==air.second==air.microsecond==0 and local.hour not in (6,12,18) and (late or 300<=delta<=900) and not (root/"recovery"/key).exists()
+ late=(-1200 if recovery_mode() else -480)<=delta<=0
+ eligible=air.minute==air.second==air.microsecond==0 and local.hour not in (6,12,18) and (late or 300<=delta<=900) and not (root/("fresh-recovery" if recovery_mode() else "recovery")/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=local.strftime("%I %p CENTRAL").lstrip("0"),late=late)
 def plan(root,t=None):
  t=t or now()
@@ -349,13 +351,13 @@ def capture(root,air,key):
   for f in cf.as_completed(fs):
    try:p[fs[f]]=f.result()
    except Exception as e:print("Point held",fs[f],type(e).__name__)
-  a=select_for_air(aa.result(),air);w=ww.result();n=nn.result()
+  a=select_for_air(aa.result(),max(t,air));w=ww.result();n=nn.result()
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src,city=None,periods=None,national=None):
   d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=editorial_drama(i,air,city,periods,national)))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Let's start in Chicago with your {spoken_time(air)} Central weather update. "+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],("Here's your updated "+spoken_time(air)+" Central forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air)} Central weather update. ")+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
