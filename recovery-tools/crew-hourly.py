@@ -500,7 +500,7 @@ def render(root,index,out,models):
    assert y<=620
   dr.rectangle((0,640,1280,720),fill="#081a2c")
   fit(dr,(30,650),"RECORDED "+fmt(stamp(j["capturedAt"]))+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
-  fit(dr,(30,686),d["source"]+" | AI presenter",1200,18,"#d5ecff")
+  fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
   im.save(path)
   return path
  listing=out/"plates.txt";entries=[]
