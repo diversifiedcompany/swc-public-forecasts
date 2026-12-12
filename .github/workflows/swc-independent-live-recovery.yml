@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: main
-      - name: Check immutable original and fresh official hazards; admit exact existing edition only
+      - name: Check narrated alerts and immutable original and fresh official hazards; admit exact existing edition only
         env:
           SLOT: '2026-12-12-10'
           EXPECTED: 'c52909493cb474e6f9e026c2cd951059ffa6046b465d49653130807770dc869c'
