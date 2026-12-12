@@ -101,7 +101,13 @@ def check_plan():
   import wave
   theme=pl.Path(d)/"theme.wav";hourly_theme(theme)
   with wave.open(str(theme),"rb") as w:assert w.getnframes()==3*48000 and w.getframerate()==48000
- print("All hourly scheduling, spoken time, geography, original theme and nonduplication tests passed.")
+ warnings_fixture=[dict(id=k,event="Storm Warning",area=k,end="2026-12-12T18:00:00Z",priority=(0,3,1)) for k in ("d","b","a","c")]
+ assert [x["id"] for x in ranked_warnings(warnings_fixture)]==["a","b","c","d"]
+ assert warning_signature(warnings_fixture)==warning_signature(list(reversed(warnings_fixture)))
+ changed=[dict(x,priority=(1,4,1)) if x["id"]=="d" else x for x in warnings_fixture]
+ assert warning_signature(changed)!=warning_signature(warnings_fixture)
+ assert warning_signature([dict(x,area="changed") if x["id"]=="a" else x for x in warnings_fixture])!=warning_signature(warnings_fixture)
+ print("All hourly scheduling, spoken time, geography, stable warning ranking, original theme and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
  assert urlsplit(url).scheme=="https" and urlsplit(url).hostname in hosts
@@ -131,6 +137,12 @@ def point(pair,air):
   clear=local["type"]=="FeatureCollection" and not (local.get("pagination") or {}).get("next") and local["features"]==[]
  except Exception:clear=False
  return dict(city=city,issue=issue.isoformat(),source=u,periods=rows,comedyClear=clear)
+def ranked_warnings(rows):
+ # Stable tie-break prevents a provider's array order from selecting different
+ # equally ranked warnings. Never alter the actual severity/urgency priority.
+ return sorted(rows,key=lambda a:(tuple(-n for n in a["priority"]),a["id"]))
+def warning_signature(rows):
+ return {(a["id"],a["event"],a["area"],stamp(a["end"]),tuple(a["priority"])) for a in ranked_warnings(rows)[:3]}
 def alerts():
  j=get("https://api.weather.gov/alerts/active?status=actual",12000000,60)
  assert j["type"]=="FeatureCollection" and not (j.get("pagination") or {}).get("next")
@@ -145,7 +157,7 @@ def alerts():
   priority=(int(bool(re.search(r"^(Tornado Warning|Flash Flood (Warning|Emergency)|Extreme Wind Warning|Tsunami Warning|Hurricane Warning)",e))),{"Extreme":4,"Severe":3,"Moderate":2,"Minor":1}.get(p.get("severity"),0),int("Warning" in e))
   area="; ".join(p["areaDesc"].split(";")[:2])
   rows.append(dict(event=safe(e),area=safe(area,500),end=end.isoformat(),id=p["id"],priority=priority))
- return sorted(rows,key=lambda a:a["priority"],reverse=True)
+ return ranked_warnings(rows)
 def world(air):
  rows=[]
  for name,lat,lon in [("London",51.5074,-.1278),("Tokyo",35.6762,139.6503),("Sydney",-33.8688,151.2093)]:
@@ -445,6 +457,7 @@ def assemble(root,segments,out):
  current=alerts()
  def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
  assert urgent(current)==urgent(j["alerts"]),"Urgent alert change; fresh weather required"
+ assert warning_signature(current)==warning_signature(j["alerts"]),"Narrated warning change; fresh weather required"
  assert {x["name"] for x in tropical()}=={x["name"] for x in j["tropical"]},"Tropical change"
  assert all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()),"Forecast period expired"
  opening,opening_receipt=hourly_opening(out)
