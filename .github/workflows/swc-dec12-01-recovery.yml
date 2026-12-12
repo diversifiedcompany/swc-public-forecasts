@@ -1,0 +1,143 @@
+name: SWC urgent overnight weather recovery
+# Owner authorized the missed December 12 1 AM update. Finite public-repo render only.
+# No YouTube credentials, no live ingest, no catalog/approval mutation.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/swc-dec12-01-recovery.yml']
+permissions:
+  contents: write
+concurrency:
+  group: swc-dec12-01-recovery
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Capture official fresh weather and render labeled recovery graphics
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          command -v ffprobe
+          python3 - <<'PY'
+          import concurrent.futures as cf, datetime as dt, hashlib, json, os, pathlib, re, subprocess as sp, tempfile, textwrap
+          from urllib.request import Request, urlopen
+          from urllib.parse import urlsplit
+          from zoneinfo import ZoneInfo
+          UTC=dt.timezone.utc
+          CT=ZoneInfo('America/Chicago')
+          def now():return dt.datetime.now(UTC)
+          start=now()
+          # Do not make a stale late edition after its intended recovery window.
+          assert dt.datetime(2026,12,12,7,0,tzinfo=UTC)<=start<dt.datetime(2026,12,12,8,0,tzinfo=UTC),'Expired recovery window'
+          target=pathlib.Path('recovery/2026-12-12-01')
+          assert not target.exists(),'Recovery already rendered; reconcile instead'
+          def get(url,limit=2000000):
+              assert urlsplit(url).scheme=='https' and urlsplit(url).hostname=='api.weather.gov'
+              with urlopen(Request(url,headers={'User-Agent':'StevensWeatherCenter/1.0 (https://stevensweathercenter.com)','Accept':'application/geo+json','Cache-Control':'no-cache'}),timeout=10) as r:
+                  assert r.status==200 and urlsplit(r.url).hostname=='api.weather.gov'
+                  assert int(r.headers.get('Age','0'))<=600
+                  b=r.read(limit+1)
+                  assert 0<len(b)<=limit
+                  return json.loads(b)
+          def parse(s):
+              t=dt.datetime.fromisoformat(s.replace('Z','+00:00'))
+              assert t.tzinfo
+              return t
+          def fmt(t):return t.astimezone(CT).strftime('%b %d %I:%M %p %Z')
+          def safe(s,n=140):
+              assert isinstance(s,str) and s.strip() and len(s)<=n and all(c.isprintable() for c in s)
+              return ' '.join(s.split())
+          cities={'New York':'40.7128,-74.0060','Chicago':'41.8781,-87.6298','Atlanta':'33.7490,-84.3880','Miami':'25.7617,-80.1918','Dallas':'32.7767,-96.7970','Denver':'39.7392,-104.9903','Seattle':'47.6062,-122.3321','Los Angeles':'34.0522,-118.2437'}
+          def city(item):
+              name,coord=item
+              url=get('https://api.weather.gov/points/'+coord)['properties']['forecast']
+              assert re.fullmatch(r'https://api\.weather\.gov/gridpoints/[A-Z]{3}/\d+,\d+/forecast',url)
+              p=get(url)['properties']
+              issue=parse(p['updateTime'])
+              t=now()
+              assert -300<=(t-issue).total_seconds()<=43200
+              q=next(x for x in p['periods'] if parse(x['startTime'])<=t<parse(x['endTime']))
+              assert q['temperatureUnit']=='F' and type(q['temperature']) is int and -120<q['temperature']<150
+              return dict(city=name,issue=issue.isoformat(),start=q['startTime'],end=q['endTime'],period=safe(q['name']),temp=q['temperature'],conditions=safe(q['shortForecast']),wind=safe(q['windDirection']+' '+q['windSpeed']),source=url)
+          def alerts():
+              j=get('https://api.weather.gov/alerts/active?status=actual',12000000)
+              assert j.get('type')=='FeatureCollection' and not (j.get('pagination') or {}).get('next') and isinstance(j.get('features'),list)
+              rows=[]
+              t=now()
+              for f in j['features']:
+                  p=f['properties']
+                  if p.get('status')!='Actual' or p.get('messageType') not in ('Alert','Update'):continue
+                  e=p.get('event','')
+                  if not re.search(r'Warning|Watch|Advisory|Emergency',e,re.I):continue
+                  if not re.search(r'weather|storm|snow|wind|flood|tornado|hurricane|freeze|frost|fog|ice|heat|cold|blizzard|avalanche|surf|tsunami|dust|marine|coastal|rip current|fire',e,re.I):continue
+                  end=min(parse(p['expires']),parse(p.get('ends') or p['expires']))
+                  if not parse(p['effective'])<=t<end:continue
+                  severity={'Extreme':4,'Severe':3,'Moderate':2,'Minor':1}.get(p.get('severity'),0)
+                  rows.append((severity,int('Warning' in e),e,'; '.join(p['areaDesc'].split(';')[:2])[:150],end.isoformat()))
+              return sorted(rows,reverse=True)
+          with cf.ThreadPoolExecutor(max_workers=10) as pool:
+              alert_future=pool.submit(alerts)
+              tasks={pool.submit(city,x):x[0] for x in cities.items()}
+              data=[]
+              for f in cf.as_completed(tasks):
+                  try:data.append(f.result())
+                  except Exception as e:print('Forecast held',tasks[f],type(e).__name__)
+              active=alert_future.result()
+          assert len(data)>=6,'Insufficient current official city forecasts'
+          data.sort(key=lambda x:list(cities).index(x['city']))
+          recorded=now().replace(microsecond=0)
+          assert recorded<dt.datetime(2026,12,12,8,0,tzinfo=UTC)
+          ident=recorded.strftime('swc-%Y%m%dT%H%M%SZ')
+          target.mkdir(parents=True)
+          stamp=fmt(recorded)
+          with tempfile.TemporaryDirectory() as d:
+              d=pathlib.Path(d)
+              cards=[]
+              def wrap(s,n=48):return '\n'.join(textwrap.wrap(s,n,break_long_words=False))
+              def card(title,body,sub='',color='0x12334F'):
+                  # Each card is a real forecast/alert with explicit source and issue time.
+                  cards.append((title,body,sub,color))
+              card('1 AM HOURLY UPDATE - ISSUED LATE','Overnight national weather briefing\nCaptured '+stamp+'\nSelected city forecasts and official alerts','GRAPHICS-ONLY RECOVERY | NOT CURRENT OBSERVATIONS')
+              for x in data:
+                  card(x['city'].upper(),x['period']+' forecast | '+str(x['temp'])+' F\n'+wrap(x['conditions'])+'\nWind: '+x['wind']+'\nValid until '+fmt(parse(x['end'])),'NWS issued '+fmt(parse(x['issue'])))
+              card('NATIONAL WEATHER ALERTS','Selected active NWS alerts as of '+stamp+'\nAlways check weather.gov for your location.\n'+str(len(active))+' matching active notices in retrieved feed.','Selected coverage, not an all-clear','0x50301E')
+              for _,_,e,area,end in active[:5]:
+                  card('OFFICIAL NWS ALERT',wrap(e)+'\n'+wrap(area)+'\nExpires '+fmt(parse(end)),'For complete warning and instructions: weather.gov','0x562626')
+              for i,(title,body,sub,bg) in enumerate(cards):
+                  for key,txt in [('title','STEVENS WEATHER CENTER  |  '+title),('body',body),('sub',sub),('foot','RECORDED '+stamp+'  |  SOURCE: NATIONAL WEATHER SERVICE  |  WEATHER.GOV')]:
+                      (d/key).write_text(txt,encoding='utf-8')
+                  font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+                  filters=['drawbox=x=0:y=0:w=iw:h=106:color=0x091D32:t=fill','drawbox=x=0:y=630:w=iw:h=90:color=0x091D32:t=fill']
+                  for key,size,y,fc in [('title',29,36,'white'),('body',37,160,'white'),('sub',25,574,'0x8DDEFF'),('foot',19,661,'white')]:
+                      filters.append(f'drawtext=fontfile={font}:textfile={d/key}:expansion=none:fontsize={size}:fontcolor={fc}:x=35:y={y}:line_spacing=12')
+                  sp.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i',f'color=c={bg}:s=1280x720:r=30:d=6','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-vf',','.join(filters),'-t','6','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','64k','-movflags','+faststart',str(d/f'{i:02}.mp4')],check=True,timeout=20)
+              (d/'concat.txt').write_text(''.join(f"file '{i:02}.mp4'\n" for i in range(len(cards))))
+              out=target/(ident+'.mp4')
+              sp.run(['ffmpeg','-hide_banner','-loglevel','error','-f','concat','-safe','0','-i',str(d/'concat.txt'),'-c','copy','-movflags','+faststart',str(out)],check=True,timeout=20)
+          probe=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(out)]))
+          v=next(s for s in probe['streams'] if s['codec_type']=='video')
+          a=next(s for s in probe['streams'] if s['codec_type']=='audio')
+          assert v['codec_name']=='h264' and (v['width'],v['height'])==(1280,720) and a['codec_name']=='aac'
+          assert 30<=float(probe['format']['duration'])<=120
+          sp.run(['ffmpeg','-hide_banner','-v','error','-i',str(out),'-f','null','-'],check=True,timeout=30)
+          payload=out.read_bytes()
+          assert 0<len(payload)<12000000 and payload[4:8]==b'ftyp'
+          assert now()<dt.datetime(2026,12,12,8,0,tzinfo=UTC)
+          evidence=dict(id=ident,filename=out.name,recordedAt=recorded.strftime('%Y-%m-%dT%H:%M:%SZ'),sha256=hashlib.sha256(payload).hexdigest(),bytes=len(payload),format='graphics-only, silent AAC',slot='2026-12-12-01',source='NWS',forecasts=data,alerts_checked_at=stamp,selected_alerts=active[:5],duration=probe['format']['duration'])
+          (target/'receipt.json').write_text(json.dumps(evidence,indent=2)+'\n')
+          print('Verified new recovery',ident,len(payload),'bytes',evidence['sha256'])
+          PY
+      - name: Store only verified recovery asset for authorized publication
+        run: |
+          set -euo pipefail
+          git config user.name 'SWC recovery'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add recovery/2026-12-12-01/
+          git commit -m 'Stage verified late 1 AM weather recovery for one-time publication'
+          git push origin HEAD:main
