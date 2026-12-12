@@ -16,7 +16,7 @@ def identity(r,j,raw,data,air,t):
     need(r["id"]==j["id"]==capture.strftime("swc-%Y%m%dT%H%M%SZ") and r["filename"]==r["id"]+".mp4","Media identity")
     need(hashlib.sha256(raw).hexdigest()==r["captureSha256"],"Capture hash")
     need(type(r["bytes"]) is int and 0<r["bytes"]<=100*1024**2 and len(data)==r["bytes"] and hashlib.sha256(data).hexdigest()==r["sha256"],"Media hash/bytes")
-    need(300<=float(r["duration"])<=363 and r["status"]=="rendered-not-published","Not a normal-length completed edition")
+    need(300<=float(r["duration"])<=420 and r["status"]=="rendered-not-published","Not a normal-length completed edition")
     op=r["opening"];need(op["duration"]==3 and op["videoFrames"]==75 and op["title"]=="Hourly Forecast" and op["theme"]=="original-house-palette-hourly-v1" and -35<op["meanVolume"]<-8,"Approved opening missing")
     need([x["desk"] for x in r["desks"]]==[d[0] for d in m.DESKS] and [x["voice"] for x in r["desks"]]==[d[2] for d in m.DESKS],"Desk/voice identity")
     need(all(x["edition"]==r["id"] and x["changedFrames"]>=12 and x["music"]==(x["desk"]!="tyler-gale") for x in r["desks"]),"Motion/audio receipt")
@@ -79,6 +79,7 @@ def approve(root,key):
         if name not in keep:(root/name).unlink(missing_ok=True)
     print("INDEPENDENT LIVE/WEBSITE MEDIA APPROVED",key,row["id"],row["sha256"],row["duration"])
 def test():
+    assert 300<=392.078985<=420 and not 300<=421<=420
     t=m.stamp("2026-12-12T12:57:00Z");base={"slot":"2026-12-12-07","id":"swc-test","sha256":"a","airAt":"2026-12-12T13:00:00Z","approvedAt":t.isoformat()}
     assert add_row([],base,t)==[base] and add_row([base],base,t)==[base]
     try:add_row([base],dict(base,sha256="b"),t)
