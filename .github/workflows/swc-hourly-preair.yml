@@ -1,8 +1,8 @@
 name: SWC recurring seven-presenter hourly pre-air
 on:
   schedule:
-    - cron: '35 * * * *'
-    - cron: '45 * * * *'
+    - cron: '34 * * * *'
+    - cron: '40,45 * * * *'
     - cron: '49 * * * *'
   workflow_dispatch:
   push:
@@ -39,34 +39,31 @@ jobs:
             python3 recovery-tools/crew-hourly.py test-opening
           fi
           python3 recovery-tools/live-approve.py test
-          if [[ "$EVENT_NAME" == push && -f recovery-tools/hourly-request.json ]]; then
-            air="$(python3 -c 'import json; print(json.load(open("recovery-tools/hourly-request.json"))["airAt"])')"
-            # Explicit next-hour request can queue before the capture window.
-            # Never hold the runner for more than 15 minutes or use early data.
-            python3 - "$air" <<'PY'
-          import datetime as dt,sys,time
-          from zoneinfo import ZoneInfo
-          air=dt.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00"))
-          assert air.tzinfo
-          delta=(air-dt.datetime.now(dt.timezone.utc)).total_seconds()
-          if 900<delta<=1800 and air.astimezone(ZoneInfo("America/Chicago")).hour not in (6,12,18):
-              time.sleep(min(900,max(0,delta-895)))
+          # Queue setup separately from weather capture. Use UTC for both DST folds.
+          python3 - <<'PY' > "$RUNNER_TEMP/plan.json"
+          import datetime as dt,importlib,json,os,pathlib,sys,time
+          sys.path.insert(0,"recovery-tools")
+          crew=importlib.import_module("crew-hourly")
+          root=pathlib.Path(".")
+          now=crew.now()
+          explicit=os.environ["EVENT_NAME"]=="push"
+          if explicit:
+              air=crew.stamp(json.loads((root/"recovery-tools/hourly-request.json").read_text())["airAt"])
+          else:
+              air=crew.target(now)[0]
+          delta=(air-now).total_seconds()
+          if 1200<delta<=1800 and air.astimezone(crew.CT).hour not in (6,12,18):
+              time.sleep(delta-1195)
+          plan=crew.requested_plan(root,air)
+          remaining=(air-crew.now()).total_seconds()
+          if 900<remaining<=1200:
+              # Only software preparation may begin before the 15-minute window.
+              plan["eligible"]=(air.minute==air.second==air.microsecond==0
+                  and air.astimezone(crew.CT).hour not in (6,12,18)
+                  and not (root/"recovery"/plan["slot"]).exists())
+          if not explicit and plan["late"]:plan["eligible"]=False
+          print(json.dumps(plan))
           PY
-            python3 recovery-tools/crew-hourly.py request . "$air" > "$RUNNER_TEMP/plan.json"
-          else
-            # Queue before the capture window to absorb runner delays.
-            # A delayed run still uses the live clock and the normal slot rules.
-            python3 - <<'PY'
-          import datetime as dt,time
-          from zoneinfo import ZoneInfo
-          t=dt.datetime.now(dt.timezone.utc)
-          air=t.replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
-          delta=(air-t).total_seconds()
-          if 900<delta<=1500 and air.astimezone(ZoneInfo("America/Chicago")).hour not in (6,12,18):
-              time.sleep(delta-895)
-          PY
-            python3 recovery-tools/crew-hourly.py plan . > "$RUNNER_TEMP/plan.json"
-          fi
           cat "$RUNNER_TEMP/plan.json"
           # Queued runs can have a stale event checkout. Consult the latest
           # authoritative main tree before spending any presenter work.
@@ -87,13 +84,19 @@ jobs:
     needs: plan
     if: needs.plan.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: |
           set -euo pipefail
+          python3 - "${{ needs.plan.outputs.air_at }}" <<'PY'
+          import datetime as dt,sys,time
+          remaining=(dt.datetime.fromisoformat(sys.argv[1])-dt.datetime.now(dt.timezone.utc)).total_seconds()
+          assert remaining<=1200
+          time.sleep(max(0,remaining-895))
+          PY
           test ! -e "recovery/${{ needs.plan.outputs.slot }}"
           git fetch --no-tags --depth=1 origin main
           if git cat-file -e "FETCH_HEAD:recovery/${{ needs.plan.outputs.slot }}" 2>/dev/null; then
@@ -108,7 +111,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   presenters:
-    needs: capture
+    needs: plan
+    if: needs.plan.outputs.eligible == 'true'
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -143,10 +150,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: captured-official-weather
-          path: ${{ runner.temp }}/edition
+          sparse-checkout: recovery-tools
       - name: Install the existing neural voice and CPU animation engines
         timeout-minutes: 15
         run: |
@@ -162,6 +166,23 @@ jobs:
           curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$p/models/kokoro-v1.0.onnx"
           curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$p/models/voices-v1.0.bin"
           (cd "$p/models"; printf '%s\n' 'beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a  kokoro-v1.0.onnx' 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin' | sha256sum -c -)
+      - name: Wait for this run's fresh weather snapshot
+        timeout-minutes: 9
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..96}; do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=captured-official-weather" --jq '[.artifacts[] | select(.name=="captured-official-weather" and .expired==false)] | length' || echo 0)
+            if [[ "$found" == 1 ]]; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::Missing current-run weather capture"
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: captured-official-weather
+          path: ${{ runner.temp }}/edition
       - name: Render and validate real animation, established voice and music
         timeout-minutes: 20
         run: |
