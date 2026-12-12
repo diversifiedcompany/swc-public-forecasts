@@ -1,8 +1,8 @@
 name: SWC recurring seven-presenter hourly pre-air
 on:
   schedule:
-    - cron: '15 * * * *'
-    - cron: '30 * * * *'
+    - cron: '45 * * * *'
+    - cron: '49 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -43,8 +43,8 @@ jobs:
           air=dt.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00"))
           assert air.tzinfo
           delta=(air-dt.datetime.now(dt.timezone.utc)).total_seconds()
-          if 2700<delta<=3600 and air.astimezone(ZoneInfo("America/Chicago")).hour not in (6,12,18):
-              time.sleep(min(900,max(0,delta-2695)))
+          if 900<delta<=1800 and air.astimezone(ZoneInfo("America/Chicago")).hour not in (6,12,18):
+              time.sleep(min(900,max(0,delta-895)))
           PY
             python3 recovery-tools/crew-hourly.py request . "$air" > "$RUNNER_TEMP/plan.json"
           else
