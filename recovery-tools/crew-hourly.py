@@ -87,6 +87,17 @@ def check_plan():
  assert drama(dict(comedyClear=False),[dict(temp=25,conditions="Sunny")],dt.datetime(2026,12,12,tzinfo=U),0) is None
  assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"]=="snow"
  assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Heavy Snow",day=True)],dt.datetime(2026,12,12,tzinfo=U),0) is None
+ air=dt.datetime(2026,12,12,13,tzinfo=U)
+ safe_period=dict(period="Sunday",temp=42,conditions="Partly Sunny",day=True,wind="W 5 mph")
+ risky_period=dict(period="Today",temp=54,conditions="Sunny",day=True,wind="S 25 mph",detail="Gusts to 40 mph")
+ clear_city=dict(city="Chicago",comedyClear=True,periods=[risky_period,safe_period])
+ assert editorial_drama(0,air,clear_city,[risky_period,safe_period])["anchor"]==words(safe_period)
+ assert editorial_drama(0,air,clear_city,[risky_period]) is None
+ assert editorial_drama(0,air,dict(clear_city,comedyClear=False),[safe_period]) is None
+ assert editorial_drama(5,air,clear_city,[safe_period]) is None
+ assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
+ assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="Chicago: "+words(safe_period)
+ assert editorial_drama(6,air) is None
  assert approved_logo_bytes().startswith(b"RIFF"),"Missing original SWC branding"
  assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
  with tempfile.TemporaryDirectory() as d:
@@ -202,20 +213,39 @@ DRAMA={
  "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
  "sun":("Lady Sunshine","sun",("Lady Sunshine has arrived to save civilization from the tyranny of gloomy windows. The clouds are requesting a recount.", "Lady Sunshine is planning a victory parade so spectacular the sunglasses industry is declaring a holiday.", "Lady Sunshine has entered the building. The clouds have called an emergency meeting of their fictional parliament.")),
  "gray":("Lady Sunshine","sun",("Lady Sunshine has been detained backstage by the cloud parliament. Civilization is threatening to turn into one enormous gray blanket.", "The clouds have filed for ownership of the entire sky. Lady Sunshine has promised a spectacular appeal.", "Lady Sunshine is demanding a recount. The clouds are attempting the largest fictional blackout of cheerful window views in history.")),
+ "night":("Lady Sunshine","sun",("Lady Sunshine has left the moon in charge of the night shift. The stars are demanding a Hollywood-sized production budget.", "The moon has been promoted to head of the celestial lighting department. The stars have demanded their own red carpet.", "Lady Sunshine is off the clock. The moon has taken over the studio and is demanding a standing ovation.")),
  "heat":("Heat Tyrant","heat",("The Heat Tyrant is plotting the end of civilization as we know it, starting with the ice in my glass.", "The Heat Tyrant has demanded the throne beside the freezer. The ice cubes are organizing a rebellion.", "The Heat Tyrant is threatening the entire popsicle economy. The freezer has requested diplomatic immunity."))
 }
 def drama(city,periods,air,desk):
- if not city.get("comedyClear") or not periods:return None
+ if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
   if not 15<=q["temp"]<=90:return None
   if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
   if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
  q=periods[-1];c=q["conditions"].lower()
- kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else None
+ kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night"
  if kind is None:return None
  name,asset,bits=DRAMA[kind]
  local=air.astimezone(CT)
  return dict(name=name,asset=asset,text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)])
+def editorial_drama(index,air,city=None,periods=None,national=None):
+ # Humor belongs beside the verified benign period, not beside a hazard.
+ # A local alert or unknown local alert state still excludes weather jokes.
+ if index==5:return None
+ if index==4:
+  # Only studio-cast humor here: international model temperatures do not
+  # establish the absence of local warnings or dangerous conditions.
+  lines=("Lady Sunshine has requested a globe with her name in gold letters. The geography department has threatened to resign.", "The Snow Devil has applied to become chairman of the globe. Apparently the globe was not consulted.", "Lady Sunshine is trying to fit the entire planet into the studio. The furniture has filed a formal complaint.")
+  k=(air.astimezone(CT).date().toordinal()+air.astimezone(CT).hour)%len(lines)
+  return dict(name="Snow Devil" if k==1 else "Lady Sunshine",asset="snow" if k==1 else "sun",text=lines[k],anchor="Let's see what the forecast looks like around the world.")
+ choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
+ for s,ps in choices:
+  for q in ps:
+   bit=drama(s,[q],air,index)
+   if bit:
+    return dict(bit,anchor=(s["city"]+": " if national is not None else "")+words(q))
+ return None
+
 def approved_logo_bytes():
  import base64
  raw=base64.b64decode((pl.Path(__file__).resolve().parent/"assets"/"swc-neon-sign.webp.b64").read_text(),validate=False)
@@ -237,8 +267,8 @@ def capture(root,air,key):
   a=aa.result();w=ww.result();n=nn.result()
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
- def report(i,lines,script,src,city=None,periods=None):
-  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=drama(city,periods,air,i) if i in (0,1,2,3,6) and city else None))
+ def report(i,lines,script,src,city=None,periods=None,national=None):
+  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=editorial_drama(i,air,city,periods,national)))
  c=p["Chicago"];v=c["periods"][:3]
  report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Let's start in Chicago with your {spoken_time(air)} Central weather update. "+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
@@ -250,7 +280,7 @@ def capture(root,air,key):
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
  comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
- report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",warm,[warm["periods"][0]])
+ report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
  report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
  def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
@@ -283,16 +313,23 @@ def render(root,index,out,models):
  # Separate complete sentences into actual speech cues, never arbitrary visual timers.
  sentences=re.split(r"(?<=[.!?])\s+(?=[A-Z])",d["script"])
  chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
+ bit=d.get("drama");drama_after=None
+ if bit:
+  assert not d["serious"],"No comedy in serious coverage"
+  anchor=bit.get("anchor")
+  drama_after=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
+  if drama_after is None:bit=None
+  elif index in (0,1,2,6) and drama_after+1<len(sentences) and sentences[drama_after+1].startswith("Wind from the "):drama_after+=1
  for i,phrase in enumerate(sentences):
   body,body_rate=tts.create(phrase,voice=d["voice"],lang=d["lang"],speed=1.0)
   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
   start=sum(len(x) for x in chunks)/rate
   chunks.append(np.zeros(rate//5,dtype=np.float32));chunks.append(body)
   cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
- if d.get("drama"):
-  body,body_rate=tts.create(d["drama"]["text"],voice=d["voice"],lang=d["lang"],speed=1.0)
-  body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
-  chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
+  if bit and i==drama_after:
+   body,body_rate=tts.create(bit["text"],voice=d["voice"],lang=d["lang"],speed=1.0)
+   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
+   chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
  duration=len(audio)/rate;assert 8<duration<150
@@ -365,10 +402,14 @@ def render(root,index,out,models):
   dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
   if kind=="drama":
    art=d["drama"]
-   raw=get("https://stevensweathercenter.com/characters/"+art["asset"]+".webp",3000000,86400,True)
-   with Image.open(io.BytesIO(raw)) as original:
-    picture=ImageOps.contain(original.convert("RGBA"),(490,410))
-    im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
+   try:
+    raw=get("https://stevensweathercenter.com/characters/"+art["asset"]+".webp",3000000,86400,True)
+    with Image.open(io.BytesIO(raw)) as original:
+     picture=ImageOps.contain(original.convert("RGBA"),(490,410))
+     im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
+   except Exception as exc:
+    print("Optional character artwork unavailable:",type(exc).__name__)
+    fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
    fit(dr,(40,540),art["name"].upper()+"  |  WEATHER DRAMA",465,22,"#ffcf98",True)
   elif mapimg:
    mx,my=38,190;im.paste(mapimg,(mx,my))
@@ -410,7 +451,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=bool(d.get("drama")),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
