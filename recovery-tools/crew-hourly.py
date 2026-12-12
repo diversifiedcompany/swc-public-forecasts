@@ -15,6 +15,7 @@ DESKS=[
 VOICE_SPEEDS={"ava-hart":1.05,"grant-mercer":1.06,"elena-frost":1.05,"noah-skye":1.04,"lila-stone":1.05,"tyler-gale":1.02,"marina-cross":1.05}
 LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","af_kore")
 def delivery_speed(desk):return VOICE_SPEEDS[desk]
+def pronunciation(text):return re.sub(r"\brecount(?=s?\b|ed\b|ing\b)", "ree-count", text, flags=re.I)
 CITIES={"Chicago":"41.8781,-87.6298","New York":"40.7128,-74.0060","Dallas":"32.7767,-96.7970","Seattle":"47.6062,-122.3321","Miami":"25.7617,-80.1918","Denver":"39.7392,-104.9903","Boston":"42.3601,-71.0589"}
 def now():return dt.datetime.now(U)
 def stamp(v): 
@@ -111,6 +112,7 @@ def check_plan():
  assert "partly sunny" not in words(safe_period).lower()
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
  assert DESKS[1][2]=="am_michael" and DESKS[5][2]=="am_fenrir"
+ assert pronunciation("Demand a recount. Recounting the votes.")=="Demand a ree-count. ree-counting the votes."
  for level in (.06,.12,.25,.5):
   bed_level=narration_bed_target(level)
   assert .005<bed_level<=level*.18 and bed_level<=.045
@@ -358,7 +360,7 @@ def render(root,index,out,models):
  portrait=out/"portrait.jpg";portrait.write_bytes(raw)
  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
  speed=delivery_speed(d["id"])
- intro,rate=tts.create(d["intro"],voice=d["voice"],lang=d["lang"],speed=speed)
+ intro,rate=tts.create(pronunciation(d["intro"]),voice=d["voice"],lang=d["lang"],speed=speed)
  assert rate==24000
  intro=np.asarray(intro,dtype=np.float32)
  assert len(intro)>2*rate and np.max(np.abs(intro))>.02
@@ -373,13 +375,13 @@ def render(root,index,out,models):
   if drama_after is None:bit=None
   elif index in (0,1,2,6) and drama_after+1<len(sentences) and sentences[drama_after+1].startswith("The wind "):drama_after+=1
  for i,phrase in enumerate(sentences):
-  body,body_rate=tts.create(phrase,voice=d["voice"],lang=d["lang"],speed=speed)
+  body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=speed)
   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
   start=sum(len(x) for x in chunks)/rate
   chunks.append(np.zeros(rate//5,dtype=np.float32));chunks.append(body)
   cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
   if bit and i==drama_after:
-   body,body_rate=tts.create(bit["text"],voice=d["voice"],lang=d["lang"],speed=speed)
+   body,body_rate=tts.create(pronunciation(bit["text"]),voice=d["voice"],lang=d["lang"],speed=speed)
    body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
    chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
  audio=np.concatenate(chunks)
