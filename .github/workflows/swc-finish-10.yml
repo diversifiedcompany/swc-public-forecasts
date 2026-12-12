@@ -1,40 +1,62 @@
-name: SWC finish verified 10 AM TV edition
+name: Verify SWC hourly TV delivery
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/swc-finish-10.yml']
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['SWC fresh hourly TV recovery', 'SWC recurring seven-presenter hourly pre-air']
+    types: [completed]
+    branches: [main]
 permissions:
-  contents: write
-  actions: read
-env:
-  SWC_FRESH_RECOVERY: '1'
+  contents: read
 jobs:
-  assemble:
+  readback:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v4
         with:
-          name: captured-official-weather
-          github-token: ${{ github.token }}
-          run-id: 48996007954
-          path: ${{ runner.temp }}/edition
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 48996007954
-          path: ${{ runner.temp }}/desks
-      - name: Verify all seven desks and hazard freshness, then assemble
+          ref: main
+          persist-credentials: false
+      - name: Read public TV feed and compare video bytes with the approved recording
         run: |
-          set -euo pipefail
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
-          mkdir -p fresh-recovery
-          slot="2026-12-12-10"
-          python3 recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "fresh-recovery/$slot"
-          python3 recovery-tools/live-approve.py approve . "$slot"
-          git add "fresh-recovery/$slot" live-approved-media.json live-media/
-          git config user.name 'SWC fresh TV recovery'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Admit freshly captured replacement TV edition $slot"
-          git push origin HEAD:main
+          python3 - <<'PY'
+          import json,hashlib,datetime as dt,time,pathlib,re,urllib.request
+          from zoneinfo import ZoneInfo
+          now=dt.datetime.now(dt.timezone.utc)
+          air=now.replace(minute=0,second=0,microsecond=0)
+          if now.minute>=45:air+=dt.timedelta(hours=1)
+          if air.astimezone(ZoneInfo('America/Chicago')).hour in (6,12,18):quit()
+          base='https://raw.githubusercontent.com/diversifiedcompany/swc-public-forecasts/main/'
+          def read(path,n):
+              req=urllib.request.Request(base+path,headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=30) as f:
+                  assert f.status==200 and f.url==base+path
+                  b=f.read(n+1)
+                  assert 0<len(b)<=n
+                  return b
+          def match(rows):
+              return next((x for x in rows if x.get('airAt') and dt.datetime.fromisoformat(x['airAt'].replace('Z','+00:00'))==air),None)
+          for name in ['live-approved-media.json','approved-media.json']:
+              row=match(json.loads(pathlib.Path(name).read_text()))
+              if row:break
+          if not row:
+              if 12<=now.minute<45:raise SystemExit('Missing current TV edition')
+              print('No completed recording yet',air);quit()
+          assert re.fullmatch('swc-[0-9]{8}T[0-9]{6}Z.mp4',row['filename'])
+          path=('live-media/' if name.startswith('live-') else '')+row['filename']
+          assert 0<row['bytes']<=104857600
+          for i in range(11):
+              try:
+                  actual=match(json.loads(read(name,2000000)))
+                  assert actual==row
+                  video=read(path,row['bytes'])
+                  assert len(video)==row['bytes'] and hashlib.sha256(video).hexdigest()==row['sha256']
+                  print('VERIFIED PUBLIC TV SOURCE',air,base+path,len(video),row['sha256'])
+                  break
+              except Exception as e:
+                  if i==10:raise
+                  print('Awaiting public refresh',type(e).__name__)
+                  time.sleep(30)
+          PY
