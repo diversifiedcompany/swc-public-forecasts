@@ -31,11 +31,22 @@ def speak(e):
  Path('lens').write_text(json.dumps(lengths))
  sf.write('dialog.wav',np.concatenate(waves),24000)
  del engine
- for i,name in enumerate(('ava-hart','elena-frost')):
+ for i in range(2):
   sf.write(f'host{i}.wav',np.concatenate(waves[i::2]),24000)
-  av=Avatar(name+'.jpeg',renderer='realtime',network_backend='onnx')
-  av.speak(f'host{i}.wav',f'raw{i}.mp4',emotion='neutral',head_motion=.75,gestures='auto',seed=22+i)
-  del av
+ # Keep a bounded window for the pilot model, leaving time for the newsroom renderer.
+ motion='SadTalker'
+ result=sp.run(['timeout','-k','20s','38m','bash','sad.sh','0','1'])
+ if result.returncode:
+  print('SadTalker unavailable, using SWC forecast renderer',result.returncode,flush=True)
+  motion='Ampixa'
+  for i,name in enumerate(('ava-hart','elena-frost')):
+   Path(f'raw{i}.mp4').unlink(missing_ok=True)
+   av=Avatar(name+'.jpeg',renderer='realtime',network_backend='onnx')
+   av.speak(f'host{i}.wav',f'raw{i}.mp4',emotion='neutral',head_motion=.75,gestures='auto',seed=22+i)
+   del av
+ Path('motion.txt').write_text(motion)
+ print('Motion renderer',motion,flush=True)
+ for i in range(2):
   cap=cv2.VideoCapture(f'raw{i}.mp4');prev=None;changed=n=0
   while True:
    ok,b=cap.read()
@@ -65,8 +76,8 @@ def encode(e):
  streams=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',f]))['streams']
  assert len(streams)==2 and all(abs(float(s['duration'])-duration)<.16 for s in streams)
  assert int(streams[0]['nb_frames'])==total
- Path('receipt.json').write_text(json.dumps(dict(id=e['id'],title=e['topic'],urls=e['urls'],duration=duration,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size)))
+ Path('receipt.json').write_text(json.dumps(dict(id=e['id'],motion=Path('motion.txt').read_text(),title=e['topic'],urls=e['urls'],duration=duration,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size)))
 if __name__=='__main__':
  e=json.loads(Path('episode.json').read_text());validate(e)
- if 'encode-only' not in sys.argv:speak(e)
+ speak(e)
  encode(e)
