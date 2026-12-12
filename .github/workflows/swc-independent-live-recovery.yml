@@ -1,0 +1,44 @@
+name: SWC exact independent live admission recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/swc-independent-live-recovery.yml']
+permissions:
+  contents: read
+concurrency:
+  group: swc-independent-live-recovery
+  cancel-in-progress: false
+jobs:
+  admit:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Check immutable original and fresh official hazards; admit exact existing edition only
+        env:
+          SLOT: '2026-12-12-09'
+          EXPECTED: 'b1c5971ff63f66e25b0ea9d513492a9e075e87ee8f881458e3609f0a1086702f'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path('recovery')/os.environ['SLOT']
+          r=json.loads((p/'receipt.json').read_text())
+          assert r['sha256']==os.environ['EXPECTED'] and r['slot']==os.environ['SLOT']
+          PY
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+          python3 recovery-tools/live-approve.py test
+          python3 recovery-tools/live-approve.py approve . "$SLOT"
+          git add live-approved-media.json live-media/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'SWC independent live admission'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Recover exact independently verified live media $SLOT"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
