@@ -21,8 +21,8 @@ jobs:
           ref: main
       - name: Check immutable original and fresh official hazards; admit exact existing edition only
         env:
-          SLOT: '2026-12-12-09'
-          EXPECTED: 'b1c5971ff63f66e25b0ea9d513492a9e075e87ee8f881458e3609f0a1086702f'
+          SLOT: '2026-12-12-10'
+          EXPECTED: 'c52909493cb474e6f9e026c2cd951059ffa6046b465d49653130807770dc869c'
         run: |
           set -euo pipefail
           python3 - <<'PY'
