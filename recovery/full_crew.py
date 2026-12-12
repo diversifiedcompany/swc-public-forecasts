@@ -129,13 +129,15 @@ def capture(out):
     def add(key,rows,spoken,serious=False):
         name=next(c[1] for c in CAST if c[0]==key)
         reports[key]=dict(rows=rows,spoken="I'm "+name+". "+spoken,serious=serious)
+    def serious_periods(ps):
+        return any(re.search(r"storm|tornado|hurricane|freez|ice|fog|heavy|blizzard|flood|smoke|dust|hail|danger|extreme|sleet|severe",q["condition"],re.I) or not 10<q["temp"]<100 for q in ps)
     def period(q):return f"{q['name']}: {q['temp']} F, {q['condition']}"
     def speak_period(q):return f"{q['name']}, {q['condition']}, with a forecast temperature of {q['temp']} degrees Fahrenheit."
     for key,c,lo,hi in [("ava",cities[0],0,2),("grant",cities[1],1,4),("elena",cities[2],4,6)]:
-        ps=c["periods"][lo:hi];add(key,[c["name"],*map(period,ps),"NWS issued "+ct(stamp(c["issued"]))],f"For {c['name']}, "+" ".join(map(speak_period,ps))+(" Confidence decreases farther into the outlook." if key=="elena" else ""),bool(alerts))
+        ps=c["periods"][lo:hi];add(key,[c["name"],*map(period,ps),"NWS issued "+ct(stamp(c["issued"]))],f"For {c['name']}, "+" ".join(map(speak_period,ps))+(" Confidence decreases farther into the outlook." if key=="elena" else ""),serious_periods(ps))
     sel=[cities[i] for i in (0,1,2,3,5)]
-    add("noah",[c["name"]+": "+period(c["periods"][0]) for c in sel],"Across the United States, selected forecast points: "+" ".join(c["name"]+": "+speak_period(c["periods"][0]) for c in sel),bool(alerts))
-    add("lila",[f"{p['name']}: {p['temp']} F, model {ct(stamp(p['valid']))}" for p in world],"The MET Norway model estimates temperatures at these locations: "+" ".join(f"{p['name']}, {p['temp']} degrees Fahrenheit." for p in world)+" These are forecast model estimates, not current observations.",bool(alerts))
+    add("noah",[c["name"]+": "+period(c["periods"][0]) for c in sel],"Across the United States, selected forecast points: "+" ".join(c["name"]+": "+speak_period(c["periods"][0]) for c in sel),serious_periods([c["periods"][0] for c in sel]))
+    add("lila",[f"{p['name']}: {p['temp']} F, model {ct(stamp(p['valid']))}" for p in world],"The MET Norway model estimates temperatures at these locations: "+" ".join(f"{p['name']}, {p['temp']} degrees Fahrenheit." for p in world)+" These are forecast model estimates, not current observations.",False)
     rows=["SPC Day 1: "+spc["category"],"Valid until "+ct(stamp(spc["expires"]))]
     speech="From the National Weather Service, the Storm Prediction Center Day One outlook is: "+spc["category"]+". "+spc["summary"]+". This outlook is not a warning."
     for x in alerts[:2]:
@@ -148,7 +150,7 @@ def capture(out):
     else:r=["NHC: No active storms in retrieved feed"];s="The National Hurricane Center reports no active storms in the retrieved feed."
     for c in (cities[4],cities[2]):
         r.append(c["name"]+": "+period(c["periods"][0]));s+=" "+c["name"]+": "+speak_period(c["periods"][0])
-    add("marina",r,s+" These are coastal-city forecasts, not marine conditions.",bool(nhc or alerts))
+    add("marina",r,s+" These are coastal-city forecasts, not marine conditions.",bool(nhc) or serious_periods([cities[4]["periods"][0],cities[2]["periods"][0]]))
     assert set(reports)=={c[0] for c in CAST}
     d=dict(id=t.strftime("%Y%m%dT%H%M%SZ"),capturedAt=t.isoformat(),cities=cities,world=world,spc=spc,alerts=alerts,nhc=nhc,reports=reports)
     out.mkdir(parents=True,exist_ok=False);(out/"capture.json").write_text(json.dumps(d,indent=2)+"\n")
