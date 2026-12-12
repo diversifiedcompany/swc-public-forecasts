@@ -16,7 +16,7 @@ jobs:
   plan:
     if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 22
     outputs:
       eligible: ${{ steps.plan.outputs.eligible }}
       slot: ${{ steps.plan.outputs.slot }}
@@ -35,6 +35,17 @@ jobs:
           python3 recovery-tools/crew-hourly.py test
           if [[ "$EVENT_NAME" == push && -f recovery-tools/hourly-request.json ]]; then
             air="$(python3 -c 'import json; print(json.load(open("recovery-tools/hourly-request.json"))["airAt"])')"
+            # Explicit next-hour request can queue before the capture window.
+            # Never hold the runner for more than 15 minutes or use early data.
+            python3 - "$air" <<'PY'
+          import datetime as dt,sys,time
+          from zoneinfo import ZoneInfo
+          air=dt.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00"))
+          assert air.tzinfo
+          delta=(air-dt.datetime.now(dt.timezone.utc)).total_seconds()
+          if 2700<delta<=3600 and air.astimezone(ZoneInfo("America/Chicago")).hour not in (6,12,18):
+              time.sleep(min(900,max(0,delta-2695)))
+          PY
             python3 recovery-tools/crew-hourly.py request . "$air" > "$RUNNER_TEMP/plan.json"
           else
             python3 recovery-tools/crew-hourly.py plan . > "$RUNNER_TEMP/plan.json"
