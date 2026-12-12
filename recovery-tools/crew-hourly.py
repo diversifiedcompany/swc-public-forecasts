@@ -137,7 +137,16 @@ def check_plan():
  changed=[dict(x,priority=(1,4,1)) if x["id"]=="d" else x for x in warnings_fixture]
  assert warning_signature(changed)!=warning_signature(warnings_fixture)
  assert warning_signature([dict(x,area="changed") if x["id"]=="a" else x for x in warnings_fixture])!=warning_signature(warnings_fixture)
- print("All hourly scheduling, spoken time, geography, stable warning ranking, original theme and nonduplication tests passed.")
+ selected=ranked_warnings(warnings_fixture)
+ tied=dict(selected[0],id="0",area="new unrelated area")
+ assert narrated_warnings_current(selected,selected+[tied])
+ assert not narrated_warnings_current(selected,selected[1:]+[tied])
+ assert not narrated_warnings_current(selected,[dict(x,area="changed") if x["id"]=="a" else x for x in selected])
+ assert not narrated_warnings_current(selected,selected+[dict(tied,priority=(0,3,2))])
+ assert not narrated_warnings_current(selected,selected+[dict(tied,priority=(1,4,1))])
+ assert not narrated_warnings_current(selected[:1],selected[:2])
+ assert narrated_warnings_current([],[])
+ print("All hourly scheduling, spoken time, geography, exact narrated warning safety, original theme and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
  assert urlsplit(url).scheme=="https" and urlsplit(url).hostname in hosts
@@ -173,6 +182,21 @@ def ranked_warnings(rows):
  return sorted(rows,key=lambda a:(tuple(-n for n in a["priority"]),a["id"]))
 def warning_signature(rows):
  return {(a["id"],a["event"],a["area"],stamp(a["end"]),tuple(a["priority"])) for a in ranked_warnings(rows)[:3]}
+def narrated_warnings_current(recorded, active):
+    # A different alphabetical tie-break is not a material weather change.
+    # Every actually narrated warning must still match its full identity,
+    # wording, area, expiry and priority. Never omit a newly higher priority
+    # warning, nor accept a change in the urgent warning inventory.
+    def sig(a):return (a["id"],a["event"],a["area"],stamp(a["end"]),tuple(a["priority"]))
+    def urgent(rows):return {sig(a) for a in rows if a["priority"][0] or a["priority"][1]==4}
+    selected=recorded[:3]
+    if urgent(recorded)!=urgent(active):return False
+    if len(selected)!=min(3,len(active)):return False
+    chosen={sig(a) for a in selected}
+    if len(chosen)!=len(selected) or not chosen.issubset({sig(a) for a in active}):return False
+    if not selected:return True
+    floor=min(tuple(a["priority"]) for a in selected)
+    return all(tuple(a["priority"])<=floor or sig(a) in chosen for a in active)
 def alerts():
  j=get("https://api.weather.gov/alerts/active?status=actual",12000000,60)
  assert j["type"]=="FeatureCollection" and not (j.get("pagination") or {}).get("next")
@@ -568,7 +592,7 @@ def assemble(root,segments,out):
  current=alerts()
  def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
  assert urgent(current)==urgent(j["alerts"]),"Urgent alert change; fresh weather required"
- assert warning_signature(current)==warning_signature(j["alerts"]),"Narrated warning change; fresh weather required"
+ assert narrated_warnings_current(j["alerts"],current),"Narrated warning change; fresh weather required"
  assert {x["name"] for x in tropical()}=={x["name"] for x in j["tropical"]},"Tropical change"
  assert all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()),"Forecast period expired"
  opening,opening_receipt=hourly_opening(out)

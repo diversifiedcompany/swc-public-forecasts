@@ -40,7 +40,7 @@ def warnings(j):
     active=m.alerts()
     def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
     need(urgent(active)==urgent(j["alerts"]),"Material severe hazard change; hold")
-    need(m.warning_signature(active)=={(a["id"],a["event"],a["area"],m.stamp(a["end"]),tuple(a["priority"])) for a in j["alerts"][:3]},"Narrated warnings changed; hold")
+    need(m.narrated_warnings_current(j["alerts"],active),"Narrated warnings changed; hold")
     need({x["name"] for x in m.tropical()}=={x["name"] for x in j["tropical"]},"Tropical status change; hold")
 def add_row(rows,row,t):
     need(isinstance(rows,list) and len(rows)<=24,"Independent catalog capacity")
