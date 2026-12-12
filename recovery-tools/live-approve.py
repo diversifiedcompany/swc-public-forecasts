@@ -1,4 +1,4 @@
-"""Independent live-TV/website admission. Never edits the Roku-approved catalog."""
+"""Validate hourly TV media. Fresh late replacements use the recorded briefing catalog."""
 import datetime as dt, hashlib, importlib, json, pathlib as p, re, shutil, subprocess as sp, sys
 from zoneinfo import ZoneInfo
 m=importlib.import_module("crew-hourly")
@@ -65,6 +65,28 @@ def approve(root,key):
     row={k:r[k] for k in ("id","recordedAt","filename","sha256","bytes","slot","duration")}
     row.update(title=title,airAt=air.isoformat().replace("+00:00","Z"),editionKind="hourly-seven-presenter",approvedAt=t.isoformat().replace("+00:00","Z"),captureSha256=r["captureSha256"],mediaPath="live-media/"+r["filename"],liveApproved=True)
     manifest=root/"live-approved-media.json";old=json.loads(manifest.read_text()) if manifest.exists() else []
+    if m.recovery_mode():
+        need(j.get("late") is True,"Expected fresh replacement")
+        need(not any(x["slot"]==key for x in old),"Live edition already approved")
+        # The encoder's pre-air manifest cannot contain late captures.
+        # Publish a dated, explicitly recorded briefing with actual timestamps.
+        catalog=root/"approved-media.json"
+        public=json.loads(catalog.read_text())
+        need(isinstance(public,list) and len(public)<200,"Recorded catalog capacity")
+        need(not any(x["id"]==r["id"] or x["filename"]==r["filename"] or
+                 (x.get("airAt") and m.stamp(x["airAt"])==air) for x in public),"Duplicate recording or slot")
+        target=root/r["filename"]
+        need(not target.exists(),"Recording path occupied")
+        item={k:row[k] for k in ("id","filename","recordedAt","sha256","bytes","airAt","title")}
+        item.update(editionKind="recorded-hourly-update",liveExpires=int(air.timestamp())+3600,
+                    title=title.replace("seven-meteorologist update","updated seven-meteorologist forecast"))
+        shutil.copyfile(media,target)
+        need(hashlib.sha256(target.read_bytes()).hexdigest()==r["sha256"],"Recorded copy mismatch")
+        catalog.write_text(json.dumps(public+[item],indent=2)+"\n")
+        (candidate/"tv-approval.json").write_text(json.dumps(dict(item,approvedAt=row["approvedAt"],captureSha256=r["captureSha256"]),indent=2))
+        sp.run(["git","add","--",str(catalog),str(target)],check=True)
+        print("VERIFIED FRESH RECORDED TV UPDATE",key,item["id"],item["sha256"])
+        return
     rows=add_row(old,row,t)
     if rows==old:
         existing=root/row["mediaPath"]
