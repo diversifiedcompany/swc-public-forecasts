@@ -184,6 +184,7 @@ DRAMA={
  "snow":("Snow Devil", "snow", ("The Snow Devil has declared a national emergency for abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding an emergency meeting.")),
  "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
  "sun":("Lady Sunshine","sun",("Lady Sunshine has arrived to save civilization from the tyranny of gloomy windows. The clouds are requesting a recount.", "Lady Sunshine is planning a victory parade so spectacular the sunglasses industry is declaring a holiday.", "Lady Sunshine has entered the building. The clouds have called an emergency meeting of their fictional parliament.")),
+ "gray":("Lady Sunshine","sun",("Lady Sunshine has been detained backstage by the cloud parliament. Civilization is threatening to turn into one enormous gray blanket.", "The clouds have filed for ownership of the entire sky. Lady Sunshine has promised a spectacular appeal.", "Lady Sunshine is demanding a recount. The clouds are attempting the largest fictional blackout of cheerful window views in history.")),
  "heat":("Heat Tyrant","heat",("The Heat Tyrant is plotting the end of civilization as we know it, starting with the ice in my glass.", "The Heat Tyrant has demanded the throne beside the freezer. The ice cubes are organizing a rebellion.", "The Heat Tyrant is threatening the entire popsicle economy. The freezer has requested diplomatic immunity."))
 }
 def drama(city,periods,air,desk):
@@ -193,10 +194,11 @@ def drama(city,periods,air,desk):
   if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
   if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
  q=periods[-1];c=q["conditions"].lower()
- kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "sun" if "sunny" in c or "clear" in c and q["day"] else None
+ kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else None
  if kind is None:return None
  name,asset,bits=DRAMA[kind]
- return dict(name=name,asset=asset,text=bits[(int(air.timestamp()//3600)+desk)%len(bits)])
+ local=air.astimezone(CT)
+ return dict(name=name,asset=asset,text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)])
 def capture(root,air,key):
  t=now().replace(microsecond=0)
  p=requested_plan(root.parent,air,t)
@@ -214,7 +216,7 @@ def capture(root,air,key):
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src,city=None,periods=None):
-  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=drama(city,periods,air,i) if i<3 and city else None))
+  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=drama(city,periods,air,i) if i in (0,1,2,3,6) and city else None))
  c=p["Chicago"];v=c["periods"][:3]
  report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Let's start in Chicago with your {spoken_time(air)} Central weather update. "+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
@@ -226,7 +228,7 @@ def capture(root,air,key):
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
  comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
- report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points")
+ report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",warm,[warm["periods"][0]])
  report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
  def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
@@ -235,7 +237,7 @@ def capture(root,air,key):
  if n:
   ts="The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in n[:4])+". See the latest official advisories."
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
- report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service")
+ report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
@@ -353,13 +355,13 @@ def render(root,index,out,models):
    fit(dr,(40,265),"National Weather Service" if index==5 else d["title"],465,22)
   dr.rectangle((20,575,526,625),fill="#081a2c");fit(dr,(35,585),d["name"],470,29,bold=True)
   lines=d["lines"];y=135
-  active=min(idx,len(lines)-1)
+  active=None
   # Highlight the row corresponding to the spoken forecast when its text is present.
   if kind=="forecast":
    phrase=sentences[idx].lower()
    for k,line in enumerate(lines):
     label=line.split(":")[0].split(" | ")[0].lower()
-    if len(label)>2 and label in phrase:active=k;break
+    if len(label)>2 and re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",phrase):active=k;break
   for k,line in enumerate(lines):
    dr.rounded_rectangle((540,y,1255,y+61),radius=8,fill="#235c80" if kind=="forecast" and k==active else "#122b43")
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
