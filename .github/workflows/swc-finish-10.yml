@@ -1,0 +1,40 @@
+name: SWC finish verified 10 AM TV edition
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/swc-finish-10.yml']
+permissions:
+  contents: write
+  actions: read
+env:
+  SWC_FRESH_RECOVERY: '1'
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: captured-official-weather
+          github-token: ${{ github.token }}
+          run-id: 48996007954
+          path: ${{ runner.temp }}/edition
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48996007954
+          path: ${{ runner.temp }}/desks
+      - name: Verify all seven desks and hazard freshness, then assemble
+        run: |
+          set -euo pipefail
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+          mkdir -p fresh-recovery
+          slot="2026-12-12-10"
+          python3 recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "fresh-recovery/$slot"
+          python3 recovery-tools/live-approve.py approve . "$slot"
+          git add "fresh-recovery/$slot" live-approved-media.json live-media/
+          git config user.name 'SWC fresh TV recovery'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Admit freshly captured replacement TV edition $slot"
+          git push origin HEAD:main
