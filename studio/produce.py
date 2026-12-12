@@ -35,18 +35,20 @@ def speak(e):
   sf.write(f'host{i}.wav',np.concatenate(waves[i::2]),24000)
  # Keep a bounded window for the pilot model, leaving time for the newsroom renderer.
  motion='SadTalker'
- result=sp.run(['timeout','-k','20s','38m','bash','sad.sh','0','1'])
+ result=sp.run(['timeout','-k','20s','32m','bash','sad.sh','0','1'])
  if result.returncode:
   print('SadTalker unavailable, using SWC forecast renderer',result.returncode,flush=True)
   motion='Ampixa'
   for i,name in enumerate(('ava-hart','elena-frost')):
    Path(f'raw{i}.mp4').unlink(missing_ok=True)
+   print('Animating',name,flush=True)
    av=Avatar(name+'.jpeg',renderer='realtime',network_backend='onnx')
    av.speak(f'host{i}.wav',f'raw{i}.mp4',emotion='neutral',head_motion=.75,gestures='auto',seed=22+i)
    del av
  Path('motion.txt').write_text(motion)
  print('Motion renderer',motion,flush=True)
  for i in range(2):
+  print('Verifying host',i,flush=True)
   cap=cv2.VideoCapture(f'raw{i}.mp4');prev=None;changed=n=0
   while True:
    ok,b=cap.read()
