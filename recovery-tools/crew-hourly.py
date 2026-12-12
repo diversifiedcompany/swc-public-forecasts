@@ -100,8 +100,8 @@ def check_plan():
  assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="Chicago: "+words(safe_period)
  assert editorial_drama(6,air) is None
  for level in (.06,.12,.25,.5):
-  target=narration_bed_target(level)
-  assert .005<target<=level*.18 and target<=.045
+  bed_level=narration_bed_target(level)
+  assert .005<bed_level<=level*.18 and bed_level<=.045
  assert narration_bed_target(.25)>=.025
  assert approved_logo_bytes().startswith(b"RIFF"),"Missing original SWC branding"
  assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
