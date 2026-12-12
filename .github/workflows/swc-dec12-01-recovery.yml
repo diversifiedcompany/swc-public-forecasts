@@ -22,6 +22,10 @@ jobs:
       - name: Capture official fresh weather and render labeled recovery graphics
         run: |
           set -euo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
+          fi
           command -v ffmpeg
           command -v ffprobe
           python3 - <<'PY'
