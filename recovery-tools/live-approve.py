@@ -6,13 +6,14 @@ CT=ZoneInfo("America/Chicago")
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 def identity(r,j,raw,data,air,t):
-    need(-600<=(air-t).total_seconds()<=600,"Outside live admission window")
+    fresh=j.get("late") is True and m.recovery_mode()
+    need((-2099 if fresh else -600)<=(air-t).total_seconds()<=600,"Outside live admission window")
     local=air.astimezone(CT)
     key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
     need(air.minute==air.second==0 and local.hour not in (6,12,18) and r["slot"]==j["slot"]==key,"Reserved or mismatched slot")
     capture=m.stamp(r["recordedAt"])
     need(m.stamp(j["capturedAt"])==capture and m.stamp(j["airAt"])==m.stamp(r["airAt"])==air,"Capture identity")
-    need(-480<=(air-capture).total_seconds()<=900 and capture<=t,"Outside capture window")
+    need((0<=(capture-air).total_seconds()<=1200 and 0<=(t-capture).total_seconds()<=900) if fresh else (-480<=(air-capture).total_seconds()<=900 and capture<=t),"Outside capture window")
     need(r["id"]==j["id"]==capture.strftime("swc-%Y%m%dT%H%M%SZ") and r["filename"]==r["id"]+".mp4","Media identity")
     need(hashlib.sha256(raw).hexdigest()==r["captureSha256"],"Capture hash")
     need(type(r["bytes"]) is int and 0<r["bytes"]<=100*1024**2 and len(data)==r["bytes"] and hashlib.sha256(data).hexdigest()==r["sha256"],"Media hash/bytes")
@@ -52,7 +53,7 @@ def add_row(rows,row,t):
     return sorted(rows,key=lambda x:x["airAt"])[-24:]
 def approve(root,key):
     need(re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{2}(?:-fold1)?",key),"Unsafe slot key")
-    candidate=root/"recovery"/key
+    candidate=root/("fresh-recovery" if m.recovery_mode() else "recovery")/key
     r=json.loads((candidate/"receipt.json").read_text())
     raw=(candidate/"edition.json").read_bytes();j=json.loads(raw)
     need(re.fullmatch(r"swc-\d{8}T\d{6}Z\.mp4",r["filename"]),"Unsafe media path")
