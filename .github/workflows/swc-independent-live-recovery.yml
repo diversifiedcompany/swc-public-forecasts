@@ -21,24 +21,32 @@ jobs:
           ref: main
       - name: Check narrated alerts and immutable original and fresh official hazards; admit exact existing edition only
         env:
-          SLOT: '2026-12-12-10'
-          EXPECTED: 'c52909493cb474e6f9e026c2cd951059ffa6046b465d49653130807770dc869c'
+          SLOT: '2026-12-12-15'
+          EXPECTED: 'ff3f397a54cf1349aef8993e97be54362050b0aa9327d8319d0927db42454e3e'
+          SWC_FRESH_RECOVERY: '1'
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json,os,pathlib
+          import json,os,pathlib,hashlib,shutil
           p=pathlib.Path('recovery')/os.environ['SLOT']
           r=json.loads((p/'receipt.json').read_text())
           assert r['sha256']==os.environ['EXPECTED'] and r['slot']==os.environ['SLOT']
+          j=json.loads((p/'edition.json').read_text())
+          assert j['late'] is True and j['id']==r['id'] and r['recordedAt']=='2026-12-12T21:02:49Z'
+          assert hashlib.sha256((p/r['filename']).read_bytes()).hexdigest()==r['sha256']
+          assert not any(x.get('slot')==r['slot'] for x in json.load(open('live-approved-media.json')))
+          dest=pathlib.Path('fresh-recovery')/r['slot']
+          assert not dest.exists()
+          shutil.copytree(p,dest)
           PY
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
           python3 recovery-tools/live-approve.py test
           python3 recovery-tools/live-approve.py approve . "$SLOT"
-          git add live-approved-media.json live-media/
+          git add "fresh-recovery/$SLOT"
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'SWC independent live admission'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Recover exact independently verified live media $SLOT"
+          git commit -m "Recover exact late-captured recorded TV media $SLOT"
           git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
