@@ -93,6 +93,7 @@ def check_plan():
  clear_city=dict(city="Chicago",comedyClear=True,periods=[risky_period,safe_period])
  assert editorial_drama(0,air,clear_city,[risky_period,safe_period])["anchor"]==words(safe_period)
  assert editorial_drama(0,air,clear_city,[risky_period]) is None
+ assert editorial_drama(0,air,clear_city,[dict(safe_period,conditions="Smoke")]) is None
  assert editorial_drama(0,air,dict(clear_city,comedyClear=False),[safe_period]) is None
  assert editorial_drama(5,air,clear_city,[safe_period]) is None
  assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
@@ -223,7 +224,7 @@ def drama(city,periods,air,desk):
   if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
   if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
  q=periods[-1];c=q["conditions"].lower()
- kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night"
+ kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
  if kind is None:return None
  name,asset,bits=DRAMA[kind]
  local=air.astimezone(CT)
