@@ -1,0 +1,65 @@
+name: SWC 5 AM exact edition pre-release verification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/swc-dec12-05-release-check.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: diversifiedcompany/swc-public-forecasts
+          run-id: 48961165379
+          name: captured-official-weather
+          path: ${{ runner.temp }}/capture
+      - name: Verify exact bytes, substantive audio, all seven voices and live official warning identities
+        env:
+          CAPTURE: ${{ runner.temp }}/capture
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib as p,os,sys,json,datetime as dt,subprocess as sp,hashlib,re
+          sys.path.insert(0,'recovery-tools')
+          import importlib
+          m=importlib.import_module('crew-hourly')
+          root=p.Path('recovery/2026-12-12-05')
+          rec=json.loads((root/'receipt.json').read_text())
+          j=json.loads((p.Path(os.environ['CAPTURE'])/'edition.json').read_text())
+          air=m.stamp(rec['airAt'])
+          assert -600<=(air-m.now()).total_seconds()<=900,'Outside bounded pre-release window'
+          assert rec['id']==j['id']=='swc-20261212T101523Z' and rec['slot']==j['slot']=='2026-12-12-05'
+          assert m.stamp(rec['recordedAt'])==m.stamp(j['capturedAt'])
+          assert 300<=float(rec['duration'])<=360
+          media=root/rec['filename']
+          assert hashlib.sha256(media.read_bytes()).hexdigest()==rec['sha256'] and media.stat().st_size==rec['bytes']
+          assert [x['desk'] for x in rec['desks']]==[d[0] for d in m.DESKS]
+          assert [x['voice'] for x in rec['desks']]==[d[2] for d in m.DESKS]
+          assert all(x['changedFrames']>=12 and x['music']==(x['desk']!='tyler-gale') for x in rec['desks'])
+          assert all(m.stamp(c['periods'][0]['end'])>max(m.now(),air) for c in j['forecasts'].values())
+          def urgent(rows):return {x['id'] for x in rows if x['priority'][0] or x['priority'][1]==4}
+          assert urgent(m.alerts())==urgent(j['alerts']),'Material warning identities changed'
+          assert {x['name'] for x in m.tropical()}=={x['name'] for x in j['tropical']},'Tropical status changed'
+          for x in j['reports']:
+              print(x['name'],x['intro'],x['script'])
+          sp.run(['ffmpeg','-v','error','-xerror','-i',str(media),'-f','null','-'],check=True)
+          start=0
+          for d in rec['desks']:
+              t=d['duration']
+              audio=sp.run(['ffmpeg','-hide_banner','-nostdin','-ss',str(start),'-i',str(media),'-t',str(t),'-vn','-af','silencedetect=n=-45dB:d=3,volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
+              mean=re.search(r'mean_volume: (-?[0-9.]+) dB',audio)
+              assert mean and float(mean[1])>-35, 'Silent or inaudible desk '+d['desk']
+              assert not re.search(r'silence_duration: (?:[3-9]|[1-9][0-9])(?:\\.|$)',audio), 'Unexpected long silence '+d['desk']
+              print(d['desk'],round(t,2),'seconds',mean[0])
+              start+=t
+          print('Release gate verified',rec['id'],rec['sha256'],rec['duration'],m.now().isoformat())
+          PY
