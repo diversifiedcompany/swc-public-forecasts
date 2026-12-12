@@ -1,0 +1,24 @@
+name: SWC SadTalker check
+on:
+  push:
+    branches: [unfiltered-studio]
+    paths: ['studio/sad.sh', '.github/workflows/unfiltered-check.yml']
+permissions:
+  contents: read
+jobs:
+  motion:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: studio
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-venv libgl1 libglib2.0-0t64
+          cd studio
+          ffmpeg -loglevel error -t 3 -i theme.m4a -ac 1 -ar 24000 host0.wav
+          time bash sad.sh 0
+          ffmpeg -v error -xerror -i raw0.mp4 -f null -
