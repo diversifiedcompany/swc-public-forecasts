@@ -30,6 +30,7 @@ def spoken_time(t):
  minute_text=(" oh "+number_word(minute) if minute<10 else " "+number_word(minute)) if minute else " o'clock"
  return hour+minute_text+(" in the morning" if local.hour<12 else " in the afternoon" if local.hour<18 else " in the evening")
 
+def p_label(air):return air.astimezone(CT).strftime("%I %p CENTRAL").lstrip("0")
 def target(t):
  # UTC arithmetic distinguishes repeated hours at the fall daylight-saving transition.
  air=t.astimezone(U).replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
@@ -37,10 +38,19 @@ def target(t):
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  label=local.strftime("%I %p CENTRAL").lstrip("0")
  return air,key,label
-def window(air,capture=False):
+def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
- assert (-600<delta<=2700) if not capture else (1200<=delta<=2700),"Outside authorized hourly production window"
+ valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=2700) if not capture else (1200<=delta<=2700)
+ assert valid,"Outside authorized hourly production window"
  assert air.astimezone(CT).hour not in (6,12,18),"Reserved flagship slot"
+def requested_plan(root,air,t=None):
+ t=t or now()
+ local=air.astimezone(CT)
+ key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
+ delta=(air-t).total_seconds()
+ late=-480<=delta<=0
+ eligible=air.minute==air.second==air.microsecond==0 and local.hour not in (6,12,18) and (late or 1200<=delta<=2700) and not (root/"recovery"/key).exists()
+ return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=local.strftime("%I %p CENTRAL").lstrip("0"),late=late)
 def plan(root,t=None):
  t=t or now()
  air,key,label=target(t)
@@ -72,6 +82,13 @@ def check_plan():
  assert spoken_time(dt.datetime(2026,12,13,1,30,tzinfo=U))=="seven thirty in the evening"
  assert spoken_geo("10 NM from Chicago, IL")=="10 nautical miles from Chicago, Illinois"
  assert spoken_geo("Santa Fe, NM")=="Santa Fe, New Mexico"
+ with tempfile.TemporaryDirectory() as d:
+  p=pl.Path(d);air=dt.datetime(2026,12,12,10,tzinfo=U)
+  assert requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]
+  assert not requested_plan(p,air,air+dt.timedelta(minutes=9))["eligible"]
+  assert requested_plan(p,air,air-dt.timedelta(minutes=30))["eligible"]
+  (p/"recovery"/"2026-12-12-04").mkdir(parents=True)
+  assert not requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]
  print("All hourly scheduling, spoken time, geography and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
@@ -146,8 +163,11 @@ def spoken_geo(s):
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
 def capture(root,air,key):
- window(air,True);t=now().replace(microsecond=0)
- assert target(t)[0]==air and target(t)[1]==key
+ t=now().replace(microsecond=0)
+ p=requested_plan(root.parent,air,t)
+ late=p["late"]
+ window(air,True,late=late)
+ assert p["eligible"] and p["slot"]==key
  root.mkdir(exist_ok=False)
  with cf.ThreadPoolExecutor(max_workers=10) as ex:
   aa=ex.submit(alerts);ww=ex.submit(world,air);nn=ex.submit(tropical)
@@ -181,7 +201,7 @@ def capture(root,air,key):
   ts="The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in n[:4])+". See the latest official advisories."
  else:ts="The National Hurricane Center feed reports no active storms at recording time."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service")
- j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=target(t)[2],reports=data,forecasts=p,world=w,alerts=a,tropical=n)
+ j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -263,7 +283,7 @@ def render(root,index,out,models):
  receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-and-narrated-forecast",bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def assemble(root,segments,out):
- j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air);assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
+ j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
  for d in j["reports"]:
   p=segments/d["id"];r=json.loads((p/"receipt.json").read_text());v=p/"segment.mp4"
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
@@ -282,11 +302,12 @@ def assemble(root,segments,out):
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
  assert abs(float(probe["format"]["duration"])-sum(r["duration"] for r in rs))<2
  assert v.stat().st_size<100*1024*1024
- window(air);rec=dict(id=j["id"],filename=v.name,recordedAt=stamp(j["capturedAt"]).strftime("%Y-%m-%dT%H:%M:%SZ"),slot=j["slot"],airAt=j["airAt"],sha256=sha(v),bytes=v.stat().st_size,desks=rs,checkedAt=now().isoformat(),duration=probe["format"]["duration"],status="rendered-not-published")
+ window(air,late=j.get("late",False));rec=dict(id=j["id"],filename=v.name,recordedAt=stamp(j["capturedAt"]).strftime("%Y-%m-%dT%H:%M:%SZ"),slot=j["slot"],airAt=j["airAt"],sha256=sha(v),bytes=v.stat().st_size,desks=rs,checkedAt=now().isoformat(),duration=probe["format"]["duration"],status="rendered-not-published")
  (out/"receipt.json").write_text(json.dumps(rec,indent=2));print(rec)
 if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
+ elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
  elif mode=="test":check_plan()
  elif mode=="capture":capture(pl.Path(a[2]),stamp(a[3]),a[4])
  elif mode=="render":render(pl.Path(a[2]),int(a[3]),pl.Path(a[4]),pl.Path(a[5]))

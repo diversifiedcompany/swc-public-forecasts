@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py']
+    paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py', 'recovery-tools/hourly-request.json']
 permissions:
   contents: read
 concurrency:
@@ -33,14 +33,19 @@ jobs:
           set -euo pipefail
           python3 -m py_compile recovery-tools/crew-hourly.py
           python3 recovery-tools/crew-hourly.py test
-          python3 recovery-tools/crew-hourly.py plan . > "$RUNNER_TEMP/plan.json"
+          if [[ "$EVENT_NAME" == push && -f recovery-tools/hourly-request.json ]]; then
+            air="$(python3 -c 'import json; print(json.load(open("recovery-tools/hourly-request.json"))["airAt"])')"
+            python3 recovery-tools/crew-hourly.py request . "$air" > "$RUNNER_TEMP/plan.json"
+          else
+            python3 recovery-tools/crew-hourly.py plan . > "$RUNNER_TEMP/plan.json"
+          fi
           cat "$RUNNER_TEMP/plan.json"
           python3 - <<'PY'
           import json,os,re,pathlib
           p=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"plan.json").read_text())
           assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{2}(?:-fold1)?",p["slot"])
-          # Pushes validate the scheduler; only scheduled/manual runs may render.
-          p["eligible"] = bool(p["eligible"] and os.environ["EVENT_NAME"] in ("schedule","workflow_dispatch"))
+          # A push may render only the explicit, time-bounded requested slot.
+          p["eligible"] = bool(p["eligible"] and (os.environ["EVENT_NAME"] in ("schedule","workflow_dispatch") or "late" in p))
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write(f'eligible={str(p["eligible"]).lower()}\nslot={p["slot"]}\nair_at={p["airAt"]}\n')
           PY
