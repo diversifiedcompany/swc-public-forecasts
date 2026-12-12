@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py', 'recovery-tools/hourly-request.json']
+    paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py', 'recovery-tools/live-approve.py', 'recovery-tools/hourly-request.json']
 permissions:
   contents: read
 concurrency:
@@ -33,6 +33,7 @@ jobs:
           set -euo pipefail
           python3 -m py_compile recovery-tools/crew-hourly.py
           python3 recovery-tools/crew-hourly.py test
+          python3 recovery-tools/live-approve.py test
           if [[ "$EVENT_NAME" == push && -f recovery-tools/hourly-request.json ]]; then
             air="$(python3 -c 'import json; print(json.load(open("recovery-tools/hourly-request.json"))["airAt"])')"
             # Explicit next-hour request can queue before the capture window.
@@ -179,5 +180,32 @@ jobs:
           if git cat-file -e "origin/main:recovery/$slot" 2>/dev/null; then
             echo "Another completed edition already exists; no overwrite"; exit 1
           fi
+          git rebase origin/main
+          git push origin HEAD:main
+  independent-live-admission:
+    needs: [plan, assemble]
+    if: needs.plan.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Validate current exact weather and media, independent of YouTube and Roku catalog
+        env:
+          SLOT: ${{ needs.plan.outputs.slot }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          python3 recovery-tools/live-approve.py test
+          python3 recovery-tools/live-approve.py approve . "$SLOT"
+          git add live-approved-media.json live-media/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'SWC independent live admission'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Approve independently verified live/website media $SLOT"
+          git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
