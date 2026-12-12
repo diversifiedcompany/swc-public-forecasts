@@ -56,12 +56,18 @@ jobs:
             python3 recovery-tools/crew-hourly.py plan . > "$RUNNER_TEMP/plan.json"
           fi
           cat "$RUNNER_TEMP/plan.json"
+          # Queued runs can have a stale event checkout. Consult the latest
+          # authoritative main tree before spending any presenter work.
+          git fetch --no-tags --depth=1 origin main
           python3 - <<'PY'
-          import json,os,re,pathlib
+          import json,os,re,pathlib,subprocess
           p=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"plan.json").read_text())
           assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{2}(?:-fold1)?",p["slot"])
           # A push may render only the explicit, time-bounded requested slot.
           p["eligible"] = bool(p["eligible"] and (os.environ["EVENT_NAME"] in ("schedule","workflow_dispatch") or "late" in p))
+          if p["eligible"] and subprocess.run(["git","cat-file","-e","FETCH_HEAD:recovery/"+p["slot"]],capture_output=True).returncode==0:
+              print("Current main already has immutable slot",p["slot"])
+              p["eligible"]=False
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write(f'eligible={str(p["eligible"]).lower()}\nslot={p["slot"]}\nair_at={p["airAt"]}\n')
           PY
@@ -77,6 +83,11 @@ jobs:
       - run: |
           set -euo pipefail
           test ! -e "recovery/${{ needs.plan.outputs.slot }}"
+          git fetch --no-tags --depth=1 origin main
+          if git cat-file -e "FETCH_HEAD:recovery/${{ needs.plan.outputs.slot }}" 2>/dev/null; then
+            echo 'Current main already has immutable slot; no competing render'
+            exit 1
+          fi
           python3 recovery-tools/crew-hourly.py capture "$RUNNER_TEMP/edition" "${{ needs.plan.outputs.air_at }}" "${{ needs.plan.outputs.slot }}"
       - uses: actions/upload-artifact@v4
         with:
