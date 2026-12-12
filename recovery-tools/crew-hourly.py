@@ -70,7 +70,9 @@ def check_plan():
  assert spoken_time(dt.datetime(2026,12,12,9,45,tzinfo=U))=="three forty five in the morning"
  assert spoken_time(dt.datetime(2026,12,12,18,0,tzinfo=U))=="twelve o'clock in the afternoon"
  assert spoken_time(dt.datetime(2026,12,13,1,30,tzinfo=U))=="seven thirty in the evening"
- print("All hourly scheduling, spoken time and nonduplication tests passed.")
+ assert spoken_geo("10 NM from Chicago, IL")=="10 nautical miles from Chicago, Illinois"
+ assert spoken_geo("Santa Fe, NM")=="Santa Fe, New Mexico"
+ print("All hourly scheduling, spoken time, geography and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
  assert urlsplit(url).scheme=="https" and urlsplit(url).hostname in hosts
@@ -93,7 +95,7 @@ def point(pair,air):
  for x in p["periods"]:
   if stamp(x["endTime"])<=max(now(),air):continue
   assert type(x["temperature"]) is int and x["temperatureUnit"]=="F" and -120<x["temperature"]<150
-  rows.append(dict(period=safe(x["name"]),temp=x["temperature"],conditions=safe(x["shortForecast"]),start=x["startTime"],end=x["endTime"],day=x["isDaytime"]))
+  rows.append(dict(period=safe(x["name"]),temp=x["temperature"],conditions=safe(x["shortForecast"]),start=x["startTime"],end=x["endTime"],day=x["isDaytime"],wind=safe(x["windDirection"]+" "+x["windSpeed"])))
  assert len(rows)>=6 and stamp(rows[0]["start"])<=air<stamp(rows[0]["end"])
  return dict(city=city,issue=issue.isoformat(),source=u,periods=rows)
 def alerts():
@@ -129,7 +131,20 @@ def tropical():
  j=get("https://www.nhc.noaa.gov/CurrentStorms.json");rows=j["activeStorms"];assert isinstance(rows,list)
  for x in rows:assert -300<=(now()-stamp(x["lastUpdate"])).total_seconds()<=43200
  return rows
-def words(p):return f"{p['period']}: {p['conditions'].lower()}, forecast {'high' if p['day'] else 'low'} {p['temp']} degrees."
+def words(p):return f"{p['period']}: {p['conditions'].lower()}, with a forecast {'high' if p['day'] else 'low'} of {p['temp']} degrees Fahrenheit."
+DIRECTIONS={"N":"north","NE":"northeast","E":"east","SE":"southeast","S":"south","SW":"southwest","W":"west","NW":"northwest","NNE":"north northeast","ENE":"east northeast","ESE":"east southeast","SSE":"south southeast","SSW":"south southwest","WSW":"west southwest","WNW":"west northwest","NNW":"north northwest"}
+def detailed_words(p):
+ text=words(p)
+ if p.get("wind"):
+  direction,_,speed=p["wind"].partition(" ")
+  text+=" Wind from the "+DIRECTIONS.get(direction,direction.lower())+", "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
+ return text
+def short_line(p):
+ return f"{p['period']}: {p['temp']} F | {p['conditions']}"
+def spoken_geo(s):
+ states={"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","DC":"District of Columbia"}
+ s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
+ return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
 def capture(root,air,key):
  window(air,True);t=now().replace(microsecond=0)
  assert target(t)[0]==air and target(t)[1]==key
@@ -144,26 +159,28 @@ def capture(root,air,key):
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src):
-  d=DESKS[i];data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,script=f"I'm {d[1]}. "+script,source=src,serious=i==5))
- c=p["Chicago"];v=c["periods"]
- report(0,["Chicago",f"{v[0]['period']}: {v[0]['temp']} F, {v[0]['conditions']}","Valid until "+fmt(stamp(v[0]["end"])),"NWS issued "+fmt(stamp(c["issue"]))],f"Here is your weather update for {spoken_time(air)}, Central Time. Recorded at {spoken_time(t)}. Chicago: "+words(v[0]),"National Weather Service")
- for i,city,ind in [(1,"New York",1),(2,"Denver",4)]:
-  c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+2]
-  report(i,[c["city"]]+[f"{q['period']}: {q['temp']} F, {q['conditions']}" for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],c["city"]+". "+" ".join(words(q) for q in v),"National Weather Service")
- chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver") if x in p][:3]
- assert len(chosen)>=2
- report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen),"National Weather Service; selected forecast points")
- report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Here are selected international model temperatures, not observations. "+" ".join(f"{x['city']}, {x['temp']} degrees Fahrenheit." for x in w),"MET Norway via SWC (CC BY 4.0)")
- # Prioritize urgent products and preserve geography. No claim of an all-clear.
- top=a[:2]
- # Keep the official alert category; shorten only the geographic sample, not the warning name.
- def area_first(x):return x["area"].split(";")[0].strip()
- report(5,[x["event"]+" | "+x["area"] for x in top]+["Selected active alerts; full instructions at weather.gov"],"The National Weather Service alert feed "+("reports "+str(len(a))+" matching active products. "+ " ".join(x["event"]+" in areas including "+area_first(x)+"." for x in top) if a else "returned no qualifying products at recording time. This is not an all-clear.")+" Follow local official instructions at weather dot gov.","National Weather Service active alerts")
- b=p["Boston"];v=b["periods"][0]
+  d=DESKS[i];intro=f"I'm {d[1]}. Here is your {d[4].lower()}.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5))
+ c=p["Chicago"];v=c["periods"][:3]
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],f"Here is your weather update for {spoken_time(air)}, Central Time. Recorded at {spoken_time(t)}. Chicago. "+ " ".join(detailed_words(q) for q in v)+" These are forecast periods, not thermometer readings. Check the local forecast for changes during the day.","National Weather Service")
+ for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
+  c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
+  assert len(v)>=3
+  closing="Conditions can change from one forecast period to the next." if i==1 else "Forecast confidence generally decreases farther into the outlook, so check back for updates."
+  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service")
+ chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
+ assert len(chosen)>=3
+ cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
+ comparison=f"Among these selected forecast points, {warm['city']} is forecast to reach {warm['periods'][0]['temp']} degrees during its applicable period, compared with {cold['periods'][0]['temp']} in {cold['city']}."
+ report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join(c["city"]+": "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points")
+ report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Here are selected international model temperatures, not observations. "+ " ".join(f"In {x['city']}, the forecast model temperature is {x['temp']} degrees Fahrenheit for the indicated valid time." for x in w)+" These snapshots represent different regions of the world. They are model estimates, so follow the local meteorological service for conditions and official warnings.","MET Norway via SWC (CC BY 4.0)")
+ top=a[:3]
+ def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
+ report(5,[x["event"]+" | "+x["area"].split(";")[0].strip() for x in top]+["Selected active alerts; full instructions at weather.gov"],"The National Weather Service alert feed "+("reports "+str(len(a))+" matching active products. "+ " ".join(x["event"]+" in areas including "+area_first(x)+". This alert is scheduled to expire at "+spoken_time(stamp(x["end"]))+", Central Time." for x in top) if a else "returned no qualifying products at recording time. This is not an all-clear.")+" These are selected alerts, not the complete warning footprint. Follow local official instructions at weather dot gov, and never use a recorded forecast as an all-clear.","National Weather Service active alerts")
+ b=p["Boston"];v=b["periods"][:3]
  if n:
   ts="The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in n[:4])+". See the latest official advisories."
  else:ts="The National Hurricane Center feed reports no active storms at recording time."
- report(6,[("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported",f"Boston: {v['period']} {v['temp']} F, {v['conditions']}"],ts+" Boston: "+words(v),"National Hurricane Center / National Weather Service")
+ report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service")
  j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=target(t)[2],reports=data,forecasts=p,world=w,alerts=a,tropical=n)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
@@ -180,11 +197,15 @@ def render(root,index,out,models):
  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==d["portrait"],"Approved portrait hash mismatch"
  portrait=out/"portrait.jpg";portrait.write_bytes(raw)
  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
- audio,rate=tts.create(d["script"],voice=d["voice"],lang=d["lang"],speed=1.0)
- audio=np.asarray(audio,dtype=np.float32)
+ intro,rate=tts.create(d["intro"],voice=d["voice"],lang=d["lang"],speed=1.0)
+ body,body_rate=tts.create(d["script"],voice=d["voice"],lang=d["lang"],speed=1.0)
+ assert rate==body_rate==24000
+ intro=np.asarray(intro,dtype=np.float32);body=np.asarray(body,dtype=np.float32)
+ assert len(intro)>2*rate and np.max(np.abs(intro))>.02 and np.max(np.abs(body))>.02
+ audio=np.concatenate((intro,np.zeros(rate//5,dtype=np.float32),body))
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
- duration=len(audio)/rate;assert 4<duration<90
- speech=out/"speech.wav";sf.write(speech,audio,rate)
+ duration=len(audio)/rate;assert 8<duration<150
+ speech=out/"speech.wav";sf.write(speech,intro,rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
  rawvid=out/"avatar.mp4";Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=12)
@@ -221,22 +242,25 @@ def render(root,index,out,models):
   return lines
  dr.rectangle((0,0,1280,105),fill="#081a2c");dr.text((30,22),"STEVENS WEATHER CENTER",font=font(34,True),fill="white");dr.text((31,65),j["label"]+"  |  "+d["title"].upper(),font=font(21),fill="#87d9ff")
  dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
+ dr.text((45,275),"SWC WEATHER DESK",font=font(29,True),fill="#87d9ff")
+ dr.text((45,325),"Narrated forecast",font=font(28),fill="white")
+ dr.text((45,375),j["label"],font=font(24),fill="white")
  y=145
  for line in d["lines"]:
-  for s in wrapped(line,690,25):
-   assert y<600,"Forecast text overflow"
-   dr.text((550,y),s,font=font(25),fill="white");y+=34
-  y+=15
+  for s in wrapped(line,690,22):
+   assert y<605,"Forecast text overflow"
+   dr.text((550,y),s,font=font(22),fill="white");y+=29
+  y+=10
  dr.rectangle((20,575,526,625),fill="#081a2c");dr.text((35,585),d["name"],font=font(29,True),fill="white")
  dr.rectangle((0,640,1280,720),fill="#081a2c")
  dr.text((30,650),"RECORDED "+fmt(stamp(j["capturedAt"]))+" | OFFICIAL WEATHER SOURCES",font=font(22,True),fill="#ffd397")
  dr.text((30,686),d["source"]+" | AI presenter | weather.gov",font=font(18),fill="#d5ecff")
  plate=out/"plate.png";im.save(plate)
- # 25 fps landscape, real animated face throughout its own spoken report.
+ # Standard newsroom CPU format: animated introduction, then voiced forecast card; no falsely lip-synced loop.
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-loop","1","-framerate","25","-i",plate,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex","[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass,format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-and-narrated-forecast",bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air);assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
