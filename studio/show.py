@@ -6,7 +6,7 @@ W,H=1280,720
 mint='#5ef3de';white='#f6fbff';gold='#ffbe68';blue='#90bce9';navy='#071733'
 @functools.lru_cache(None)
 def font(n,b):
- return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/'+['DejaVuSans','DejaVuSans-Bold','DejaVuSansCondensed-Bold'][b]+'.ttf',int(n*(.82 if b==2 else .91)))
+ return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/'+['DejaVuSans','DejaVuSans-Bold','DejaVuSans-Bold'][b]+'.ttf',int(n*(.82 if b==2 else .91)))
 def txt(x,y,s,n,c=white,b=1,a='lm'):
  width={118:345,630:350,76:850,615:590,616:590,640:1190}.get(x,1090)
  while font(n,b).getlength(s)>width:n-=1
