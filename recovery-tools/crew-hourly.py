@@ -87,6 +87,7 @@ def check_plan():
  assert drama(dict(comedyClear=False),[dict(temp=25,conditions="Sunny")],dt.datetime(2026,12,12,tzinfo=U),0) is None
  assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"]=="snow"
  assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Heavy Snow",day=True)],dt.datetime(2026,12,12,tzinfo=U),0) is None
+ assert approved_logo_bytes().startswith(b"RIFF"),"Missing original SWC branding"
  assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
  with tempfile.TemporaryDirectory() as d:
   p=pl.Path(d);air=dt.datetime(2026,12,12,10,tzinfo=U)
@@ -199,6 +200,11 @@ def drama(city,periods,air,desk):
  name,asset,bits=DRAMA[kind]
  local=air.astimezone(CT)
  return dict(name=name,asset=asset,text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)])
+def approved_logo_bytes():
+ import base64
+ raw=base64.b64decode((pl.Path(__file__).resolve().parent/"assets"/"swc-neon-sign.webp.b64").read_text(),validate=False)
+ assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()=="173bfd58a65747f783873f0df45e2bace7ebb6bb","Approved SWC logo missing or changed"
+ return raw
 def capture(root,air,key):
  t=now().replace(microsecond=0)
  p=requested_plan(root.parent,air,t)
@@ -330,9 +336,16 @@ def render(root,index,out,models):
  mapfile=pl.Path(__file__).parent/"maps"/("villain-world.svg" if isworld else "villain-us.svg")
  mw,mh=(470,235) if isworld else (470,308)
  mapimg=Image.open(io.BytesIO(cairosvg.svg2png(url=str(mapfile),output_width=mw,output_height=mh))).convert("RGB") if points else None
+ with Image.open(io.BytesIO(approved_logo_bytes())) as original:
+  logo=original.convert("RGBA").crop((300,145,1370,745))
+ logo.thumbnail((174,96),Image.Resampling.LANCZOS)
+ assert logo.width>100 and logo.height>50
  def plate(kind,idx,path):
   im=Image.new("RGB",(1280,720),"#102b46");dr=ImageDraw.Draw(im)
-  dr.rectangle((0,0,1280,105),fill="#081a2c");fit(dr,(30,22),"STEVENS WEATHER CENTER",1200,34,bold=True);fit(dr,(31,65),j["label"]+"  |  "+d["title"].upper(),1200,21,"#87d9ff")
+  dr.rectangle((0,0,1280,105),fill="#081a2c")
+  im.paste(logo,(22,(105-logo.height)//2),logo)
+  fit(dr,(220,22),"STEVENS WEATHER CENTER",1030,34,bold=True)
+  fit(dr,(221,65),j["label"]+"  |  "+d["title"].upper(),1029,21,"#87d9ff")
   dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
   if kind=="drama":
    art=d["drama"]
@@ -381,7 +394,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),comedy=bool(d.get("drama")),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=bool(d.get("drama")),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
