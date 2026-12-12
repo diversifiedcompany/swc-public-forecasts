@@ -16,7 +16,8 @@ def identity(r,j,raw,data,air,t):
     need(r["id"]==j["id"]==capture.strftime("swc-%Y%m%dT%H%M%SZ") and r["filename"]==r["id"]+".mp4","Media identity")
     need(hashlib.sha256(raw).hexdigest()==r["captureSha256"],"Capture hash")
     need(type(r["bytes"]) is int and 0<r["bytes"]<=100*1024**2 and len(data)==r["bytes"] and hashlib.sha256(data).hexdigest()==r["sha256"],"Media hash/bytes")
-    need(300<=float(r["duration"])<=360 and r["status"]=="rendered-not-published","Not a normal-length completed edition")
+    need(300<=float(r["duration"])<=363 and r["status"]=="rendered-not-published","Not a normal-length completed edition")
+    op=r["opening"];need(op["duration"]==3 and op["videoFrames"]==75 and op["title"]=="Hourly Forecast" and op["theme"]=="original-house-palette-hourly-v1" and -35<op["meanVolume"]<-8,"Approved opening missing")
     need([x["desk"] for x in r["desks"]]==[d[0] for d in m.DESKS] and [x["voice"] for x in r["desks"]]==[d[2] for d in m.DESKS],"Desk/voice identity")
     need(all(x["edition"]==r["id"] and x["changedFrames"]>=12 and x["music"]==(x["desk"]!="tyler-gale") for x in r["desks"]),"Motion/audio receipt")
     need(len(j["forecasts"])>=5 and all(m.stamp(c["periods"][0]["end"])>max(t,air) for c in j["forecasts"].values()),"Forecast no longer valid")
@@ -25,7 +26,8 @@ def audio(media,r):
     probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(media)],timeout=20))
     need(any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"]),"Media codec")
     need(abs(float(probe["format"]["duration"])-float(r["duration"]))<1,"Media duration")
-    start=0
+    need(len(m.frames(media))==75,"Opening frames missing")
+    start=3
     for d in r["desks"]:
         t=d["duration"]
         log=sp.run(["ffmpeg","-hide_banner","-nostdin","-ss",str(start),"-i",str(media),"-t",str(t),"-vn","-af","silencedetect=n=-45dB:d=3,volumedetect","-f","null","-"],capture_output=True,text=True,check=True,timeout=30).stderr

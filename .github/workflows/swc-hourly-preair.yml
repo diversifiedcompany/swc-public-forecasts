@@ -32,7 +32,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile recovery-tools/crew-hourly.py
+          if [[ "$EVENT_NAME" == push ]] && ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; fi
           python3 recovery-tools/crew-hourly.py test
+          if [[ "$EVENT_NAME" == push ]]; then
+            python3 recovery-tools/crew-hourly.py test-opening
+          fi
           python3 recovery-tools/live-approve.py test
           if [[ "$EVENT_NAME" == push && -f recovery-tools/hourly-request.json ]]; then
             air="$(python3 -c 'import json; print(json.load(open("recovery-tools/hourly-request.json"))["airAt"])')"

@@ -97,7 +97,11 @@ def check_plan():
   assert not requested_plan(p,air,air-dt.timedelta(minutes=30))["eligible"]
   (p/"recovery"/"2026-12-12-04").mkdir(parents=True)
   assert not requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]
- print("All hourly scheduling, spoken time, geography and nonduplication tests passed.")
+ with tempfile.TemporaryDirectory() as d:
+  import wave
+  theme=pl.Path(d)/"theme.wav";hourly_theme(theme)
+  with wave.open(str(theme),"rb") as w:assert w.getnframes()==3*48000 and w.getframerate()==48000
+ print("All hourly scheduling, spoken time, geography, original theme and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
  assert urlsplit(url).scheme=="https" and urlsplit(url).hostname in hosts
@@ -396,6 +400,40 @@ def render(root,index,out,models):
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
  receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=bool(d.get("drama")),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
+def hourly_theme(path):
+ # Original three-second station-news motif from the existing house palette.
+ # This is separate from the unchanged ordinary narration bed.
+ import math,wave,array
+ rate=48000
+ palette=((38,54,57,61,64),(40,52,57,59,66),(38,54,57,61,64))
+ data=array.array("h")
+ for i in range(3*rate):
+  t=i/rate;k=min(2,int(t));x=t-k
+  env=min(1,x/.035,(1-x)/.12)*min(1,(3-t)/.18)
+  v=sum(.032*math.sin(2*math.pi*440*2**((note-69)/12)*x) for note in palette[k])
+  data.append(round(32767*env*v))
+ assert len(data)==3*rate and max(abs(v) for v in data)>1200
+ if sys.byteorder!="little":data.byteswap()
+ with wave.open(str(path),"wb") as w:
+  w.setnchannels(1);w.setsampwidth(2);w.setframerate(rate);w.writeframes(data.tobytes())
+def frames(path):
+ output=sp.check_output(["ffmpeg","-nostdin","-v","error","-i",str(path),"-map","0:v:0","-frames:v","75","-f","framemd5","-"],timeout=30,text=True)
+ return [l.rsplit(",",1)[-1].strip() for l in output.splitlines() if l and not l.startswith("#")]
+def hourly_opening(out):
+ logo=out/"opening-logo.webp";logo.write_bytes(approved_logo_bytes())
+ sound=out/"opening-theme.wav";hourly_theme(sound)
+ v=out/"opening.mp4"
+ # Existing approved branding and a distinct readable title for exactly 75 frames.
+ filt="[0:v]crop=1070:600:300:145,scale=650:-2,format=yuv420p,pad=1280:720:(ow-iw)/2:65:color=0x081a2c,setsar=1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Hourly Forecast':fontcolor=white:fontsize=74:x=(w-tw)/2:y=510,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='STEVENS WEATHER CENTER':fontcolor=0x87d9ff:fontsize=28:x=(w-tw)/2:y=608,format=yuv420p[v]"
+ call(["ffmpeg","-nostdin","-v","error","-y","-loop","1","-framerate","25","-i",logo,"-i",sound,"-filter_complex_threads","1","-filter_complex",filt,"-map","[v]","-map","1:a:0","-t","3","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",v])
+ probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
+ assert abs(float(probe["format"]["duration"])-3)<.1 and len(frames(v))==75
+ info=sp.run(["ffmpeg","-hide_banner","-nostdin","-i",str(v),"-vn","-af","volumedetect","-f","null","-"],capture_output=True,text=True,check=True).stderr
+ mean=re.search(r"mean_volume: (-?[0-9.]+) dB",info)
+ assert mean and -35<float(mean[1])<-8,"Opening theme inaudible or too loud"
+ receipt=dict(duration=3,videoFrames=75,title="Hourly Forecast",theme="original-house-palette-hourly-v1",logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",sha256=sha(v),meanVolume=float(mean[1]))
+ logo.unlink();sound.unlink()
+ return v,receipt
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
  for d in j["reports"]:
@@ -409,24 +447,32 @@ def assemble(root,segments,out):
  assert urgent(current)==urgent(j["alerts"]),"Urgent alert change; fresh weather required"
  assert {x["name"] for x in tropical()}=={x["name"] for x in j["tropical"]},"Tropical change"
  assert all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()),"Forecast period expired"
- listing=out/"concat.txt";listing.write_text("".join("file '"+str((segments/d["id"]/"segment.mp4").resolve())+"'\n" for d in j["reports"]))
+ opening,opening_receipt=hourly_opening(out)
+ listing=out/"concat.txt";listing.write_text("file '"+str(opening.resolve())+"'\n"+"".join("file '"+str((segments/d["id"]/"segment.mp4").resolve())+"'\n" for d in j["reports"]))
  v=out/(j["id"]+".mp4");call(["ffmpeg","-v","error","-f","concat","-safe","0","-i",listing,"-c","copy","-movflags","+faststart",v]);listing.unlink()
  call(["ffmpeg","-v","error","-xerror","-i",v,"-f","null","-"])
  probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
- assert abs(float(probe["format"]["duration"])-sum(r["duration"] for r in rs))<2
+ assert abs(float(probe["format"]["duration"])-3-sum(r["duration"] for r in rs))<2
+ assert frames(v)==frames(opening),"Immutable opening frames do not match assembled recording"
+ opening.unlink()
  assert v.stat().st_size<100*1024*1024
  window(air,late=j.get("late",False));rec=dict(id=j["id"],filename=v.name,recordedAt=stamp(j["capturedAt"]).strftime("%Y-%m-%dT%H:%M:%SZ"),slot=j["slot"],airAt=j["airAt"],sha256=sha(v),bytes=v.stat().st_size,desks=rs,checkedAt=now().isoformat(),duration=probe["format"]["duration"],status="rendered-not-published")
  # Retain exact public official inputs for independent release-time verification.
  snapshot=(root/"edition.json").read_bytes()
  (out/"edition.json").write_bytes(snapshot)
  rec["captureSha256"]=hashlib.sha256(snapshot).hexdigest()
+ rec["opening"]=opening_receipt
  (out/"receipt.json").write_text(json.dumps(rec,indent=2));print(rec)
 if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
  elif mode=="test":check_plan()
+ elif mode=="test-opening":
+  import tempfile
+  with tempfile.TemporaryDirectory() as d:
+   v,r=hourly_opening(pl.Path(d));print("VERIFIED 3 SECOND OPENING",json.dumps(r))
  elif mode=="capture":capture(pl.Path(a[2]),stamp(a[3]),a[4])
  elif mode=="render":render(pl.Path(a[2]),int(a[3]),pl.Path(a[4]),pl.Path(a[5]))
  elif mode=="assemble":assemble(pl.Path(a[2]),pl.Path(a[3]),pl.Path(a[4]))
