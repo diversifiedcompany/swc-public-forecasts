@@ -99,6 +99,10 @@ def check_plan():
  assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
  assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="Chicago: "+words(safe_period)
  assert editorial_drama(6,air) is None
+ for level in (.06,.12,.25,.5):
+  target=narration_bed_target(level)
+  assert .005<target<=level*.18 and target<=.045
+ assert narration_bed_target(.25)>=.025
  assert approved_logo_bytes().startswith(b"RIFF"),"Missing original SWC branding"
  assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
  with tempfile.TemporaryDirectory() as d:
@@ -295,6 +299,11 @@ def capture(root,air,key):
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def narration_bed_target(voice_rms):
+ # Keep the established chord arrangement audible, well below active speech.
+ # Target roughly 18 dB below speech; at most 15 dB below quiet narration.
+ return min(.045,max(.025,voice_rms*10**(-18/20)),voice_rms*10**(-15/20))
+
 def render(root,index,out,models):
  import numpy as np, soundfile as sf, torch, cv2
  from PIL import Image,ImageDraw,ImageFont
@@ -356,9 +365,25 @@ def render(root,index,out,models):
    env=np.minimum(1,x/.15)*np.minimum(1,(3-x)/.3)
    for note in chords[i%4]:bed[ix]+=(.011*np.sin(2*np.pi*440*2**((note-69)/12)*x)*env).astype(np.float32)
   bed*=np.minimum(1,t/.35)*np.minimum(1,(duration-t)/.35)
- assert d["serious"] or np.sqrt(np.mean(bed**2))>.005
- mix=np.clip(audio*.88+bed,-.98,.98)
+ voice=audio*.88
+ active=voice[np.abs(voice)>.015]
+ assert active.size>0
+ voice_rms=float(np.sqrt(np.mean(active**2)))
+ if not d["serious"]:
+  original_rms=float(np.sqrt(np.mean(bed**2)))
+  assert original_rms>.005
+  bed*=narration_bed_target(voice_rms)/original_rms
+ # Preserve the existing arrangement and music-free serious-warning desk.
+ bed_rms=float(np.sqrt(np.mean(bed**2)))
+ mix=np.clip(voice+bed,-.98,.98)
+ if d["serious"]:
+  assert bed_rms==0
+  bed_db=None
+ else:
+  assert bed_rms>.005 and bed_rms<=voice_rms*.18
+  bed_db=round(20*np.log10(bed_rms/voice_rms),2)
  sf.write(out/"mix.wav",mix,rate)
+ audio_mix=dict(musicRms=round(bed_rms,6),activeVoiceRms=round(voice_rms,6),musicRelativeDb=bed_db,arrangement="existing-house-chord-bed",seriousVoiceOnly=bool(d["serious"]))
  from PIL import ImageOps
  import io,math,cairosvg
  def font(size,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",size)
@@ -452,7 +477,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
