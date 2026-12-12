@@ -7,8 +7,18 @@
   "channelId": "UChElTtqJiYJzAoemV2iba5A",
   "videoId": "EpnyFhoWhNQ",
   "privacyStatus": "public",
-  "uploadStatus": "uploaded",
-  "processingConfirmed": false,
+  "uploadStatus": "processed",
+  "processingConfirmed": true,
   "providerPublishedAt": "2026-12-12T07:46:07Z",
-  "notes": "Owner-authorized late 1 AM graphics recovery. Do not upload again. Windsor confirmed public metadata, length still zero; catalog/playout admission must wait for independent processed verification."
+  "notes": "Existing site catalog sync requires exact public processed YouTube status, channel, capture marker and positive duration. Latest catalog entry confirms the owner-authorized recovery. Public viewing and VPS playback remain separate.",
+  "verifiedAt": "2026-12-12T07:48:28Z",
+  "verification": {
+    "repository": "diversifiedcompany/stevens-weather-center-swc",
+    "workflowRun": 48948861244,
+    "job": 150551045338,
+    "verifiedVideoCount": 10,
+    "catalogCount": 10,
+    "latestId": "EpnyFhoWhNQ",
+    "providerDuration": "0:01:31"
+  }
 }
