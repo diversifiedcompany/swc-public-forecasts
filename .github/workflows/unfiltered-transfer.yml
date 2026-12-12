@@ -1,0 +1,60 @@
+name: Deliver verified GPU edition
+on:
+  push:
+    branches: [unfiltered-transfer]
+    paths: ['gpu/receipt.json']
+permissions:
+  contents: read
+concurrency:
+  group: unfiltered-delivery
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            studio
+            gpu
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          mkdir output
+          cat gpu/part* >output/episode.mp4
+          cp gpu/receipt.json output/
+          ffmpeg -v error -xerror -i output/episode.mp4 -f null -
+          python3 - <<'PY'
+          import json,subprocess
+          r=json.load(open('output/receipt.json'))
+          streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json','output/episode.mp4']))['streams']
+          assert r['motion']=='SadTalker' and len(streams)==2 and all(abs(float(s['duration'])-r['duration'])<.16 for s in streams)
+          assert streams[0]['codec_name']=='h264' and streams[1]['codec_name']=='aac' and streams[0]['width']==1280 and streams[0]['height']==720
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-unfiltered
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            output/episode.mp4
+            output/receipt.json
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: studio
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-unfiltered
+          path: output
+      - run: python3 studio/publish.py
