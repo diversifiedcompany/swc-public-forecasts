@@ -1,6 +1,7 @@
 name: SWC recurring seven-presenter hourly pre-air
 on:
   schedule:
+    - cron: '35 * * * *'
     - cron: '45 * * * *'
     - cron: '49 * * * *'
   workflow_dispatch:
@@ -53,6 +54,17 @@ jobs:
           PY
             python3 recovery-tools/crew-hourly.py request . "$air" > "$RUNNER_TEMP/plan.json"
           else
+            # Queue before the capture window to absorb runner delays.
+            # A delayed run still uses the live clock and the normal slot rules.
+            python3 - <<'PY'
+          import datetime as dt,time
+          from zoneinfo import ZoneInfo
+          t=dt.datetime.now(dt.timezone.utc)
+          air=t.replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
+          delta=(air-t).total_seconds()
+          if 900<delta<=1500 and air.astimezone(ZoneInfo("America/Chicago")).hour not in (6,12,18):
+              time.sleep(delta-895)
+          PY
             python3 recovery-tools/crew-hourly.py plan . > "$RUNNER_TEMP/plan.json"
           fi
           cat "$RUNNER_TEMP/plan.json"
@@ -183,8 +195,7 @@ jobs:
       - name: Verify all seven desks and hazard freshness, then assemble
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
           slot="${{ needs.plan.outputs.slot }}"
           python3 recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "recovery/$slot"
           git config user.name 'SWC hourly production'
@@ -213,7 +224,7 @@ jobs:
           SLOT: ${{ needs.plan.outputs.slot }}
         run: |
           set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
           python3 recovery-tools/live-approve.py test
           python3 recovery-tools/live-approve.py approve . "$SLOT"
           git add live-approved-media.json live-media/
