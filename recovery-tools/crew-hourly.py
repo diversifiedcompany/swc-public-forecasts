@@ -6,12 +6,15 @@ from zoneinfo import ZoneInfo
 U=dt.timezone.utc; CT=ZoneInfo("America/Chicago")
 DESKS=[
 ("ava-hart","Ava Hart","af_heart","en-us","Current forecast","876ab9ff9e37092bc18f7c0ddf0e6c30c3756928"),
-("grant-mercer","Grant Mercer","am_puck","en-us","Upcoming forecast","0b58a6fa69b3dae718dd565dd7fd8a4003ad4fda"),
+("grant-mercer","Grant Mercer","am_michael","en-us","Upcoming forecast","0b58a6fa69b3dae718dd565dd7fd8a4003ad4fda"),
 ("elena-frost","Elena Frost","af_bella","en-us","Extended outlook","2d950417260750df95ef6b69d4b20b9202b367c4"),
 ("noah-skye","Noah Skye","bm_george","en-gb","National weather","c05bb358c58c04758286c40a64487ff7692dc527"),
 ("lila-stone","Lila Stone","bf_emma","en-gb","World weather","d79d052af0fb32f4d06bf24c7f0d631ec25fd9a4"),
-("tyler-gale","Tyler Gale","am_onyx","en-us","Official weather alerts","124b8fe4e5b8eabb876c30e89cc804d289f6ba6c"),
+("tyler-gale","Tyler Gale","am_fenrir","en-us","Official weather alerts","124b8fe4e5b8eabb876c30e89cc804d289f6ba6c"),
 ("marina-cross","Marina Cross","af_kore","en-us","Tropical and coastal weather","e7a47fc422563729bf8bd9f5c03bafa5d0cc1f75")]
+VOICE_SPEEDS={"ava-hart":1.05,"grant-mercer":1.06,"elena-frost":1.05,"noah-skye":1.04,"lila-stone":1.05,"tyler-gale":1.02,"marina-cross":1.05}
+LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","af_kore")
+def delivery_speed(desk):return VOICE_SPEEDS[desk]
 CITIES={"Chicago":"41.8781,-87.6298","New York":"40.7128,-74.0060","Dallas":"32.7767,-96.7970","Seattle":"47.6062,-122.3321","Miami":"25.7617,-80.1918","Denver":"39.7392,-104.9903","Boston":"42.3601,-71.0589"}
 def now():return dt.datetime.now(U)
 def stamp(v): 
@@ -106,6 +109,8 @@ def check_plan():
  assert words(safe_period)=="On Sunday, we'll see some sunshine between the clouds, and temperatures should reach about 42 degrees."
  assert "The wind will be coming from the west at 5 miles per hour." in detailed_words(safe_period)
  assert "partly sunny" not in words(safe_period).lower()
+ assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
+ assert DESKS[1][2]=="am_michael" and DESKS[5][2]=="am_fenrir"
  for level in (.06,.12,.25,.5):
   bed_level=narration_bed_target(level)
   assert .005<bed_level<=level*.18 and bed_level<=.045
@@ -352,7 +357,8 @@ def render(root,index,out,models):
  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==d["portrait"],"Approved portrait hash mismatch"
  portrait=out/"portrait.jpg";portrait.write_bytes(raw)
  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
- intro,rate=tts.create(d["intro"],voice=d["voice"],lang=d["lang"],speed=1.0)
+ speed=delivery_speed(d["id"])
+ intro,rate=tts.create(d["intro"],voice=d["voice"],lang=d["lang"],speed=speed)
  assert rate==24000
  intro=np.asarray(intro,dtype=np.float32)
  assert len(intro)>2*rate and np.max(np.abs(intro))>.02
@@ -367,13 +373,13 @@ def render(root,index,out,models):
   if drama_after is None:bit=None
   elif index in (0,1,2,6) and drama_after+1<len(sentences) and sentences[drama_after+1].startswith("The wind "):drama_after+=1
  for i,phrase in enumerate(sentences):
-  body,body_rate=tts.create(phrase,voice=d["voice"],lang=d["lang"],speed=1.0)
+  body,body_rate=tts.create(phrase,voice=d["voice"],lang=d["lang"],speed=speed)
   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
   start=sum(len(x) for x in chunks)/rate
   chunks.append(np.zeros(rate//5,dtype=np.float32));chunks.append(body)
   cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
   if bit and i==drama_after:
-   body,body_rate=tts.create(bit["text"],voice=d["voice"],lang=d["lang"],speed=1.0)
+   body,body_rate=tts.create(bit["text"],voice=d["voice"],lang=d["lang"],speed=speed)
    body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
    chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
  audio=np.concatenate(chunks)
@@ -513,7 +519,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.

@@ -18,7 +18,9 @@ def identity(r,j,raw,data,air,t):
     need(type(r["bytes"]) is int and 0<r["bytes"]<=100*1024**2 and len(data)==r["bytes"] and hashlib.sha256(data).hexdigest()==r["sha256"],"Media hash/bytes")
     need(300<=float(r["duration"])<=420 and r["status"]=="rendered-not-published","Not a normal-length completed edition")
     op=r["opening"];need(op["duration"]==3 and op["videoFrames"]==75 and op["title"]=="Hourly Forecast" and op["theme"]=="original-house-palette-hourly-v1" and -35<op["meanVolume"]<-8,"Approved opening missing")
-    need([x["desk"] for x in r["desks"]]==[d[0] for d in m.DESKS] and [x["voice"] for x in r["desks"]]==[d[2] for d in m.DESKS],"Desk/voice identity")
+    cast=tuple(x["voice"] for x in r["desks"])
+    need([x["desk"] for x in r["desks"]]==[d[0] for d in m.DESKS] and cast in (tuple(d[2] for d in m.DESKS),m.LEGACY_VOICES),"Desk/voice identity")
+    need([x["id"] for x in j["reports"]]==[d[0] for d in m.DESKS] and tuple(x["voice"] for x in j["reports"])==cast,"Capture/receipt voice identity")
     need(all(x["edition"]==r["id"] and x["changedFrames"]>=12 and x["music"]==(x["desk"]!="tyler-gale") for x in r["desks"]),"Motion/audio receipt")
     need(len(j["forecasts"])>=5 and all(m.stamp(c["periods"][0]["end"])>max(t,air) for c in j["forecasts"].values()),"Forecast no longer valid")
 def audio(media,r):
