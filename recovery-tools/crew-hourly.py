@@ -417,6 +417,10 @@ def assemble(root,segments,out):
  assert abs(float(probe["format"]["duration"])-sum(r["duration"] for r in rs))<2
  assert v.stat().st_size<100*1024*1024
  window(air,late=j.get("late",False));rec=dict(id=j["id"],filename=v.name,recordedAt=stamp(j["capturedAt"]).strftime("%Y-%m-%dT%H:%M:%SZ"),slot=j["slot"],airAt=j["airAt"],sha256=sha(v),bytes=v.stat().st_size,desks=rs,checkedAt=now().isoformat(),duration=probe["format"]["duration"],status="rendered-not-published")
+ # Retain exact public official inputs for independent release-time verification.
+ snapshot=(root/"edition.json").read_bytes()
+ (out/"edition.json").write_bytes(snapshot)
+ rec["captureSha256"]=hashlib.sha256(snapshot).hexdigest()
  (out/"receipt.json").write_text(json.dumps(rec,indent=2));print(rec)
 if __name__=="__main__":
  a=sys.argv;mode=a[1]
