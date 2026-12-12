@@ -2,7 +2,7 @@ name: SWC selective refresh offline tests
 on:
   push:
     branches: ['develop/hourly-selective-refresh']
-    paths: ['recovery-tools/crew-hourly.py', '.github/workflows/swc-selective-refresh-tests.yml']
+    paths: ['recovery-tools/crew-hourly.py', 'recovery-tools/selective-repair.py', '.github/workflows/swc-selective-refresh-tests.yml']
 permissions:
   contents: read
 jobs:
@@ -15,3 +15,5 @@ jobs:
           persist-credentials: false
       - run: python3 -m py_compile recovery-tools/crew-hourly.py
       - run: python3 recovery-tools/crew-hourly.py test
+
+      - run: python3 recovery-tools/selective-repair.py test
