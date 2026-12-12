@@ -129,7 +129,7 @@ jobs:
           mkdir -p "$p/models"
           python3 -m venv "$p/env"
           "$p/env/bin/pip" install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
-          "$p/env/bin/pip" install --disable-pip-version-check 'ampixa-talkinghead @ git+https://github.com/Ampixa/talkinghead.git@887c7fc0581cd58ec68ab5f3951722befa861109' kokoro-onnx==0.6.1 soundfile==0.13.1 pillow
+          "$p/env/bin/pip" install --disable-pip-version-check 'ampixa-talkinghead @ git+https://github.com/Ampixa/talkinghead.git@887c7fc0581cd58ec68ab5f3951722befa861109' kokoro-onnx==0.6.1 soundfile==0.13.1 pillow cairosvg==2.8.2
           base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1
           curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$p/models/kokoro-v1.0.onnx"
           curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$p/models/voices-v1.0.bin"
