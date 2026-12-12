@@ -423,6 +423,58 @@ def test_desk_render_digest():
  assert desk_render_digest(j,0)!=desk_render_digest(j,1)
  print("Selective-refresh digest isolation checks passed")
 
+def selective_refresh_snapshot(original,fresh):
+ """Plan one bounded repair from a newly captured official snapshot.
+ Preserve the original slot and edition age. Do not publish from this planner.
+ """
+ import copy
+ for key in ("slot","airAt","label"):
+  assert fresh[key]==original[key],"Refresh cannot change the scheduled slot"
+ assert len(original["reports"])==len(fresh["reports"])==7
+ before=stamp(original["capturedAt"]);after=stamp(fresh["capturedAt"])
+ assert before<after and after<=now()+dt.timedelta(seconds=10),"Invalid refresh capture chronology"
+ assert after-before<=dt.timedelta(minutes=40),"Refresh exceeds original edition age budget"
+ merged=copy.deepcopy(original)
+ for key in ("forecasts","world","alerts","tropical"):
+  merged[key]=copy.deepcopy(fresh[key])
+ changed=[]
+ for i,(old,new) in enumerate(zip(original["reports"],fresh["reports"])):
+  for key in ("id","name","voice","lang","portrait","serious"):
+   assert old[key]==new[key],"Refresh must preserve the approved cast"
+  assert "capturedAt" not in new,"Fresh input must be a new capture"
+  assert stamp(old.get("capturedAt",original["capturedAt"]))<=after
+  old_payload={k:v for k,v in old.items() if k!="capturedAt"}
+  if old_payload!=new or (i==4 and original["world"]!=fresh["world"]):
+   merged["reports"][i]=dict(copy.deepcopy(new),capturedAt=fresh["capturedAt"])
+   changed.append(i)
+  else:
+   assert desk_render_digest(merged,i)==desk_render_digest(original,i),"Unsafe segment reuse"
+ merged["refreshedAt"]=fresh["capturedAt"]
+ return merged,changed
+
+def test_selective_refresh_snapshot():
+ import copy
+ t=now().replace(microsecond=0)-dt.timedelta(minutes=2)
+ j=dict(id="swc-test",slot="test",airAt=t.isoformat(),label="TEST",capturedAt=t.isoformat(),
+        forecasts={},world=[{"city":"Tokyo"}],alerts=[],tropical=[],
+        reports=[dict(id=str(i),name=str(i),voice="v",lang="en",portrait="p",serious=i==5,script="old",drama=None) for i in range(7)])
+ k=copy.deepcopy(j);k["capturedAt"]=(t+dt.timedelta(minutes=1)).isoformat();k["id"]="fresh"
+ k["alerts"]=[{"id":"new-warning"}];k["reports"][5]["script"]="updated warning"
+ m,changed=selective_refresh_snapshot(j,k)
+ assert changed==[5] and m["id"]==j["id"] and m["capturedAt"]==j["capturedAt"] and m["alerts"]==k["alerts"]
+ assert [i for i in range(7) if desk_render_digest(j,i)!=desk_render_digest(m,i)]==[5]
+ k["reports"][0]["drama"]={"text":"changed local safety copy"}
+ k["world"]=[{"city":"London"}]
+ k["reports"][6]["script"]="updated tropical report"
+ m,changed=selective_refresh_snapshot(j,k)
+ assert changed==[0,4,5,6]
+ assert [i for i in range(7) if desk_render_digest(j,i)!=desk_render_digest(m,i)]==changed
+ k["slot"]="different"
+ try:selective_refresh_snapshot(j,k)
+ except AssertionError:pass
+ else:raise AssertionError("cross-slot refresh accepted")
+ print("Selective refresh snapshot planning checks passed")
+
 def render(root,index,out,models):
  import numpy as np, soundfile as sf, torch, cv2
  from PIL import Image,ImageDraw,ImageFont
@@ -669,7 +721,7 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan();test_desk_render_digest()
+ elif mode=="test":check_plan();test_desk_render_digest();test_selective_refresh_snapshot()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:
