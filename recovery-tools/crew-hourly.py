@@ -17,6 +17,19 @@ def now():return dt.datetime.now(U)
 def stamp(v): 
  t=dt.datetime.fromisoformat(v.replace("Z","+00:00"));assert t.tzinfo;return t
 def fmt(t):return t.astimezone(CT).strftime("%b %d %I:%M %p %Z")
+NUMBERS=("zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen")
+TENS=("","","twenty","thirty","forty","fifty")
+def number_word(n):
+ if n<20:return NUMBERS[n]
+ return TENS[n//10]+(" "+NUMBERS[n%10] if n%10 else "")
+def spoken_time(t):
+ # Fully spelled-out times avoid the neural model reading AM as the word "am".
+ local=t.astimezone(CT)
+ hour=number_word(local.hour%12 or 12)
+ minute=local.minute
+ minute_text=(" oh "+number_word(minute) if minute<10 else " "+number_word(minute)) if minute else " o'clock"
+ return hour+minute_text+(" in the morning" if local.hour<12 else " in the afternoon" if local.hour<18 else " in the evening")
+
 def target(t):
  # UTC arithmetic distinguishes repeated hours at the fall daylight-saving transition.
  air=t.astimezone(U).replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
@@ -52,7 +65,12 @@ def check_plan():
   assert target(dt.datetime(2026,11,1,5,20,tzinfo=U))[1]=="2026-11-01-01"
   assert target(dt.datetime(2026,11,1,6,20,tzinfo=U))[1]=="2026-11-01-01-fold1"
   assert target(dt.datetime(2026,3,8,7,20,tzinfo=U))[1]=="2026-03-08-03"
- print("All hourly scheduling and nonduplication tests passed.")
+ assert spoken_time(dt.datetime(2026,12,12,10,0,tzinfo=U))=="four o'clock in the morning"
+ assert spoken_time(dt.datetime(2026,12,12,9,5,tzinfo=U))=="three oh five in the morning"
+ assert spoken_time(dt.datetime(2026,12,12,9,45,tzinfo=U))=="three forty five in the morning"
+ assert spoken_time(dt.datetime(2026,12,12,18,0,tzinfo=U))=="twelve o'clock in the afternoon"
+ assert spoken_time(dt.datetime(2026,12,13,1,30,tzinfo=U))=="seven thirty in the evening"
+ print("All hourly scheduling, spoken time and nonduplication tests passed.")
 def get(url,limit=2000000,age=600,binary=False):
  hosts={"api.weather.gov","stevensweathercenter.com","www.nhc.noaa.gov"}
  assert urlsplit(url).scheme=="https" and urlsplit(url).hostname in hosts
@@ -128,7 +146,7 @@ def capture(root,air,key):
  def report(i,lines,script,src):
   d=DESKS[i];data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,script=f"I'm {d[1]}. "+script,source=src,serious=i==5))
  c=p["Chicago"];v=c["periods"]
- report(0,["Chicago",f"{v[0]['period']}: {v[0]['temp']} F, {v[0]['conditions']}","Valid until "+fmt(stamp(v[0]["end"])),"NWS issued "+fmt(stamp(c["issue"]))],f"Here is the {air.astimezone(CT).strftime('%I %p').lstrip('0').replace('AM','A M').replace('PM','P M')} Central weather update, recorded {t.astimezone(CT).strftime('%I:%M %p').lstrip('0').replace('AM','A M').replace('PM','P M')}. Chicago: "+words(v[0]),"National Weather Service")
+ report(0,["Chicago",f"{v[0]['period']}: {v[0]['temp']} F, {v[0]['conditions']}","Valid until "+fmt(stamp(v[0]["end"])),"NWS issued "+fmt(stamp(c["issue"]))],f"Here is your weather update for {spoken_time(air)}, Central Time. Recorded at {spoken_time(t)}. Chicago: "+words(v[0]),"National Weather Service")
  for i,city,ind in [(1,"New York",1),(2,"Denver",4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+2]
   report(i,[c["city"]]+[f"{q['period']}: {q['temp']} F, {q['conditions']}" for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],c["city"]+". "+" ".join(words(q) for q in v),"National Weather Service")
