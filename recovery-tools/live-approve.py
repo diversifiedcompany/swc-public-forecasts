@@ -51,6 +51,8 @@ def add_row(rows,row,t):
         return rows
     rows=[x for x in rows if 0<=(t-m.stamp(x["approvedAt"])).total_seconds()<48*3600]+[row]
     return sorted(rows,key=lambda x:x["airAt"])[-24:]
+def hourly_title(local,capture):
+    return "SWC Hourly Forecast - "+local.strftime("%B %d, %Y")+" (recorded) - "+local.strftime("%I %p").lstrip("0")+(" (second occurrence)" if local.fold else "")+" seven-meteorologist update, captured "+m.fmt(capture)
 def approve(root,key):
     need(re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{2}(?:-fold1)?",key),"Unsafe slot key")
     candidate=root/("fresh-recovery" if m.recovery_mode() else "recovery")/key
@@ -61,7 +63,7 @@ def approve(root,key):
     identity(r,j,raw,data,air,m.now());audio(media,r);warnings(j)
     t=m.now();identity(r,j,raw,data,air,t)
     local=air.astimezone(CT)
-    title="Bonus Weather Briefing - "+local.strftime("%B %d, %Y")+" (recorded) - "+local.strftime("%I %p").lstrip("0")+" seven-meteorologist update, captured "+m.fmt(m.stamp(r["recordedAt"]))
+    title=hourly_title(local,m.stamp(r["recordedAt"]))
     row={k:r[k] for k in ("id","recordedAt","filename","sha256","bytes","slot","duration")}
     row.update(title=title,airAt=air.isoformat().replace("+00:00","Z"),editionKind="hourly-seven-presenter",approvedAt=t.isoformat().replace("+00:00","Z"),captureSha256=r["captureSha256"],mediaPath="live-media/"+r["filename"],liveApproved=True)
     manifest=root/"live-approved-media.json";old=json.loads(manifest.read_text()) if manifest.exists() else []
@@ -104,6 +106,11 @@ def approve(root,key):
         if name not in keep:(root/name).unlink(missing_ok=True)
     print("INDEPENDENT LIVE/WEBSITE MEDIA APPROVED",key,row["id"],row["sha256"],row["duration"])
 def test():
+    for h in range(24):
+        local=dt.datetime(2026,12,13,h,tzinfo=CT)
+        title=hourly_title(local,local-dt.timedelta(minutes=15))
+        assert title.startswith("SWC Hourly Forecast - ") and "Briefing" not in title
+        assert local.strftime("%I %p").lstrip("0") in title
     assert 300<=392.078985<=420 and not 300<=421<=420
     t=m.stamp("2026-12-12T12:57:00Z");base={"slot":"2026-12-12-07","id":"swc-test","sha256":"a","airAt":"2026-12-12T13:00:00Z","approvedAt":t.isoformat()}
     assert add_row([],base,t)==[base] and add_row([base],base,t)==[base]
