@@ -17,8 +17,36 @@ jobs:
           sparse-checkout: studio
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg python3-venv libgl1 libglib2.0-0t64
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy python3-venv libgl1 libglib2.0-0t64
           cd studio
           ffmpeg -loglevel error -t 3 -i theme.m4a -ac 1 -ar 24000 host0.wav
-          time bash sad.sh 0
-          ffmpeg -v error -xerror -i raw0.mp4 -f null -
+          cp host0.wav host1.wav
+          # Exercise both SadTalker input slots with the same host on two
+          # dates, using the same three seconds of station music offline.
+          /usr/bin/python3 - <<'PY'
+          import wardrobe as w
+          from pathlib import Path
+          raw=Path('ava-hart.jpeg').read_bytes()
+          a,r=w.portrait(raw,'ava-hart','20261214-07',True)
+          b,t=w.portrait(raw,'ava-hart','20261215-07',True)
+          assert (a,r)==w.portrait(raw,'ava-hart','20261214-22',True)
+          assert r['outfit']!=t['outfit'] and a!=b
+          Path('ava-hart-selected.png').write_bytes(a)
+          Path('elena-frost-selected.png').write_bytes(b)
+          print('Wardrobe fixture',r,t)
+          PY
+          time bash sad.sh 0 1
+          for clip in raw0.mp4 raw1.mp4; do
+            ffmpeg -v error -xerror -i "$clip" -f null -
+            ffmpeg -v error -i "$clip" -frames:v 1 "${clip%.mp4}.png"
+          done
+          /usr/bin/python3 - <<'PY'
+          import numpy as np
+          from PIL import Image
+          a,b=[np.asarray(Image.open('raw%d.png'%i).convert('RGB'),dtype=float) for i in range(2)]
+          assert a.shape==b.shape
+          delta=np.abs(a-b).max(axis=2)
+          changed=(delta[int(len(a)*.8):]>16).mean()
+          print('Changed fraction of lower frame',changed)
+          assert changed>.05
+          PY
