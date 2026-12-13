@@ -396,7 +396,10 @@ def render(root,index,out,models):
  # Only the identical publicly displayed, owner-approved portrait is accepted.
  raw=get("https://stevensweathercenter.com/weather-team/"+d["id"]+".jpg",200000,86400,True)
  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==d["portrait"],"Approved portrait hash mismatch"
- portrait=out/"portrait.jpg";portrait.write_bytes(raw)
+ import wardrobe
+ raw,outfit=wardrobe.portrait(raw,d["id"],stamp(j["airAt"]))
+ portrait=out/("portrait.png" if raw.startswith(b"\x89PNG") else "portrait.jpg")
+ portrait.write_bytes(raw)
  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
  speed=delivery_speed(d["id"])
  intro,rate=tts.create(pronunciation(d["intro"]),voice=d["voice"],lang=d["lang"],speed=speed)
@@ -560,7 +563,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],wardrobe=outfit,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
