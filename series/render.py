@@ -1,0 +1,90 @@
+import json, hashlib, pathlib, subprocess as sp, os, re, textwrap
+import numpy as np
+import soundfile as sf
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from kokoro_onnx import Kokoro
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+OUT=ROOT/'series-output'
+OUT.mkdir(exist_ok=True)
+DATA=json.loads((ROOT/'series/episodes.json').read_text())
+NAMES={'weather-university':'Weather University','weather-history':'Weather History','villain-files':'Villain Files','weather-drama':'Weather Drama of the Hour','meteorologist-discussions':'Meteorologist Discussions'}
+COLORS={'weather-university':'#5ddcda','weather-history':'#f2ce8b','villain-files':'#c8a8f9','weather-drama':'#ffdb74','meteorologist-discussions':'#8fbfff'}
+def check(ok,msg):
+ if not ok:raise RuntimeError(msg)
+def cmd(*args):sp.run(args,check=True,stdin=sp.DEVNULL)
+def probe(path):return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]))
+def font(n,bold=False):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',n)
+def fit(draw,text,maxw,size,bold=False):
+ while size>=16:
+  f=font(size,bold)
+  if draw.textlength(text,font=f)<=maxw:return f
+  size-=1
+ raise ValueError('Text overflow')
+def lines(draw,text,w,size,bold=False):
+ f=font(size,bold); out=[]; line=''
+ for word in text.split():
+  p=(line+' '+word).strip()
+  if draw.textlength(p,font=f)>w and line:out.append(line);line=word
+  else:line=p
+ out.append(line)
+ return f,out
+def frame(e,seg,i):
+ voice,title,detail,spoken=seg
+ im=Image.new('RGB',(1280,720),'#0b1628');d=ImageDraw.Draw(im);a=COLORS[e['key']]
+ for y in range(720):
+  d.line((0,y,1280,y),fill=(10+y//70,23+y//42,43+y//25))
+ d.rectangle((0,0,1280,105),fill='#101e33')
+ logo=Image.open(ROOT/'studio/mark.png').convert('RGBA')
+ logo.thumbnail((83,83),Image.Resampling.LANCZOS);im.paste(logo,(33,11),logo)
+ d.text((141,24),'STEVENS WEATHER CENTER',font=font(20,True),fill='#e7eef9')
+ d.text((141,52),NAMES[e['key']].upper(),font=fit(d,NAMES[e['key']].upper(),1050,29,True),fill=a)
+ d.rectangle((0,105,1280,110),fill=a)
+ img=Image.open(ROOT/'studio'/('ava-hart.jpeg' if voice=='ava' else 'elena-frost.jpeg')).convert('RGB')
+ pic=ImageOps.fit(img,(315,420),method=Image.Resampling.LANCZOS)
+ im.paste(pic,(43,151))
+ d.rectangle((43,532,358,579),fill='#11243b')
+ d.text((58,543),'Ava Hart' if voice=='ava' else 'Elena Frost',font=font(23,True),fill='white')
+ d.rounded_rectangle((390,150,1235,580),radius=24,fill='#142941',outline='#35506b',width=2)
+ d.text((422,177),f'EPISODE 01  /  {i+1:02d} OF {len(e["segments"]):02d}',font=font(19,True),fill=a)
+ f,ls=lines(d,title,770,47,True);check(len(ls)<=3,'title overflow')
+ y=241
+ for line in ls:d.text((422,y),line,font=f,fill='white');y+=58
+ y+=30
+ f,ls=lines(d,detail,770,32);check(len(ls)<=3,'detail overflow')
+ for line in ls:d.text((422,y),line,font=f,fill='#d0deed');y+=45
+ d.text((43,616),e['source'],font=fit(d,e['source'],1190,21),fill='#c3d2e1')
+ d.text((43,663),'STEVENSWEATHERCENTER.COM  /  NEW FORECASTS EVERY HOUR',font=font(19,True),fill=a)
+ return im
+def main():
+ check(len(DATA)==5 and set(e['key'] for e in DATA)==set(NAMES),'series coverage')
+ engine=Kokoro(str(pathlib.Path(os.environ['MODELS'])/'kokoro-v1.0.onnx'),str(pathlib.Path(os.environ['MODELS'])/'voices-v1.0.bin'))
+ rows=[]
+ for e in DATA:
+  check(re.fullmatch(r'20261213-[a-z]+-01',e['id']) is not None,'episode identity')
+  check(4<=len(e['segments'])<=6 and all(u.startswith('https://') for u in e['urls']),'script metadata')
+  temp=OUT/(e['id']+'-work');temp.mkdir()
+  pieces=[]
+  for i,seg in enumerate(e['segments']):
+   voice,_,_,speech=seg
+   check(15<=len(speech.split())<=65,'segment word count')
+   wave,sr=engine.create(speech,voice={'ava':'af_heart','elena':'af_sarah'}[voice],speed=1.0,lang='en-us')
+   check(sr==24000 and np.isfinite(wave).all() and max(abs(wave))>.02,'speech')
+   wave=np.pad(wave,(2400,6000))
+   sec=len(wave)/sr
+   check(4<sec<40,'narration duration')
+   png=temp/f'{i}.png';wav=temp/f'{i}.wav';mp4=temp/f'{i}.mp4'
+   frame(e,seg,i).save(png);sf.write(wav,wave,sr)
+   cmd('ffmpeg','-v','error','-y','-loop','1','-framerate','25','-i',str(png),'-i',str(wav),'-af','highpass=f=75,loudnorm=I=-17:TP=-2:LRA=9','-c:v','libx264','-threads','2','-preset','veryfast','-tune','stillimage','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','128k','-t',f'{sec:.3f}',str(mp4))
+   pieces.append(mp4)
+  concat=temp/'concat.txt';concat.write_text(''.join("file '"+p.name+"'\n" for p in pieces))
+  dest=OUT/(e['id']+'.mp4')
+  cmd('ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',str(concat),'-c','copy','-movflags','+faststart',str(dest))
+  cmd('ffmpeg','-v','error','-xerror','-i',str(dest),'-f','null','-')
+  data=probe(dest);streams=data['streams'];duration=float(data['format']['duration'])
+  check(len(streams)==2 and any(s['codec_type']=='video' and s['codec_name']=='h264' and s['width']==1280 and s['height']==720 for s in streams) and any(s['codec_type']=='audio' and s['codec_name']=='aac' for s in streams),'format')
+  check(35<duration<180 and 100000<dest.stat().st_size<15000000,'length or size')
+  rows.append(dict(id=e['id'],series=e['key'],title=e['title'],urls=e['urls'],source=e['source'],duration=duration,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),format='H264/AAC 1280x720',motion='narrated editorial cards',synthetic=True))
+  import shutil;shutil.rmtree(temp)
+  print('VERIFIED_MEDIA',json.dumps(rows[-1]),flush=True)
+ (OUT/'receipt.json').write_text(json.dumps({'format':'SWC original series admission v1','source_commit':os.environ['GITHUB_SHA'],'scripts_sha256':hashlib.sha256((ROOT/'series/episodes.json').read_bytes()).hexdigest(),'episodes':rows},indent=2)+'\n')
+if __name__=='__main__':main()

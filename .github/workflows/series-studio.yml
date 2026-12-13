@@ -1,0 +1,94 @@
+name: SWC original-series first episode batch
+on:
+  push:
+    branches: [series-studio]
+    paths: ['series/episodes.json']
+permissions:
+  contents: read
+concurrency:
+  group: swc-series-studio
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/series-studio' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            studio
+            series
+      - name: Install established neural speech model
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng python3-venv fonts-dejavu-core libportaudio2 libgomp1
+          r="$RUNNER_TEMP/crew"
+          mkdir -p "$r/models"
+          python3 -m venv "$r/venv"
+          "$r/venv/bin/pip" install --disable-pip-version-check kokoro-onnx==0.6.1 soundfile==0.13.1 pillow
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1
+          curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$r/models/kokoro-v1.0.onnx"
+          curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$r/models/voices-v1.0.bin"
+          (cd "$r/models"; printf '%s\n' 'beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a  kokoro-v1.0.onnx' 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin' | sha256sum -c -)
+      - name: Render and validate five independent episodes
+        run: |
+          set -euo pipefail
+          export MODELS="$RUNNER_TEMP/crew/models"
+          "$RUNNER_TEMP/crew/venv/bin/python" series/render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-swc-series-first-batch
+          retention-days: 3
+          if-no-files-found: error
+          path: series-output/
+  admit:
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: series-studio
+          sparse-checkout: |
+            series
+            series-output
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-swc-series-first-batch
+          path: series-output
+      - name: Independently validate receipt and commit immutable media
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          import pathlib,json,hashlib,os
+          root=pathlib.Path('series-output')
+          r=json.loads((root/'receipt.json').read_text())
+          scripts=pathlib.Path('series/episodes.json')
+          assert r['source_commit']==os.environ['GITHUB_SHA']
+          assert hashlib.sha256(scripts.read_bytes()).hexdigest()==r['scripts_sha256']
+          e={x['id']:x for x in json.loads(scripts.read_text())}
+          assert len(e)==len(r['episodes'])==5
+          for row in r['episodes']:
+           x=e.pop(row['id'])
+           assert row['series']==x['key'] and row['title']==x['title'] and row['urls']==x['urls']
+           f=root/(row['id']+'.mp4')
+           assert f.stat().st_size==row['bytes'] and hashlib.sha256(f.read_bytes()).hexdigest()==row['sha256']
+          assert not e
+          PY
+          git config user.name 'SWC Production'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f series-output/*.mp4 series-output/receipt.json
+          git commit -m 'Admit five independently checked original series episodes'
+          git push origin HEAD:series-studio
+          git rev-parse HEAD
