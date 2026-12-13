@@ -338,12 +338,49 @@ def approved_logo_bytes():
  raw=base64.b64decode((pl.Path(__file__).resolve().parent/"assets"/"swc-neon-sign.webp.b64").read_text(),validate=False)
  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()=="173bfd58a65747f783873f0df45e2bace7ebb6bb","Approved SWC logo missing or changed"
  return raw
-def capture(root,air,key):
+def refresh_capture_allowed(original,air,key,t):
+ assert not original.get("refreshedAt"),"Only one bounded refresh"
+ assert stamp(original["airAt"])==air and original["slot"]==key,"Refresh slot mismatch"
+ local=air.astimezone(CT)
+ assert key==local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
+ assert air.minute==air.second==air.microsecond==0
+ before=stamp(original["capturedAt"])
+ assert original["id"]==before.strftime("swc-%Y%m%dT%H%M%SZ"),"Original capture identity mismatch"
+ assert before<t and (t-before).total_seconds()<=2400,"Refresh capture outside original age budget"
+ assert len(original["reports"])==len(DESKS)
+ assert [d["id"] for d in original["reports"]]==[d[0] for d in DESKS]
+ window(air,late=original.get("late",False))
+
+def test_refresh_capture_guard():
+ from unittest.mock import patch
+ air=dt.datetime(2026,12,13,14,0,tzinfo=U)
+ t=air-dt.timedelta(minutes=2)
+ before=air-dt.timedelta(minutes=15)
+ j=dict(slot="2026-12-13-08",airAt=air.isoformat(),capturedAt=before.isoformat(),
+        id=before.strftime("swc-%Y%m%dT%H%M%SZ"),reports=[{"id":d[0]} for d in DESKS])
+ with patch(__name__+".now",return_value=t):
+  refresh_capture_allowed(j,air,j["slot"],t)
+  for modified,at in ((dict(j,slot="wrong"),t),(dict(j,refreshedAt=t.isoformat()),t),(j,before),(j,before+dt.timedelta(minutes=41))):
+   try:refresh_capture_allowed(modified,air,j["slot"],at)
+   except AssertionError:pass
+   else:raise AssertionError("Invalid refresh capture accepted")
+ with patch(__name__+".now",return_value=air+dt.timedelta(minutes=11)):
+  try:refresh_capture_allowed(j,air,j["slot"],air+dt.timedelta(minutes=11))
+  except AssertionError:pass
+  else:raise AssertionError("Expired assembly window accepted")
+ print("Bounded fresh capture guard checks passed")
+
+def capture(root,air,key,refresh_from=None):
  t=now().replace(microsecond=0)
- p=requested_plan(root.parent,air,t)
- late=p["late"]
- window(air,True,late=late)
- assert p["eligible"] and p["slot"]==key
+ if refresh_from is None:
+  p=requested_plan(root.parent,air,t)
+  late=p["late"]
+  window(air,True,late=late)
+  assert p["eligible"] and p["slot"]==key
+ else:
+  original=json.loads((refresh_from/"edition.json").read_text())
+  refresh_capture_allowed(original,air,key,t)
+  late=original.get("late",False)
  root.mkdir(exist_ok=False)
  with cf.ThreadPoolExecutor(max_workers=10) as ex:
   aa=ex.submit(alerts);ww=ex.submit(world,air);nn=ex.submit(tropical)
@@ -378,6 +415,7 @@ def capture(root,air,key):
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
+ if refresh_from is not None:refresh_capture_allowed(original,air,key,now())
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -721,12 +759,14 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan();test_desk_render_digest();test_selective_refresh_snapshot()
+ elif mode=="test":check_plan();test_desk_render_digest();test_selective_refresh_snapshot();test_refresh_capture_guard()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:
    v,r=hourly_opening(pl.Path(d));print("VERIFIED 3 SECOND OPENING",json.dumps(r))
  elif mode=="capture":capture(pl.Path(a[2]),stamp(a[3]),a[4])
+ elif mode=="capture-refresh":
+  original=pl.Path(a[2]);j=json.loads((original/"edition.json").read_text());capture(pl.Path(a[3]),stamp(j["airAt"]),j["slot"],refresh_from=original)
  elif mode=="render":render(pl.Path(a[2]),int(a[3]),pl.Path(a[4]),pl.Path(a[5]))
  elif mode=="assemble":assemble(pl.Path(a[2]),pl.Path(a[3]),pl.Path(a[4]))
  else:raise ValueError(mode)
