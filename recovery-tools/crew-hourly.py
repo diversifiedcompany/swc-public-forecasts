@@ -443,6 +443,8 @@ def verify_desk_render(j,index,r):
  assert stamp(r["reportCapturedAt"])<=now()+dt.timedelta(seconds=10),"Future desk capture"
 
 def test_desk_render_digest():
+ fixture=dict(id="swc-test",slot="2026-12-13-08",airAt="2026-12-13T14:00:00Z",label="8 AM CENTRAL",capturedAt="2026-12-13T13:45:00+00:00",reports=[dict(id="ava-hart",script="old")])
+ assert desk_render_digest(fixture,0)=="a31d460e1b154f739a3c9cb9c7cdf090b9272c0a22865711b863fb3592e30adc","Shared independent digest fixture failed"
  import copy
  j=dict(id="swc-test",slot="2026-12-12-14",airAt="2026-12-12T20:00:00Z",label="2 PM CENTRAL",
         capturedAt="2026-12-12T19:45:00Z",reports=[dict(id=str(i),script="original",voice="v") for i in range(7)],
