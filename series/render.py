@@ -30,10 +30,11 @@ def lines(draw,text,w,size,bold=False):
  return f,out
 sys.path.insert(0,str(ROOT/'studio'))
 import wardrobe
+import release_wardrobe
 @functools.lru_cache(maxsize=6)
 def portrait(voice,production):
  host={'ava':'ava-hart','elena':'elena-frost'}[voice]
- return wardrobe.portrait((ROOT/'studio'/(host+'.jpeg')).read_bytes(),host,production,True)
+ return release_wardrobe.portrait((ROOT/'studio'/(host+'.jpeg')).read_bytes(),host,production,True)
 
 def preflight(data,index,day):
  keys=dict(zip(NAMES,['university','history','villain','drama','discussion']))

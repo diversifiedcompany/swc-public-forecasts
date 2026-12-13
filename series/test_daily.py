@@ -16,6 +16,11 @@ class Daily(TestCase):
   ix['batches'].append({'episodes':[dict(batch[0],series=batch[0]['key'])]})
   with self.assertRaises(RuntimeError):r.preflight(batch,ix,day)
  def test_dates(self):
+  from unittest.mock import patch
+  gate=patch.object(r.release_wardrobe,"FIRST_SHARED_DAY",date(2026,12,14))
+  gate.start()
+  self.addCleanup(gate.stop)
+  self.addCleanup(r.portrait.cache_clear)
   for e in r.DATA:
    for seg in e['segments']:
     a=r.frame(dict(e,id='20310505'+e['id'][8:]),seg,0)
