@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "updated": "2026-12-13",
+  "timezone": "America/Chicago",
+  "hourly": "A new SWC Hourly Forecast at the top of every hour, 24 hours a day, seven days a week.",
+  "windows": [
+    {
+      "time": "Every hour, :00",
+      "program": "SWC Hourly Forecast",
+      "detail": "All 24 editions share the same format and priority."
+    },
+    {
+      "time": "Minutes :09, :19, :29, :39, :49, :59",
+      "program": "City Sweep",
+      "detail": "Recurring city conditions, subject to the hourly forecast and breaking weather."
+    },
+    {
+      "time": "Before each City Sweep",
+      "program": "U.S. and world radar, World Report",
+      "detail": "Regular weather maps and international conditions."
+    },
+    {
+      "time": "Between forecasts",
+      "program": "Regional Weather Roundup, Travel Weather, In Focus, Weather Drama of the Hour, Weather University, Weather History, Villain Files, Hunker Status",
+      "detail": "Rotating features; individual times can change."
+    },
+    {
+      "time": "Around the half-hour",
+      "program": "Special features and meteorologist discussions",
+      "detail": "Flexible programming window."
+    },
+    {
+      "time": "7 AM, 10 AM, 1 PM, 4 PM, 7 PM, 10 PM",
+      "program": "Weather Unfiltered",
+      "detail": "New episode becomes eligible during each listed hour; exact airtime varies."
+    },
+    {
+      "time": "Overnight",
+      "program": "SWC After Hours",
+      "detail": "Overnight programming planned; exact airtimes subject to availability."
+    },
+    {
+      "time": "As conditions warrant",
+      "program": "Special Weather Coverage",
+      "detail": "Breaking weather takes precedence; the hourly forecast remains scheduled."
+    }
+  ],
+  "playlists": [
+    {
+      "name": "SWC Hourly Forecasts",
+      "id": "PLFm_Y7GuPiKoSeqEI66EOKpKwv5o_0QJc"
+    },
+    {
+      "name": "Weather University",
+      "id": "PLKK9zB7WwuIU"
+    },
+    {
+      "name": "Weather History",
+      "id": "PLYtGZE7EIFjo"
+    },
+    {
+      "name": "Villain Files",
+      "id": "PLeF8lajIwRNY"
+    },
+    {
+      "name": "Weather Unfiltered",
+      "id": "PLa5a6ogAjjD8"
+    },
+    {
+      "name": "Weather Drama of the Hour",
+      "id": "PLU3Ppz8Saof8"
+    },
+    {
+      "name": "Meteorologist Discussions",
+      "id": "PLSFkPr_85MkI"
+    }
+  ]
+}
