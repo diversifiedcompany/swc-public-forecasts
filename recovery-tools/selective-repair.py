@@ -62,11 +62,44 @@ def execute_repair(original_root,fresh_root,segments,out,models):
         crew.verify_desk_render(merged,d["index"],r)
         assert r["sha256"]==crew.sha(dest/"segment.mp4")
         assert r["bytes"]==(dest/"segment.mp4").stat().st_size
-    assert crew.sha(edition/"edition.json")==plan["mergedSnapshotSha256"],"Repair snapshot changed"
-    # Assembly independently checks every desk, exact hashes, fresh official
-    # warnings/tropical state, validity, decoding and runtime.
     assembled=out/"assembled"/plan["slot"]
     assembled.parent.mkdir()
+    return finalize_repair(original_root,fresh_root,segments,out,assembled)
+
+def finalize_repair(original_root,fresh_root,original_segments,staging,assembled):
+    """Accept only this exact repair plan, copied or matrix-rendered segments,
+    and a new assembly in the original still-valid scheduled slot.
+    """
+    edition=staging/"edition";staged=staging/"segments"
+    plan=json.loads((staging/"repair-plan.json").read_text())
+    original=json.loads((original_root/"edition.json").read_text())
+    fresh=json.loads((fresh_root/"edition.json").read_text())
+    merged=json.loads((edition/"edition.json").read_text())
+    expected,changed=crew.selective_refresh_snapshot(original,fresh)
+    assert changed and merged==expected,"Wrong corrected snapshot"
+    assert plan["originalSnapshotSha256"]==crew.sha(original_root/"edition.json")
+    assert plan["freshSnapshotSha256"]==crew.sha(fresh_root/"edition.json")
+    assert plan["mergedSnapshotSha256"]==crew.sha(edition/"edition.json")
+    assert plan["edition"]==original["id"] and plan["slot"]==original["slot"] and plan["airAt"]==original["airAt"]
+    assert plan["originalCapture"]==original["capturedAt"] and plan["refreshedAt"]==fresh["capturedAt"]
+    assert plan["changed"]==[dict(index=i,name=original["reports"][i]["id"]) for i in changed]
+    assert plan["reused"]==[d["id"] for i,d in enumerate(original["reports"]) if i not in changed]
+    assert {p.name for p in staged.iterdir()}=={d["id"] for d in original["reports"]},"Unexpected/missing staged desk"
+    assert assembled.name==original["slot"] and not assembled.exists(),"Candidate path occupied or wrong slot"
+    crew.window(crew.stamp(plan["airAt"]),late=merged.get("late",False))
+    for i,d in enumerate(merged["reports"]):
+        p=staged/d["id"];v=p/"segment.mp4";r=json.loads((p/"receipt.json").read_text())
+        crew.verify_desk_render(merged,i,r)
+        assert r["edition"]==original["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"]
+        assert r["changedFrames"]>=12 and r["music"]==(not d["serious"])
+        assert r["sha256"]==crew.sha(v) and r["bytes"]==v.stat().st_size
+        if i not in changed:
+            src=original_segments/d["id"]
+            old=json.loads((src/"receipt.json").read_text())
+            crew.verify_desk_render(original,i,old)
+            assert r==old and old["sha256"]==crew.sha(src/"segment.mp4") and old["bytes"]==(src/"segment.mp4").stat().st_size,"Reused segment differs from original"
+    # Existing assembly independently checks every desk, exact hashes, fresh
+    # official warnings/tropical state, validity, decoding and duration.
     crew.assemble(edition,staged,assembled)
     receipt=json.loads((assembled/"receipt.json").read_text())
     assert receipt["captureSha256"]==plan["mergedSnapshotSha256"]
@@ -121,6 +154,16 @@ def test():
         with patch.object(crew,"render",side_effect=render_mock),patch.object(crew,"assemble",side_effect=assemble_mock):
             result=execute_repair(a,b,seg,root/"executed",root/"models")
             assert calls==[5] and result["assembledReceiptSha256"]
+            # A separately rendered matrix result must retain the exact copied
+            # bytes and immutable plan; a substituted receipt cannot pass.
+            staged=root/"executed"
+            v=staged/"segments"/crew.DESKS[0][0]/"segment.mp4"
+            v.write_bytes(b"tampered-copy")
+            try:finalize_repair(a,b,seg,staged,root/"test")
+            except AssertionError:pass
+            else:raise AssertionError("Tampered copied desk accepted")
+            assert not (root/"test").exists()
+
         v=seg/crew.DESKS[0][0]/"segment.mp4";v.write_bytes(b"corrupt")
         try:prepare(a,b,seg,root/"bad")
         except AssertionError:pass
@@ -132,6 +175,8 @@ if __name__=="__main__":
     if sys.argv[1:]==["test"]:test()
     elif len(sys.argv)==7 and sys.argv[1]=="execute":
         print(json.dumps(execute_repair(*map(pl.Path,sys.argv[2:]))))
+    elif len(sys.argv)==7 and sys.argv[1]=="finalize":
+        print(json.dumps(finalize_repair(*map(pl.Path,sys.argv[2:]))))
     else:
         assert len(sys.argv)==5
         print(json.dumps(prepare(*map(pl.Path,sys.argv[1:]))))
