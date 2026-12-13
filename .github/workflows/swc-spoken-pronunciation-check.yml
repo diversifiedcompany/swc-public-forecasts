@@ -1,0 +1,21 @@
+name: SWC spoken pronunciation offline check
+on:
+  push:
+    branches: [fix/swc-spoken-pronunciation-dec13]
+    paths:
+      - recovery-tools/crew-hourly.py
+      - .github/workflows/swc-spoken-pronunciation-check.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m py_compile recovery-tools/crew-hourly.py
+          python3 recovery-tools/crew-hourly.py test
+          python3 recovery-tools/live-approve.py test
