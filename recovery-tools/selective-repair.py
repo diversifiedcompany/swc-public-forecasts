@@ -45,6 +45,38 @@ def prepare(original_root,fresh_root,segments,out):
     (out/"repair-plan.json").write_text(json.dumps(plan,indent=2))
     return plan
 
+def execute_repair(original_root,fresh_root,segments,out,models):
+    """Stage, render only changed desks, then run the existing full assembly gate.
+    No writes to the original edition and no publishing or admission here.
+    """
+    plan=prepare(original_root,fresh_root,segments,out)
+    edition=out/"edition"; staged=out/"segments"
+    air=crew.stamp(plan["airAt"])
+    merged=json.loads((edition/"edition.json").read_text())
+    for d in plan["changed"]:
+        crew.window(air,late=merged.get("late",False))
+        dest=staged/d["name"]
+        assert not dest.exists(),"Changed desk path already occupied"
+        crew.render(edition,d["index"],dest,models)
+        r=json.loads((dest/"receipt.json").read_text())
+        crew.verify_desk_render(merged,d["index"],r)
+        assert r["sha256"]==crew.sha(dest/"segment.mp4")
+        assert r["bytes"]==(dest/"segment.mp4").stat().st_size
+    assert crew.sha(edition/"edition.json")==plan["mergedSnapshotSha256"],"Repair snapshot changed"
+    # Assembly independently checks every desk, exact hashes, fresh official
+    # warnings/tropical state, validity, decoding and runtime.
+    assembled=out/"assembled"/plan["slot"]
+    assembled.parent.mkdir()
+    crew.assemble(edition,staged,assembled)
+    receipt=json.loads((assembled/"receipt.json").read_text())
+    assert receipt["captureSha256"]==plan["mergedSnapshotSha256"]
+    assert receipt["id"]==plan["edition"] and receipt["slot"]==plan["slot"]
+    assert receipt["airAt"]==plan["airAt"]
+    assert crew.stamp(receipt["recordedAt"])==crew.stamp(plan["originalCapture"])
+    assert receipt["sha256"]==crew.sha(assembled/receipt["filename"])
+    assert receipt["bytes"]==(assembled/receipt["filename"]).stat().st_size
+    return dict(plan,assembledReceiptSha256=crew.sha(assembled/"receipt.json"))
+
 def test():
     import copy,tempfile,datetime as dt
     from unittest.mock import patch
@@ -65,6 +97,30 @@ def test():
         result=prepare(a,b,seg,root/"repair")
         assert [x["index"] for x in result["changed"]]==[5] and len(result["reused"])==6
         assert not (root/"repair"/"segments"/crew.DESKS[5][0]).exists()
+        # Exercise the orchestration using deterministic fake media; actual
+        # renderer/assembly remains the production implementation.
+        calls=[]
+        def render_mock(edition,index,dest,models):
+            calls.append(index);dest.mkdir()
+            merged=json.loads((edition/"edition.json").read_text())
+            d=merged["reports"][index];v=dest/"segment.mp4";v.write_bytes(b"corrected-warning")
+            r=dict(edition=merged["id"],desk=d["id"],voice=d["voice"],changedFrames=12,music=False,
+                   reportSha256=crew.desk_render_digest(merged,index),reportCapturedAt=d["capturedAt"],
+                   sha256=crew.sha(v),bytes=v.stat().st_size)
+            (dest/"receipt.json").write_text(json.dumps(r))
+        def assemble_mock(edition,staged,out):
+            merged=json.loads((edition/"edition.json").read_text())
+            for i,d in enumerate(merged["reports"]):
+                p=staged/d["id"];r=json.loads((p/"receipt.json").read_text())
+                crew.verify_desk_render(merged,i,r)
+                assert r["sha256"]==crew.sha(p/"segment.mp4")
+            out.mkdir();v=out/"candidate.mp4";v.write_bytes(b"assembled")
+            (out/"receipt.json").write_text(json.dumps(dict(id=merged["id"],slot=merged["slot"],
+                airAt=merged["airAt"],recordedAt=merged["capturedAt"],captureSha256=crew.sha(edition/"edition.json"),
+                filename=v.name,sha256=crew.sha(v),bytes=v.stat().st_size)))
+        with patch.object(crew,"render",side_effect=render_mock),patch.object(crew,"assemble",side_effect=assemble_mock):
+            result=execute_repair(a,b,seg,root/"executed",root/"models")
+            assert calls==[5] and result["assembledReceiptSha256"]
         v=seg/crew.DESKS[0][0]/"segment.mp4";v.write_bytes(b"corrupt")
         try:prepare(a,b,seg,root/"bad")
         except AssertionError:pass
@@ -74,6 +130,8 @@ def test():
 
 if __name__=="__main__":
     if sys.argv[1:]==["test"]:test()
+    elif len(sys.argv)==7 and sys.argv[1]=="execute":
+        print(json.dumps(execute_repair(*map(pl.Path,sys.argv[2:]))))
     else:
         assert len(sys.argv)==5
         print(json.dumps(prepare(*map(pl.Path,sys.argv[1:]))))
