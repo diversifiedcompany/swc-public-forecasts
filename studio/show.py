@@ -23,7 +23,7 @@ bg=Image.fromarray(np.uint8(np.stack([5+10*g,16+42*g,39+73*g],axis=2)))
 d=ImageDraw.Draw(bg)
 for k in range(8):d.arc((470-39*k,130-k*35,1420+39*k,970+k*35),160,350,fill='#18436a',width=1)
 mark=Image.open('mark.png').convert('RGB').resize((64,64))
-pics=[Image.open(n+'.jpeg') for n in ('ava-hart','elena-frost')]
+pics=[Image.open(n+'-selected.png') for n in ('ava-hart','elena-frost')]
 names=['Ava Hart','Elena Frost']
 def graphic(i,t):
  k=min(2,max(0,int((i-3)*3/(len(lines)-6))))
@@ -76,7 +76,9 @@ def frames(n):
  assert p.wait()==0
 if __name__=='__main__':
  clips=[frames(str(a)) for a in range(2)]
- listen=[list(frames('l'+str(a))) for a in range(2)]
+ import wardrobe
+ outfits=json.load(open('wardrobe.json'))
+ listen=[[wardrobe.dress(frame,rec['host'],rec,rec['asset']) for frame in frames('l'+str(a))] for a,rec in enumerate(outfits)]
  prev=-1
  for f in range(total):
   z=(f-85)*starts[-1]/(total-185);k=int(z);i=int(np.searchsorted(starts,k,'right')-1)

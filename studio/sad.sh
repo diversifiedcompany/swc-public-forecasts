@@ -24,6 +24,6 @@ done
 export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
 for i in "$@"; do
  name=ava-hart; if [[ $i == 1 ]];then name=elena-frost;fi
- python inference.py --cpu --driven_audio "$here/host$i.wav" --source_image "$here/$name.jpeg" --result_dir "out$i" --preprocess full --still --batch_size 3 --size 256 --expression_scale 1.12 >log 2>&1 || { tail -c 2400 log; exit 1; }
+ python inference.py --cpu --driven_audio "$here/host$i.wav" --source_image "$here/$name-selected.png" --result_dir "out$i" --preprocess full --still --batch_size 3 --size 256 --expression_scale 1.12 >log 2>&1 || { tail -c 2400 log; exit 1; }
  cp out"$i"/*.mp4 "$here/raw$i.mp4"
 done
