@@ -1,0 +1,89 @@
+{
+  "format": "SWC original series playout v1",
+  "batches": [
+    {
+      "format": "SWC original series admission v1",
+      "source_commit": "221fef4bf6a4040f3f6517f6566f0da37a6cca2d",
+      "scripts_sha256": "4aadb1a31d592c31cc5f170cf1a349a7d0074348abb92807595c819e8628a9f2",
+      "episodes": [
+        {
+          "id": "20261213-university-01",
+          "series": "weather-university",
+          "title": "What a 40% Chance of Rain Actually Means",
+          "urls": [
+            "https://www.weather.gov/ppg/forecast_terms",
+            "https://www.weather.gov/ffc/pop?lv=true"
+          ],
+          "source": "National Weather Service • Forecast Terms",
+          "duration": 67.157032,
+          "bytes": 1579878,
+          "sha256": "c3c31228ddfe6a2e155c00a1e7c755ecaa13fda257474a5ded61011f87238fcb",
+          "format": "H264/AAC 1280x720",
+          "motion": "narrated editorial cards",
+          "synthetic": true
+        },
+        {
+          "id": "20261213-history-01",
+          "series": "weather-history",
+          "title": "The Blizzard That Stopped Chicago: January 1967",
+          "urls": [
+            "https://www.weather.gov/lot/67blizzard",
+            "https://www.weather.gov/lot/chicago_precipitation_records"
+          ],
+          "source": "National Weather Service Chicago",
+          "duration": 72.116333,
+          "bytes": 1689242,
+          "sha256": "424f8f9284a1c82e35ede4a23e50b8581c237fbad756c4575ed720e73f539b87",
+          "format": "H264/AAC 1280x720",
+          "motion": "narrated editorial cards",
+          "synthetic": true
+        },
+        {
+          "id": "20261213-villain-01",
+          "series": "villain-files",
+          "title": "The Wind Lord and the Patio Chair Airline",
+          "urls": [
+            "https://forecast.weather.gov/glossary.php?word=wind",
+            "https://www.weather.gov/ggw/GlossaryW"
+          ],
+          "source": "National Weather Service • Wind glossary",
+          "duration": 61.981016,
+          "bytes": 1400175,
+          "sha256": "0e04f8b32f42b0969495967b56af01e540797146e21ecc4e27b89dd1ed19eccb",
+          "format": "H264/AAC 1280x720",
+          "motion": "narrated editorial cards",
+          "synthetic": true
+        },
+        {
+          "id": "20261213-drama-01",
+          "series": "weather-drama",
+          "title": "Lady Sunshine Versus the Cloud Committee",
+          "urls": [],
+          "source": "SWC studio comedy • Evergreen special",
+          "duration": 59.934333,
+          "bytes": 1410363,
+          "sha256": "70f6ba20982caf268b8df69498f0e5d8bafb84fd9dea0d5073508c47f3abfb0f",
+          "format": "H264/AAC 1280x720",
+          "motion": "narrated editorial cards",
+          "synthetic": true
+        },
+        {
+          "id": "20261213-discussion-01",
+          "series": "meteorologist-discussions",
+          "title": "Why Your Weather Forecast Changes",
+          "urls": [
+            "https://www.noaa.gov/education/resource-collections/weather-atmosphere/weather-observations",
+            "https://www.noaa.gov/jetstream/upper-air-charts/weather-models"
+          ],
+          "source": "NOAA • Weather observations and models",
+          "duration": 87.783047,
+          "bytes": 2038711,
+          "sha256": "1ebc3c2403718c6931b62c2b385bd0c07a384a787c7133c49b73614a4f082ae2",
+          "format": "H264/AAC 1280x720",
+          "motion": "narrated editorial cards",
+          "synthetic": true
+        }
+      ]
+    }
+  ]
+}
