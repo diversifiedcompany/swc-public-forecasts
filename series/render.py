@@ -1,8 +1,8 @@
 import json, hashlib, pathlib, subprocess as sp, os, re, textwrap
 import numpy as np
-import soundfile as sf
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from kokoro_onnx import Kokoro
+import sys, io, functools
+from datetime import datetime
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/'series-output'
 OUT.mkdir(exist_ok=True)
@@ -28,6 +28,31 @@ def lines(draw,text,w,size,bold=False):
   else:line=p
  out.append(line)
  return f,out
+sys.path.insert(0,str(ROOT/'studio'))
+import wardrobe
+@functools.lru_cache(maxsize=6)
+def portrait(voice,production):
+ host={'ava':'ava-hart','elena':'elena-frost'}[voice]
+ return wardrobe.portrait((ROOT/'studio'/(host+'.jpeg')).read_bytes(),host,production,True)
+
+def preflight(data,index,day):
+ keys=dict(zip(NAMES,['university','history','villain','drama','discussion']))
+ check(index['format']=='SWC original series playout v1','inventory')
+ existing=set(sp.check_output(['git','ls-tree','-r','--name-only','HEAD','series-output'],cwd=ROOT,text=True).splitlines())
+ prior=[r for b in index['batches'] for r in b['episodes']]
+ check(len(data)==len(keys) and {e['key'] for e in data}==set(keys),'series coverage')
+ titles={r['title'].strip().casefold() for r in prior}
+ for e in data:
+  ident=day.strftime('%Y%m%d')+'-'+keys[e['key']]+'-01'
+  check(e['id']==ident and not any(x['id']==ident or (x['series']==e['key'] and x['id'][:8]==ident[:8]) for x in prior),'duplicate or invalid production day')
+  title=e['title'].strip().casefold()
+  check(title and title not in titles,'duplicate title')
+  titles.add(title)
+  check(4<=len(e['segments'])<=6 and e['source'] and e['urls'] and all(u.startswith('https://') for u in e['urls']),'metadata')
+  for who,heading,detail,speech in e['segments']:
+   check(who in ('ava','elena') and 15<=len(speech.split())<=65,'speaker or length')
+  check('series-output/'+ident+'.mp4' not in existing,'already rendered')
+
 def frame(e,seg,i):
  voice,title,detail,spoken=seg
  im=Image.new('RGB',(1280,720),'#0b1628');d=ImageDraw.Draw(im);a=COLORS[e['key']]
@@ -39,13 +64,13 @@ def frame(e,seg,i):
  d.text((141,24),'STEVENS WEATHER CENTER',font=font(20,True),fill='#e7eef9')
  d.text((141,52),NAMES[e['key']].upper(),font=fit(d,NAMES[e['key']].upper(),1050,29,True),fill=a)
  d.rectangle((0,105,1280,110),fill=a)
- img=Image.open(ROOT/'studio'/('ava-hart.jpeg' if voice=='ava' else 'elena-frost.jpeg')).convert('RGB')
+ img=Image.open(io.BytesIO(portrait(voice,e['id'][:8])[0])).convert('RGB')
  pic=ImageOps.fit(img,(315,420),method=Image.Resampling.LANCZOS)
  im.paste(pic,(43,151))
  d.rectangle((43,532,358,579),fill='#11243b')
  d.text((58,543),'Ava Hart' if voice=='ava' else 'Elena Frost',font=font(23,True),fill='white')
  d.rounded_rectangle((390,150,1235,580),radius=24,fill='#142941',outline='#35506b',width=2)
- d.text((422,177),f'EPISODE 01  /  {i+1:02d} OF {len(e["segments"]):02d}',font=font(19,True),fill=a)
+ d.text((422,177),f'{wardrobe.day(e["id"]):%b %d, %Y}  /  {i+1:02d} OF {len(e["segments"]):02d}',font=font(19,True),fill=a)
  f,ls=lines(d,title,770,47,True);check(len(ls)<=3,'title overflow')
  y=241
  for line in ls:d.text((422,y),line,font=f,fill='white');y+=58
@@ -57,10 +82,13 @@ def frame(e,seg,i):
  return im
 def main():
  check(len(DATA)==5 and set(e['key'] for e in DATA)==set(NAMES),'series coverage')
+ inventory=json.loads(sp.check_output(['git','show','HEAD:series-output/playout.json']))
+ preflight(DATA,inventory,datetime.now(wardrobe.CT).date())
+ from kokoro_onnx import Kokoro
+ import soundfile as sf
  engine=Kokoro(str(pathlib.Path(os.environ['MODELS'])/'kokoro-v1.0.onnx'),str(pathlib.Path(os.environ['MODELS'])/'voices-v1.0.bin'))
  rows=[]
  for e in DATA:
-  check(re.fullmatch(r'20261213-[a-z]+-01',e['id']) is not None,'episode identity')
   check(4<=len(e['segments'])<=6 and all(u.startswith('https://') for u in e['urls']),'script metadata')
   temp=OUT/(e['id']+'-work');temp.mkdir()
   pieces=[]
@@ -83,7 +111,7 @@ def main():
   data=probe(dest);streams=data['streams'];duration=float(data['format']['duration'])
   check(len(streams)==2 and any(s['codec_type']=='video' and s['codec_name']=='h264' and s['width']==1280 and s['height']==720 for s in streams) and any(s['codec_type']=='audio' and s['codec_name']=='aac' for s in streams),'format')
   check(35<duration<180 and 100000<dest.stat().st_size<15000000,'length or size')
-  rows.append(dict(id=e['id'],series=e['key'],title=e['title'],urls=e['urls'],source=e['source'],duration=duration,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),format='H264/AAC 1280x720',motion='narrated editorial cards',synthetic=True))
+  rows.append(dict(id=e['id'],wardrobe=[portrait(v,e['id'][:8])[1] for v in sorted({seg[0] for seg in e['segments']})],series=e['key'],title=e['title'],urls=e['urls'],source=e['source'],duration=duration,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),format='H264/AAC 1280x720',motion='narrated editorial cards',synthetic=True))
   import shutil;shutil.rmtree(temp)
   print('VERIFIED_MEDIA',json.dumps(rows[-1]),flush=True)
  (OUT/'receipt.json').write_text(json.dumps({'format':'SWC original series admission v1','source_commit':os.environ['GITHUB_SHA'],'scripts_sha256':hashlib.sha256((ROOT/'series/episodes.json').read_bytes()).hexdigest(),'episodes':rows},indent=2)+'\n')
