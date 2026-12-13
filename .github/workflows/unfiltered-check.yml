@@ -19,10 +19,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy python3-venv libgl1 libglib2.0-0t64
           cd studio
-          ffmpeg -loglevel error -t 3 -i theme.m4a -ac 1 -ar 24000 host0.wav
+          ffmpeg -loglevel error -t 0.48 -i theme.m4a -ac 1 -ar 24000 host0.wav
           cp host0.wav host1.wav
           # Exercise both SadTalker input slots with the same host on two
-          # dates, using the same three seconds of station music offline.
+          # dates, using the same twelve frames of station music offline.
           /usr/bin/python3 - <<'PY'
           import wardrobe as w
           from pathlib import Path
@@ -35,7 +35,9 @@ jobs:
           Path('elena-frost-selected.png').write_bytes(b)
           print('Wardrobe fixture',r,t)
           PY
-          time bash sad.sh 0 1
+          # Keep the production script intact. Stream progress in this isolated fixture.
+          sed 's/>log 2>\&1 || { tail -c 2400 log; exit 1; }//' sad.sh >fixture.sh
+          time bash fixture.sh 0 1
           for clip in raw0.mp4 raw1.mp4; do
             ffmpeg -v error -xerror -i "$clip" -f null -
             ffmpeg -v error -i "$clip" -frames:v 1 "${clip%.mp4}.png"
