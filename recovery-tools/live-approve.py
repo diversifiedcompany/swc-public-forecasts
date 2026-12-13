@@ -5,6 +5,26 @@ m=importlib.import_module("crew-hourly")
 CT=ZoneInfo("America/Chicago")
 def need(ok,msg):
     if not ok:raise ValueError(msg)
+def refresh_binding(r,j,t):
+    original=m.stamp(j["capturedAt"])
+    refreshed=m.stamp(j["refreshedAt"]) if "refreshedAt" in j else None
+    if refreshed is not None:
+        need(original<refreshed<=t and (refreshed-original).total_seconds()<=2400,"Invalid refresh chronology")
+    changed=0
+    for i,(report,desk) in enumerate(zip(j["reports"],r["desks"])):
+        at=m.stamp(report.get("capturedAt",j["capturedAt"]))
+        if at!=original:
+            need(refreshed is not None and at==refreshed,"Invalid refreshed desk time")
+            changed+=1
+        # Legacy original receipts are accepted only when no refresh or
+        # per-desk overrides are claimed. Every repaired desk is bound.
+        bound=refreshed is not None or "reportSha256" in desk or "reportCapturedAt" in desk
+        if bound:
+            need(desk.get("reportSha256")==m.desk_render_digest(j,i),"Desk report hash mismatch")
+            need(m.stamp(desk.get("reportCapturedAt",""))==at,"Desk capture timestamp mismatch")
+            need(re.fullmatch(r"[a-f0-9]{64}",desk.get("sha256","")) and type(desk.get("bytes")) is int and desk["bytes"]>0,"Missing exact desk media proof")
+    need(refreshed is None or changed>0,"No changed desk in claimed repair")
+
 def identity(r,j,raw,data,air,t):
     fresh=j.get("late") is True and m.recovery_mode()
     need((-2099 if fresh else -600)<=(air-t).total_seconds()<=600,"Outside live admission window")
@@ -23,6 +43,7 @@ def identity(r,j,raw,data,air,t):
     need([x["desk"] for x in r["desks"]]==[d[0] for d in m.DESKS] and cast in (tuple(d[2] for d in m.DESKS),m.LEGACY_VOICES),"Desk/voice identity")
     need([x["id"] for x in j["reports"]]==[d[0] for d in m.DESKS] and tuple(x["voice"] for x in j["reports"])==cast,"Capture/receipt voice identity")
     need(all(x["edition"]==r["id"] and x["changedFrames"]>=12 and x["music"]==(x["desk"]!="tyler-gale") for x in r["desks"]),"Motion/audio receipt")
+    refresh_binding(r,j,t)
     need(len(j["forecasts"])>=5 and all(m.stamp(c["periods"][0]["end"])>max(t,air) for c in j["forecasts"].values()),"Forecast no longer valid")
 def audio(media,r):
     sp.run(["ffmpeg","-v","error","-xerror","-i",str(media),"-f","null","-"],check=True,timeout=90)
@@ -61,7 +82,7 @@ def approve(root,key):
     identity(r,j,raw,data,air,m.now());audio(media,r);warnings(j)
     t=m.now();identity(r,j,raw,data,air,t)
     local=air.astimezone(CT)
-    title="Bonus Weather Briefing - "+local.strftime("%B %d, %Y")+" (recorded) - "+local.strftime("%I %p").lstrip("0")+" seven-meteorologist update, captured "+m.fmt(m.stamp(r["recordedAt"]))
+    title="SWC Hourly Forecast - "+local.strftime("%B %d, %Y")+" (recorded) - "+local.strftime("%I %p").lstrip("0")+" seven-meteorologist update, captured "+m.fmt(m.stamp(r["recordedAt"]))
     row={k:r[k] for k in ("id","recordedAt","filename","sha256","bytes","slot","duration")}
     row.update(title=title,airAt=air.isoformat().replace("+00:00","Z"),editionKind="hourly-seven-presenter",approvedAt=t.isoformat().replace("+00:00","Z"),captureSha256=r["captureSha256"],mediaPath="live-media/"+r["filename"],liveApproved=True)
     manifest=root/"live-approved-media.json";old=json.loads(manifest.read_text()) if manifest.exists() else []
@@ -112,6 +133,29 @@ def test():
     else:raise AssertionError("Conflicting slot was accepted")
     old=dict(base,slot="2026-12-09-07",approvedAt="2026-12-09T12:57:00Z")
     assert add_row([old],base,t)==[base]
+    import copy
+    original=t-dt.timedelta(minutes=12);fresh=t-dt.timedelta(minutes=2)
+    snapshot=dict(id="swc-test",slot="2026-12-12-07",airAt="2026-12-12T13:00:00Z",label="7 AM CENTRAL",
+                  capturedAt=original.isoformat(),refreshedAt=fresh.isoformat(),world=[],
+                  reports=[dict(id=d[0],script="old") for d in m.DESKS])
+    snapshot["reports"][5].update(script="corrected",capturedAt=fresh.isoformat())
+    receipt=dict(desks=[dict(reportSha256=m.desk_render_digest(snapshot,i),reportCapturedAt=d.get("capturedAt",snapshot["capturedAt"]),
+                             sha256="a"*64,bytes=1) for i,d in enumerate(snapshot["reports"])])
+    refresh_binding(receipt,snapshot,t)
+    for index in (0,5):
+        altered=copy.deepcopy(snapshot);altered["reports"][index]["script"]="tampered"
+        try:refresh_binding(receipt,altered,t)
+        except ValueError:pass
+        else:raise AssertionError("Altered repaired report accepted")
+    wrong=copy.deepcopy(receipt);wrong["desks"][5]["reportCapturedAt"]=original.isoformat()
+    try:refresh_binding(wrong,snapshot,t)
+    except ValueError:pass
+    else:raise AssertionError("Wrong desk capture time accepted")
+    missing=copy.deepcopy(receipt);missing["desks"][0].pop("reportSha256")
+    try:refresh_binding(missing,snapshot,t)
+    except ValueError:pass
+    else:raise AssertionError("Unbound reused desk accepted")
+    print("Independent selective repair binding tests passed")
     print("Independent catalog collision, idempotence and retention tests passed")
 if __name__=="__main__":
     if sys.argv[1]=="test":test()
