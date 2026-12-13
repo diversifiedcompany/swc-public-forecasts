@@ -81,7 +81,7 @@ def encode(e):
  Path('receipt.json').write_text(json.dumps(dict(id=e['id'],wardrobe=outfits,motion=Path('motion.txt').read_text(),title=e['topic'],urls=e['urls'],duration=duration,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size)))
 if __name__=='__main__':
  e=json.loads(Path('episode.json').read_text());validate(e)
- import wardrobe
+ import release_wardrobe as wardrobe
  outfits=wardrobe.prepare(e['id'])
  speak(e)
  encode(e)
