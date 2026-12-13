@@ -484,7 +484,10 @@ def selective_refresh_snapshot(original,fresh):
   assert "capturedAt" not in new,"Fresh input must be a new capture"
   assert stamp(old.get("capturedAt",original["capturedAt"]))<=after
   old_payload={k:v for k,v in old.items() if k!="capturedAt"}
-  if old_payload!=new or (i==4 and original["world"]!=fresh["world"]):
+  # The severe and coastal desks bind their authoritative source inventory
+  # even when the human-readable short narration happens to remain identical.
+  source_changed=(i==4 and original["world"]!=fresh["world"]) or (i==5 and original["alerts"]!=fresh["alerts"]) or (i==6 and original["tropical"]!=fresh["tropical"])
+  if old_payload!=new or source_changed:
    merged["reports"][i]=dict(copy.deepcopy(new),capturedAt=fresh["capturedAt"])
    changed.append(i)
   else:
@@ -725,6 +728,38 @@ def hourly_opening(out):
  receipt=dict(duration=3,videoFrames=75,title="Hourly Forecast",theme="original-house-palette-hourly-v1",logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",sha256=sha(v),meanVolume=float(mean[1]))
  logo.unlink();sound.unlink()
  return v,receipt
+class RepairRequired(ValueError):
+ """Verified weather has changed; preserve original inputs for bounded repair."""
+
+def check_assembly_weather(j,air):
+ current=alerts()
+ def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
+ if urgent(current)!=urgent(j["alerts"]):raise RepairRequired("Urgent alert change; fresh weather required")
+ if not narrated_warnings_current(j["alerts"],current):raise RepairRequired("Narrated warning change; fresh weather required")
+ if {x["name"] for x in tropical()}!={x["name"] for x in j["tropical"]}:raise RepairRequired("Tropical change")
+ if not all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()):raise RepairRequired("Forecast period expired")
+
+def test_repair_signal():
+ from unittest.mock import patch
+ t=now();air=t+dt.timedelta(minutes=1)
+ j=dict(alerts=[],tropical=[],forecasts={"city":{"periods":[{"end":(air+dt.timedelta(hours=1)).isoformat()}]}})
+ with patch(__name__+".alerts",return_value=[]),patch(__name__+".tropical",return_value=[]):
+  check_assembly_weather(j,air)
+  with patch(__name__+".alerts",return_value=[dict(id="urgent",priority=[1,4,1])]):
+   try:check_assembly_weather(j,air)
+   except RepairRequired:pass
+   else:raise AssertionError("Changed urgent warning did not request repair")
+  with patch(__name__+".tropical",return_value=[dict(name="new")]):
+   try:check_assembly_weather(j,air)
+   except RepairRequired:pass
+   else:raise AssertionError("Changed tropical status did not request repair")
+  with patch(__name__+".alerts",side_effect=RuntimeError("provider unavailable")):
+   try:check_assembly_weather(j,air)
+   except RepairRequired:raise AssertionError("Provider failure misidentified as verified hazard change")
+   except RuntimeError:pass
+   else:raise AssertionError("Missing official data accepted")
+ print("Verified material hazard change repair signal tests passed")
+
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
  for index,d in enumerate(j["reports"]):
@@ -733,13 +768,8 @@ def assemble(root,segments,out):
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
   assert r["sha256"]==sha(v) and r["bytes"]==v.stat().st_size
   rs.append(r)
- # Recheck urgent warning identities and NHC status before publishing candidate.
- current=alerts()
- def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
- assert urgent(current)==urgent(j["alerts"]),"Urgent alert change; fresh weather required"
- assert narrated_warnings_current(j["alerts"],current),"Narrated warning change; fresh weather required"
- assert {x["name"] for x in tropical()}=={x["name"] for x in j["tropical"]},"Tropical change"
- assert all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()),"Forecast period expired"
+ # A material weather change requests repair, never bypasses this gate.
+ check_assembly_weather(j,air)
  opening,opening_receipt=hourly_opening(out)
  listing=out/"concat.txt";listing.write_text("file '"+str(opening.resolve())+"'\n"+"".join("file '"+str((segments/d["id"]/"segment.mp4").resolve())+"'\n" for d in j["reports"]))
  v=out/(j["id"]+".mp4");call(["ffmpeg","-v","error","-f","concat","-safe","0","-i",listing,"-c","copy","-movflags","+faststart",v]);listing.unlink()
@@ -761,7 +791,7 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan();test_desk_render_digest();test_selective_refresh_snapshot();test_refresh_capture_guard()
+ elif mode=="test":check_plan();test_desk_render_digest();test_selective_refresh_snapshot();test_refresh_capture_guard();test_repair_signal()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:
@@ -770,5 +800,8 @@ if __name__=="__main__":
  elif mode=="capture-refresh":
   original=pl.Path(a[2]);j=json.loads((original/"edition.json").read_text());capture(pl.Path(a[3]),stamp(j["airAt"]),j["slot"],refresh_from=original)
  elif mode=="render":render(pl.Path(a[2]),int(a[3]),pl.Path(a[4]),pl.Path(a[5]))
- elif mode=="assemble":assemble(pl.Path(a[2]),pl.Path(a[3]),pl.Path(a[4]))
+ elif mode=="assemble":
+  try:assemble(pl.Path(a[2]),pl.Path(a[3]),pl.Path(a[4]))
+  except RepairRequired as e:
+   print("SWC_REPAIR_REQUIRED",str(e),file=sys.stderr);sys.exit(42)
  else:raise ValueError(mode)
