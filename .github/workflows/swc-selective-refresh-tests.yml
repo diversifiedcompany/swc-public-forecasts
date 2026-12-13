@@ -2,7 +2,7 @@ name: SWC selective refresh offline tests
 on:
   push:
     branches: ['develop/hourly-selective-refresh']
-    paths: ['recovery-tools/crew-hourly.py', 'recovery-tools/selective-repair.py', 'recovery-tools/live-approve.py', '.github/workflows/swc-selective-refresh-tests.yml']
+    paths: ['recovery-tools/crew-hourly.py', 'recovery-tools/selective-repair.py', 'recovery-tools/live-approve.py', '.github/workflows/swc-hourly-preair.yml', '.github/workflows/swc-selective-refresh-tests.yml']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,7 @@ jobs:
       - run: python3 recovery-tools/selective-repair.py test
 
       - run: python3 recovery-tools/live-approve.py test
+
+      - name: Validate isolated repair workflow syntax and guarded dependency graph
+        run: |
+          ruby -ryaml -e 'j=YAML.load_file(".github/workflows/swc-hourly-preair.yml")["jobs"]; abort "repair graph" unless j["repair-plan"]["needs"]==["plan","assemble"] && j["repair-assemble"]["needs"]==["plan","repair-plan","repair-presenters"] && j["independent-live-admission"]["needs"]==["plan","assemble","repair-assemble"] && j["repair-presenters"]["strategy"]["matrix"]["include"].include?("fromJSON") && j["repair-plan"]["permissions"]["contents"]=="read" && j["repair-presenters"]["permissions"]["contents"]=="read"; puts "Repair workflow syntax and dependency graph passed"'
