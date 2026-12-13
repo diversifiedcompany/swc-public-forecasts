@@ -15,7 +15,10 @@ def prepare(original_root,fresh_root,segments,out):
     assert not original.get("refreshedAt"),"Only one bounded selective repair"
     merged,changed=crew.selective_refresh_snapshot(original,fresh)
     crew.window(crew.stamp(original["airAt"]),late=original.get("late",False))
-    assert not out.exists() and changed,"Never overwrite or stage a needless repair"
+    assert not out.exists(),"Never overwrite a repair"
+    # The hazard may have reverted during official recapture. Recheck the
+    # unchanged original through all assembly gates, with no rerender.
+    if not changed:merged=original
     for i,d in enumerate(original["reports"]):
         assert d["id"]==crew.DESKS[i][0]
         if i in changed:continue
@@ -36,7 +39,7 @@ def prepare(original_root,fresh_root,segments,out):
         r=json.loads((dest/"receipt.json").read_text())
         assert crew.sha(dest/"segment.mp4")==r["sha256"] and (dest/"segment.mp4").stat().st_size==r["bytes"]
     plan=dict(edition=original["id"],slot=original["slot"],airAt=original["airAt"],
-              originalCapture=original["capturedAt"],refreshedAt=fresh["capturedAt"],
+              originalCapture=original["capturedAt"],refreshedAt=fresh["capturedAt"],recheckOnly=not changed,
               changed=[dict(index=i,name=original["reports"][i]["id"]) for i in changed],
               reused=[d["id"] for i,d in enumerate(original["reports"]) if i not in changed],
               originalSnapshotSha256=crew.sha(original_root/"edition.json"),
@@ -76,7 +79,8 @@ def finalize_repair(original_root,fresh_root,original_segments,staging,assembled
     fresh=json.loads((fresh_root/"edition.json").read_text())
     merged=json.loads((edition/"edition.json").read_text())
     expected,changed=crew.selective_refresh_snapshot(original,fresh)
-    assert changed and merged==expected,"Wrong corrected snapshot"
+    if not changed:expected=original
+    assert merged==expected and plan["recheckOnly"]==(not changed),"Wrong corrected snapshot"
     assert plan["originalSnapshotSha256"]==crew.sha(original_root/"edition.json")
     assert plan["freshSnapshotSha256"]==crew.sha(fresh_root/"edition.json")
     assert plan["mergedSnapshotSha256"]==crew.sha(edition/"edition.json")
@@ -163,6 +167,14 @@ def test():
             except AssertionError:pass
             else:raise AssertionError("Tampered copied desk accepted")
             assert not (root/"test").exists()
+            # A reverted warning change requires a fresh assembly gate, not
+            # a second render or a fictional refreshed timestamp.
+            k=copy.deepcopy(j);k["capturedAt"]=(t+dt.timedelta(minutes=1)).isoformat()
+            (b/"edition.json").write_text(json.dumps(k));calls.clear()
+            check=execute_repair(a,b,seg,root/"recheck",root/"models")
+            assert check["recheckOnly"] and calls==[]
+            k["reports"][5]["script"]="new warning"
+            (b/"edition.json").write_text(json.dumps(k))
 
         v=seg/crew.DESKS[0][0]/"segment.mp4";v.write_bytes(b"corrupt")
         try:prepare(a,b,seg,root/"bad")
