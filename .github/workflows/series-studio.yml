@@ -52,7 +52,7 @@ jobs:
   admit:
     needs: render
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -71,7 +71,9 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 - <<'PY'
-          import pathlib,json,hashlib,os
+          import pathlib,json,hashlib,os,re,subprocess
+          from datetime import datetime,timedelta
+          from zoneinfo import ZoneInfo
           root=pathlib.Path('series-output')
           r=json.loads((root/'receipt.json').read_text())
           scripts=pathlib.Path('series/episodes.json')
@@ -85,10 +87,37 @@ jobs:
            f=root/(row['id']+'.mp4')
            assert f.stat().st_size==row['bytes'] and hashlib.sha256(f.read_bytes()).hexdigest()==row['sha256']
           assert not e
+          # Preserve exact per-batch provenance across the rolling seven-day queue.
+          index=root/'playout.json'
+          old=json.loads(index.read_text())
+          assert old['format']=='SWC original series playout v1'
+          today=datetime.now(ZoneInfo('America/Chicago')).date()
+          batches=[]; seen={}
+          for batch in old['batches']+[r]:
+           assert batch['format']=='SWC original series admission v1'
+           assert re.fullmatch(r'[0-9a-f]{40}',batch['source_commit'])
+           assert re.fullmatch(r'[0-9a-f]{64}',batch['scripts_sha256'])
+           active=[]
+           for row in batch['episodes']:
+            key=row['id']
+            assert re.fullmatch(r'20\d{6}-(university|history|villain|drama|discussion)-\d{2}',key)
+            if datetime.strptime(key[:8],'%Y%m%d').date()+timedelta(days=7)<=today: continue
+            f=root/(key+'.mp4')
+            assert f.stat().st_size==row['bytes'] and hashlib.sha256(f.read_bytes()).hexdigest()==row['sha256']
+            if key in seen:
+             assert seen[key]==(row,batch['source_commit'],batch['scripts_sha256']), 'Conflicting episode identity'
+             continue
+            seen[key]=(row,batch['source_commit'],batch['scripts_sha256'])
+            active.append(row)
+           if active: batches.append(dict(batch,episodes=active))
+          assert 0<len(seen)<=35, 'Unexpired queue capacity; preserve prior entries'
+          for row in r['episodes']:
+           subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',str(root/(row['id']+'.mp4')),'-f','null','-'],check=True,timeout=90)
+          index.write_text(json.dumps(dict(format=old['format'],batches=batches),indent=2)+'\n')
           PY
           git config user.name 'SWC Production'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f series-output/*.mp4 series-output/receipt.json
+          git add -f series-output/*.mp4 series-output/receipt.json series-output/playout.json
           git commit -m 'Admit five independently checked original series episodes'
           git push origin HEAD:series-studio
           git rev-parse HEAD
