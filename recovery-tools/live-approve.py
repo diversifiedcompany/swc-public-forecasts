@@ -1,4 +1,4 @@
-"""Validate hourly TV media. Fresh late replacements use the recorded briefing catalog."""
+"""Validate hourly TV media; fresh late replacements retain independent proof."""
 import datetime as dt, hashlib, importlib, json, pathlib as p, re, shutil, subprocess as sp, sys
 from zoneinfo import ZoneInfo
 m=importlib.import_module("crew-hourly")
@@ -53,6 +53,13 @@ def add_row(rows,row,t):
     return sorted(rows,key=lambda x:x["airAt"])[-24:]
 def hourly_title(local,capture):
     return "SWC Hourly Forecast - "+local.strftime("%B %d, %Y")+" (recorded) - "+local.strftime("%I %p").lstrip("0")+(" (second occurrence)" if local.fold else "")+" seven-meteorologist update, captured "+m.fmt(capture)
+def fresh_proof(candidate,row,air):
+    item={k:row[k] for k in ("id","filename","recordedAt","sha256","bytes","airAt","title")}
+    item.update(editionKind="recorded-hourly-update",liveExpires=int(air.timestamp())+3600,
+                title=row["title"].replace("seven-meteorologist update","updated seven-meteorologist forecast"))
+    proof=candidate/"tv-approval.json"
+    need(not proof.exists(),"Fresh approval already exists")
+    proof.write_text(json.dumps(dict(item,approvedAt=row["approvedAt"],captureSha256=row["captureSha256"]),indent=2))
 def approve(root,key):
     need(re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{2}(?:-fold1)?",key),"Unsafe slot key")
     candidate=root/("fresh-recovery" if m.recovery_mode() else "recovery")/key
@@ -70,24 +77,16 @@ def approve(root,key):
     if m.recovery_mode():
         need(j.get("late") is True,"Expected fresh replacement")
         need(not any(x["slot"]==key for x in old),"Live edition already approved")
-        # The encoder's pre-air manifest cannot contain late captures.
-        # Publish a dated, explicitly recorded briefing with actual timestamps.
+        # Keep independently approved late media in its immutable candidate
+        # directory. The legacy Roku catalog requires public provider readback
+        # and has a separate capacity ceiling; never bypass it for TV recovery.
         catalog=root/"approved-media.json"
         public=json.loads(catalog.read_text())
-        need(isinstance(public,list) and len(public)<200,"Recorded catalog capacity")
+        need(isinstance(public,list),"Invalid legacy inventory")
         need(not any(x["id"]==r["id"] or x["filename"]==r["filename"] or
                  (x.get("airAt") and m.stamp(x["airAt"])==air) for x in public),"Duplicate recording or slot")
-        target=root/r["filename"]
-        need(not target.exists(),"Recording path occupied")
-        item={k:row[k] for k in ("id","filename","recordedAt","sha256","bytes","airAt","title")}
-        item.update(editionKind="recorded-hourly-update",liveExpires=int(air.timestamp())+3600,
-                    title=title.replace("seven-meteorologist update","updated seven-meteorologist forecast"))
-        shutil.copyfile(media,target)
-        need(hashlib.sha256(target.read_bytes()).hexdigest()==r["sha256"],"Recorded copy mismatch")
-        catalog.write_text(json.dumps(public+[item],indent=2)+"\n")
-        (candidate/"tv-approval.json").write_text(json.dumps(dict(item,approvedAt=row["approvedAt"],captureSha256=r["captureSha256"]),indent=2))
-        sp.run(["git","add","--",str(catalog),str(target)],check=True)
-        print("VERIFIED FRESH RECORDED TV UPDATE",key,item["id"],item["sha256"])
+        fresh_proof(candidate,row,air)
+        print("VERIFIED INDEPENDENT FRESH UPDATE",key,row["id"],row["sha256"])
         return
     rows=add_row(old,row,t)
     if rows==old:
@@ -119,7 +118,25 @@ def test():
     else:raise AssertionError("Conflicting slot was accepted")
     old=dict(base,slot="2026-12-09-07",approvedAt="2026-12-09T12:57:00Z")
     assert add_row([old],base,t)==[base]
-    print("Independent catalog collision, idempotence and retention tests passed")
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        root=p.Path(tmp)
+        candidate=root/"fresh-recovery"/"2026-12-12-07"
+        candidate.mkdir(parents=True)
+        legacy=root/"approved-media.json"
+        legacy.write_text('[{"bytes":449999999}]')
+        before=legacy.read_bytes()
+        air=m.stamp("2026-12-12T13:00:00Z")
+        row=dict(id="swc-20261212T130300Z",filename="swc-20261212T130300Z.mp4",
+                 recordedAt="2026-12-12T13:03:00Z",sha256="a"*64,bytes=10000000,
+                 airAt="2026-12-12T13:00:00Z",title="SWC Hourly Forecast - December 12, 2026 (recorded) - 7 AM seven-meteorologist update, captured Dec 12 07:03 AM CST",
+                 approvedAt="2026-12-12T13:07:00Z",captureSha256="b"*64)
+        fresh_proof(candidate,row,air)
+        proof=json.loads((candidate/"tv-approval.json").read_text())
+        assert proof["sha256"]==row["sha256"] and proof["captureSha256"]==row["captureSha256"]
+        assert proof["liveExpires"]==int(air.timestamp())+3600
+        assert legacy.read_bytes()==before and not (root/row["filename"]).exists()
+    print("Independent catalog collision, idempotence, retention and fresh legacy isolation tests passed")
 if __name__=="__main__":
     if sys.argv[1]=="test":test()
     elif sys.argv[1]=="approve":approve(p.Path(sys.argv[2]),sys.argv[3])
