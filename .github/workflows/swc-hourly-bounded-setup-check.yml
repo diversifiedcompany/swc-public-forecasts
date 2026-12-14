@@ -1,0 +1,19 @@
+name: SWC hourly dependency preparation offline validation
+on:
+  push:
+    branches: [fix/hourly-bounded-setup-dec14]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n recovery-tools/setup-hourly.sh
+          bash recovery-tools/setup-hourly.sh --self-test
+          python3 recovery-tools/crew-hourly.py test
+          python3 recovery-tools/live-approve.py test
