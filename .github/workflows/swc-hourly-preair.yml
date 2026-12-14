@@ -179,10 +179,23 @@ jobs:
           done
           echo "::error::Missing current-run weather capture"
           exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: captured-official-weather
-          path: ${{ runner.temp }}/edition
+      - name: Retrieve the exact run's verified capture with bounded retry
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            tmp=$(mktemp -d "$RUNNER_TEMP/capture.XXXXXX")
+            if gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name captured-official-weather --dir "$tmp" && test -s "$tmp/edition.json"; then
+              mv "$tmp" "$RUNNER_TEMP/edition"
+              exit 0
+            fi
+            rm -rf "$tmp"
+            sleep 5
+          done
+          echo "::error::Exact current-run capture could not be downloaded"
+          exit 1
       - name: Render and validate real animation, established voice and music
         timeout-minutes: 20
         run: |
