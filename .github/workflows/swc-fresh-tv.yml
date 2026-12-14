@@ -35,9 +35,9 @@ jobs:
           air=t.replace(minute=0,second=0,microsecond=0)
           if os.environ["GITHUB_EVENT_NAME"]=="push":
               import time
-              air=m.stamp("2026-12-12T20:00:00Z")
+              air=m.stamp("2026-12-14T08:00:00Z")
               delta=(air-t).total_seconds()
-              if -120<delta<=300:
+              if -120<delta<=600:
                   time.sleep(delta+125)
               t=m.now()
           p=m.requested_plan(pathlib.Path('.'),air,t)
