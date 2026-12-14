@@ -1,0 +1,23 @@
+name: SWC hourly production code validation
+on:
+  push:
+    branches: [main, fix/hourly-capture-handoff-dec14]
+    paths:
+      - recovery-tools/crew-hourly.py
+      - recovery-tools/live-approve.py
+      - .github/workflows/swc-hourly-preair.yml
+      - .github/workflows/swc-hourly-code-check.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m py_compile recovery-tools/crew-hourly.py
+          python3 recovery-tools/crew-hourly.py test
+          python3 recovery-tools/live-approve.py test
