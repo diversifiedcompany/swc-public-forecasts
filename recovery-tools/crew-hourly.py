@@ -105,6 +105,16 @@ def check_plan():
  assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
  assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="In Chicago, "+words(safe_period)
  assert editorial_drama(6,air) is None
+ assert len(DRAMA)==8 and sum(len(v[2]) for v in DRAMA.values())==96 and len(WORLD_STUDIO_BITS)==12
+ for name,asset,bits in DRAMA.values():
+  assert len(set(bits))==len(bits)==12
+  assert len({rotation_index(air+dt.timedelta(hours=h),0,len(bits)) for h in range(len(bits))})==len(bits)
+  assert all(len(bit)<155 and not re.search(r"\b(?:warning|watch|advisory|national emergency|evacuate|take shelter)\b",bit,re.I) for bit in bits)
+ assert drama(dict(comedyClear=True),[dict(safe_period,temp=25,conditions="Smoke")],air,0) is None
+ assert drama(dict(comedyClear=True),[dict(safe_period,conditions="Snow Showers",temp=28)],air,0)["bitId"].startswith("snow-")
+ assert drama(dict(comedyClear=True),[dict(safe_period,wind="W 15 mph")],air,0)["asset"]=="wind"
+ assert all(drama(dict(comedyClear=True),[safe_period],air,i) is not None for i in (0,1,2,3,4,6))
+ assert editorial_drama(5,air,clear_city,[safe_period]) is None
  assert condition_copy("Partly Sunny")=="we'll see some sunshine between the clouds"
  assert condition_copy("Chance Light Rain")=="there's a chance of light rain"
  assert condition_copy("Rain Showers Likely")=="rain showers are likely"
@@ -295,14 +305,131 @@ def spoken_geo(s):
  states={"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","DC":"District of Columbia"}
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
+# Reusable theatrical commentary; the official forecast is always separate.
 DRAMA={
- "snow":("Snow Devil", "snow", ("The Snow Devil has declared a national emergency for abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding an emergency meeting.")),
- "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
- "sun":("Lady Sunshine","sun",("Lady Sunshine has arrived to save civilization from the tyranny of gloomy windows. The clouds are requesting a recount.", "Lady Sunshine is planning a victory parade so spectacular the sunglasses industry is declaring a holiday.", "Lady Sunshine has entered the building. The clouds have called an emergency meeting of their fictional parliament.")),
- "gray":("Lady Sunshine","sun",("Lady Sunshine has been detained backstage by the cloud parliament. Civilization is threatening to turn into one enormous gray blanket.", "The clouds have filed for ownership of the entire sky. Lady Sunshine has promised a spectacular appeal.", "Lady Sunshine is demanding a recount. The clouds are attempting the largest fictional blackout of cheerful window views in history.")),
- "night":("Lady Sunshine","sun",("Lady Sunshine has left the moon in charge of the night shift. The stars are demanding a Hollywood-sized production budget.", "The moon has been promoted to head of the celestial lighting department. The stars have demanded their own red carpet.", "Lady Sunshine is off the clock. The moon has taken over the studio and is demanding a standing ovation.")),
- "heat":("Heat Tyrant","heat",("The Heat Tyrant is plotting the end of civilization as we know it, starting with the ice in my glass.", "The Heat Tyrant has demanded the throne beside the freezer. The ice cubes are organizing a rebellion.", "The Heat Tyrant is threatening the entire popsicle economy. The freezer has requested diplomatic immunity."))
+ "snow":("Snow Devil","snow",(
+  "The Snow Devil has declared the end of the world as we know it, starting with the driveway's color scheme.",
+  "The Snow Devil wants the entire landscape in white. Apparently the scenery department has lost its other crayons.",
+  "The Snow Devil is giving the lawn a farewell tour. The grass would like to thank its fans.",
+  "The Snow Devil has commissioned a blanket for the planet. She has not asked the planet for its measurements.",
+  "The Snow Devil's latest production is called The Return of the Shovel. The sequel was not requested.",
+  "The Snow Devil is treating every snowflake like a tiny press release. Her publicity budget must be astronomical.",
+  "The Snow Devil thinks the driveway is a blank canvas. The driveway strongly disagrees.",
+  "The Snow Devil has turned winter into a franchise. Every year she insists on another sequel.",
+  "The Snow Devil has put white on the dress code. The lawn is filing an appeal.",
+  "The Snow Devil has written an epic about the downfall of bare pavement. It is apparently several volumes long.",
+  "The Snow Devil has declared herself chairwoman of the winter decorating committee. Nobody else remembers an election.",
+  "The Snow Devil has requested an extravagant entrance. Lady Sunshine is refusing to provide the spotlight.")),
+ "cold":("Snow Devil","snow",(
+  "The Snow Devil is threatening the entire civilization of comfortable ankles. My socks have called a summit.",
+  "The Snow Devil has appointed the thermostat as her chief adversary. I am firmly on the thermostat's side.",
+  "The Snow Devil is negotiating exclusive rights to the winter wardrobe. The sweaters are demanding royalties.",
+  "The Snow Devil thinks the entire world should be refrigerated. The hot cocoa committee rejects her proposal.",
+  "The Snow Devil has turned the coat closet into the most exclusive club in town.",
+  "The Snow Devil has announced the apocalypse of bare elbows. The cardigan industry is celebrating.",
+  "The Snow Devil is pursuing a hostile takeover of the warm side of the pillow.",
+  "The Snow Devil has launched a campaign against comfortable toes. The slipper caucus is mobilizing.",
+  "The Snow Devil would like to purchase every blanket on Earth. The couch is defending its inventory.",
+  "The Snow Devil is making the thermometer audition for a role in a freezer commercial.",
+  "The Snow Devil has challenged the heating bill to a duel of accounting. Nobody wants to read the script.",
+  "The Snow Devil has given the scarf its own publicist. The mittens are furious.")),
+ "rain":("Rain Duchess","rain",(
+  "The Rain Duchess has decided every puddle deserves a royal title. The pavement is not impressed.",
+  "The Rain Duchess has invited the umbrella industry to her coronation.",
+  "The Rain Duchess is threatening the downfall of immaculate hairstyles. The comb is requesting diplomatic immunity.",
+  "The Rain Duchess has commissioned a percussion concerto for the rooftops. The gutters insist on a solo.",
+  "The Rain Duchess thinks the sidewalk should have a glossy finish. The sidewalk had no say.",
+  "The Rain Duchess has promoted the windshield wipers to executive producers.",
+  "The Rain Duchess is launching an extravagant water-themed fashion week. The raincoats have already booked front-row seats.",
+  "The Rain Duchess has put the garden on her royal guest list. The petunias are delighted.",
+  "The Rain Duchess is attempting to negotiate a permanent sponsorship with umbrellas.",
+  "The Rain Duchess has assigned the clouds an extremely damp group project.",
+  "The Rain Duchess would like every puddle to audition for a starring role in a musical.",
+  "The Rain Duchess has announced another installment of her wet-weather soap opera. The shoes are reviewing their contracts.")),
+ "sun":("Lady Sunshine","sun",(
+  "Lady Sunshine has arrived to rescue us from the empire of gloomy windows. The curtains are delighted.",
+  "Lady Sunshine has given the daylight department a standing ovation.",
+  "Lady Sunshine is hosting a victory parade for the color yellow. The sunglasses are first in line.",
+  "Lady Sunshine has booked the sky for a spectacular matinee. We appreciate her generosity.",
+  "Lady Sunshine is handing out an award for excellent lighting. The clouds are protesting the judging.",
+  "Lady Sunshine has decided the world deserves a golden hour, preferably with extra gold.",
+  "Lady Sunshine has sent the gloomy window committee a very polite notice of her arrival.",
+  "Lady Sunshine is running the celestial lighting department with extraordinary enthusiasm.",
+  "Lady Sunshine has put the color blue back on the program. The sky is quite pleased.",
+  "Lady Sunshine has offered the shadows an honorary seat at the daylight banquet.",
+  "Lady Sunshine is staging a comeback against unnecessary gloom. I support this production.",
+  "Lady Sunshine has requested a round of applause from the entire planet. Consider mine delivered.")),
+ "gray":("Lady Sunshine","sun",(
+  "The cloud parliament is trying to make gray the official color of civilization. Lady Sunshine is drafting an appeal.",
+  "The clouds have installed a ceiling without consulting the decorating committee.",
+  "The sky is auditioning for a monochrome movie. Lady Sunshine is requesting a scene in color.",
+  "The cloud committee has claimed the entire lighting budget. Lady Sunshine would like the receipts.",
+  "The sky is experimenting with an enormous lampshade. The sun is not enthusiastic.",
+  "The clouds are debating fifty shades of gray. Lady Sunshine is asking for a brighter agenda.",
+  "The sky has entered its minimalist phase. The color department is concerned.",
+  "The clouds have scheduled a meeting about shade. Lady Sunshine has declined the invitation.",
+  "The cloud parliament has requested a very large curtain. Lady Sunshine wants it opened.",
+  "The clouds are holding auditions for a giant gray blanket. The horizon is skeptical.",
+  "The sky has put its scenery in neutral colors. Lady Sunshine is waiting in the wings.",
+  "The clouds have appointed a shade consultant. Lady Sunshine has asked for a second opinion.")),
+ "night":("Lady Sunshine","sun",(
+  "Lady Sunshine has handed the moon the night shift. The stars are demanding a bigger lighting budget.",
+  "The moon has booked a solo performance. The stars insist on being credited.",
+  "Lady Sunshine is off the clock. The celestial night crew has officially taken over the show.",
+  "The moon has opened the evening curtain. The stars are rehearsing their grand entrance.",
+  "The night sky is hosting a very exclusive black-tie affair. The stars have misunderstood the dress code.",
+  "The moon has been appointed temporary lighting director. Lady Sunshine left detailed instructions.",
+  "The stars are requesting their own Hollywood premiere. The moon has taken the front row.",
+  "Lady Sunshine has put the daylight department to bed. The night crew has brought its own stationery.",
+  "The moon is taking its nightly duties with enormous theatrical seriousness.",
+  "The stars are negotiating for a longer credit sequence. The moon has a scheduling objection.",
+  "The celestial night shift has begun. Lady Sunshine is reserving her seat for the morning show.",
+  "The moon's publicist has asked for a larger spotlight. The stars are reviewing their options.")),
+ "heat":("Heat Tyrant","heat",(
+  "The Heat Tyrant has declared the apocalypse of intact ice cubes. My glass is filing a formal protest.",
+  "The Heat Tyrant is negotiating for exclusive rights to the popsicle industry.",
+  "The Heat Tyrant has challenged the freezer to a very dramatic staring contest.",
+  "The Heat Tyrant is auditioning for the role of an overenthusiastic oven.",
+  "The Heat Tyrant has given the ice tray an unnecessarily complicated contract.",
+  "The Heat Tyrant wants every fan to join his fan club. The fans are considering their options.",
+  "The Heat Tyrant is waging a theatrical campaign against chilled beverages. I am not impressed.",
+  "The Heat Tyrant has requested a starring role in the summer merchandise catalog.",
+  "The Heat Tyrant is lobbying for a national popsicle appreciation day. The freezer agrees, for different reasons.",
+  "The Heat Tyrant is trying to turn the shade into a luxury resort.",
+  "The Heat Tyrant has decided the refrigerator needs a personal assistant.",
+  "The Heat Tyrant has commissioned an epic about the ice cube. The ending is not looking good.")),
+ "wind":("Wind Lord","wind",(
+  "The Wind Lord has applied to become the neighborhood's hair stylist. The combs are protesting.",
+  "The Wind Lord is conducting a very small orchestra of leaves.",
+  "The Wind Lord has launched a complimentary hairstyle service. Nobody remembers asking for it.",
+  "The Wind Lord has put the tree branches through their rehearsal.",
+  "The Wind Lord is negotiating a starring role in the flag's autobiography.",
+  "The Wind Lord is directing an extremely theatrical leaf ballet.",
+  "The Wind Lord has appointed the wind chimes his official musical ambassadors.",
+  "The Wind Lord has given the curtains an audition for a dance show.",
+  "The Wind Lord thinks every hairstyle needs a dramatic entrance.",
+  "The Wind Lord has launched an invisible parade. The flags are providing the commentary.",
+  "The Wind Lord has requested an enormous fan club. The wordplay was entirely intentional.",
+  "The Wind Lord is trying to win a choreography award from the tree leaves.")),
 }
+WORLD_STUDIO_BITS=(
+ "Lady Sunshine has requested a globe with her name in gold letters. The geography department is considering an appeal.",
+ "The Snow Devil wants her own seat at the globe's board meeting. The globe has no board meeting.",
+ "Lady Sunshine is trying to fit the entire planet into this studio. The furniture has declined.",
+ "The map department has requested a bigger planet budget. I have forwarded the request to the universe.",
+ "The globe would like to remind the weather cast that it has not signed any exclusive contracts.",
+ "Lady Sunshine has nominated the map for a lighting award. The map is enjoying the attention.",
+ "The Snow Devil has proposed a redesign of the globe's color scheme. The cartographers have refused.",
+ "The world map has booked a very ambitious tour. Technically, it is already everywhere.",
+ "The weather cast is arguing over the globe's credit sequence. I am giving the globe top billing.",
+ "The map department is insisting on proper introductions. Let us give the continents their moment.",
+ "Lady Sunshine has sent the globe a very bright thank-you note. The geography department approves.",
+ "The globe has declined an invitation to join the Snow Devil's fan club."
+)
+
+def rotation_index(air,desk,count):
+ return (int(air.timestamp())//3600 + desk*5)%count
+
 def drama(city,periods,air,desk):
  if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
@@ -310,11 +437,14 @@ def drama(city,periods,air,desk):
   if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
   if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
  q=periods[-1];c=q["conditions"].lower()
- kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
+ # Only recognizable ordinary conditions; unknown/hazard conditions fail closed.
+ if not re.search(r"sunny|clear|cloudy|overcast|rain|shower|snow|flurr",c) or re.search(r"smoke|dust|haze|mist|drizzle|thunder|sleet|freez|ice|fog|hail",c):return None
+ speed=max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])
+ kind="snow" if "snow" in c or "flurr" in c else "rain" if "rain" in c or "shower" in c else "cold" if q["temp"]<=32 else "heat" if q["temp"]>=80 else "wind" if 12<=speed<20 else "gray" if "cloudy" in c or "overcast" in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
  if kind is None:return None
  name,asset,bits=DRAMA[kind]
- local=air.astimezone(CT)
- return dict(name=name,asset=asset,text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)])
+ ix=rotation_index(air,desk,len(bits))
+ return dict(name=name,asset=asset,text=bits[ix],bitId=kind+"-"+str(ix+1).zfill(2))
 def editorial_drama(index,air,city=None,periods=None,national=None):
  # Humor belongs beside the verified benign period, not beside a hazard.
  # A local alert or unknown local alert state still excludes weather jokes.
@@ -322,9 +452,10 @@ def editorial_drama(index,air,city=None,periods=None,national=None):
  if index==4:
   # Only studio-cast humor here: international model temperatures do not
   # establish the absence of local warnings or dangerous conditions.
-  lines=("Lady Sunshine has requested a globe with her name in gold letters. The geography department has threatened to resign.", "The Snow Devil has applied to become chairman of the globe. Apparently the globe was not consulted.", "Lady Sunshine is trying to fit the entire planet into the studio. The furniture has filed a formal complaint.")
-  k=(air.astimezone(CT).date().toordinal()+air.astimezone(CT).hour)%len(lines)
-  return dict(name="Snow Devil" if k==1 else "Lady Sunshine",asset="snow" if k==1 else "sun",text=lines[k],anchor="Let's see what the forecast looks like around the world.")
+  k=rotation_index(air,index,len(WORLD_STUDIO_BITS))
+  line=WORLD_STUDIO_BITS[k]
+  snow="Snow Devil" in line
+  return dict(name="Snow Devil" if snow else "Lady Sunshine",asset="snow" if snow else "sun",text=line,bitId="studio-"+str(k+1).zfill(2),anchor="Let's see what the forecast looks like around the world.")
  choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
  for s,ps in choices:
   for q in ps:
@@ -425,6 +556,13 @@ def render(root,index,out,models):
    chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
+ # Finish the entire spoken report, then reserve at least 0.8 seconds for
+ # the handoff. Align to a complete video frame instead of truncating speech.
+ speech_samples=len(audio)
+ tail_samples=((-speech_samples)%960)+20*960
+ audio=np.pad(audio,(0,tail_samples))
+ kind,idx,seconds=cues[-1]
+ cues[-1]=(kind,idx,seconds+tail_samples/rate)
  duration=len(audio)/rate;assert 8<duration<150
  speech=out/"speech.wav";sf.write(speech,intro,rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
@@ -560,7 +698,13 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ # Decode the finished audio and require a real tail beyond the original speech.
+ probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-of","json",str(final)]))
+ audio_stream=next(x for x in probe["streams"] if x["codec_type"]=="audio")
+ video_stream=next(x for x in probe["streams"] if x["codec_type"]=="video")
+ assert float(audio_stream["duration"])>=speech_samples/rate+.65,"Presenter speech tail truncated"
+ assert float(video_stream["duration"])>=speech_samples/rate+.65,"Presenter picture cut before handoff"
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,speechSeconds=speech_samples/rate,handoffSeconds=tail_samples/rate,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
