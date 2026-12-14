@@ -52,14 +52,14 @@ jobs:
           else:
               air=crew.target(now)[0]
           delta=(air-now).total_seconds()
-          if 1200<delta<=1800 and air.astimezone(crew.CT).hour not in (6,12,18):
+          if 1200<delta<=1800:
               time.sleep(delta-1195)
           plan=crew.requested_plan(root,air)
           remaining=(air-crew.now()).total_seconds()
           if 900<remaining<=1200:
               # Only software preparation may begin before the 15-minute window.
               plan["eligible"]=(air.minute==air.second==air.microsecond==0
-                  and air.astimezone(crew.CT).hour not in (6,12,18)
+
                   and not (root/"recovery"/plan["slot"]).exists())
           if not explicit and plan["late"]:plan["eligible"]=False
           print(json.dumps(plan))

@@ -10,7 +10,7 @@ def identity(r,j,raw,data,air,t):
     need((-2099 if fresh else -600)<=(air-t).total_seconds()<=600,"Outside live admission window")
     local=air.astimezone(CT)
     key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
-    need(air.minute==air.second==0 and local.hour not in (6,12,18) and r["slot"]==j["slot"]==key,"Reserved or mismatched slot")
+    need(air.minute==air.second==0 and r["slot"]==j["slot"]==key,"Mismatched hourly slot")
     capture=m.stamp(r["recordedAt"])
     need(m.stamp(j["capturedAt"])==capture and m.stamp(j["airAt"])==m.stamp(r["airAt"])==air,"Capture identity")
     need((0<=(capture-air).total_seconds()<=1200 and 0<=(t-capture).total_seconds()<=900) if fresh else (-480<=(air-capture).total_seconds()<=900 and capture<=t),"Outside capture window")
