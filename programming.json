@@ -1,18 +1,28 @@
 {
   "version": 1,
-  "updated": "2026-12-13",
+  "updated": "2026-12-14",
   "timezone": "America/Chicago",
-  "hourly": "A new SWC Hourly Forecast at the top of every hour, 24 hours a day, seven days a week.",
+  "hourly": "SWC schedules a full seven-presenter hourly forecast at the top of every hour, 24 hours a day, seven days a week. If delayed, interim weather coverage continues until the full edition can safely air.",
   "windows": [
     {
       "time": "Every hour, :00",
       "program": "SWC Hourly Forecast",
-      "detail": "All 24 editions share the same format and priority."
+      "detail": "All 24 editions share the same format and priority. Interim updates are not a replacement for the full scheduled forecast."
     },
     {
-      "time": "Minutes :09, :19, :29, :39, :49, :59",
+      "time": "Minutes :07, :16, :26, :36, :46 and :56",
+      "program": "Hometown Weather Roulette",
+      "detail": "One community from every state, rotating through the inventory. Airtime depends on verified forecast availability and breaking weather."
+    },
+    {
+      "time": "Minutes :09, :19, :29, :39 and :49",
       "program": "City Sweep",
-      "detail": "Recurring city conditions, subject to the hourly forecast and breaking weather."
+      "detail": "Eight cities per sweep from the rotating 48-city lineup; the top of the hour remains protected."
+    },
+    {
+      "time": "Minutes :10–:13, :20–:23, :25–:28, :40–:43, :50–:53 and :55–:58",
+      "program": "Commercial breaks",
+      "detail": "Six planned commercial windows each hour. Emergency coverage and full hourly forecasts take precedence; delayed spots may be made up in other available windows."
     },
     {
       "time": "Before each City Sweep",
@@ -42,7 +52,12 @@
     {
       "time": "As conditions warrant",
       "program": "Special Weather Coverage",
-      "detail": "Breaking weather takes precedence; the hourly forecast remains scheduled."
+      "detail": "Urgent weather coverage takes precedence. Full hourly forecasts and deferred commercial placements remain due."
+    },
+    {
+      "time": "Midnight, 6 AM, noon and 6 PM Central",
+      "program": "Six-hour YouTube broadcast handoff",
+      "detail": "The station remains on air around the clock. A replacement broadcast is scheduled every six hours."
     }
   ],
   "playlists": [

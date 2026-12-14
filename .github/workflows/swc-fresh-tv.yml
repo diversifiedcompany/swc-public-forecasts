@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: swc-fresh-tv
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[swc-replace-fresh-plan]') }}
 env:
   SWC_FRESH_RECOVERY: '1'
 jobs:
@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
       - id: plan
         run: |
+          python3 recovery-tools/live-approve.py test
           PYTHONPATH=recovery-tools python3 - <<'PY'
           import importlib,os,json,pathlib
           m=importlib.import_module('crew-hourly')
@@ -35,10 +36,9 @@ jobs:
           air=t.replace(minute=0,second=0,microsecond=0)
           if os.environ["GITHUB_EVENT_NAME"]=="push":
               import time
-              air=m.stamp("2026-12-12T20:00:00Z")
-              delta=(air-t).total_seconds()
-              if -120<delta<=300:
-                  time.sleep(delta+125)
+              # Target actual current hour rather than an old fixed date.
+              if t.minute<2:
+                  time.sleep(max(0,125-(t-air).total_seconds()))
               t=m.now()
           p=m.requested_plan(pathlib.Path('.'),air,t)
           approved=json.load(open('live-approved-media.json'))

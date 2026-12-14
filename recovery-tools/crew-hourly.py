@@ -58,19 +58,18 @@ def window(air,capture=False,late=False):
  valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=900) if not capture else (300<=delta<=900)
  if recovery_mode() and late:valid=(-1200<=delta<=0) if capture else (-2100<delta<=0)
  assert valid,"Outside authorized hourly production window"
- assert air.astimezone(CT).hour not in (6,12,18),"Reserved flagship slot"
 def requested_plan(root,air,t=None):
  t=t or now()
  local=air.astimezone(CT)
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  delta=(air-t).total_seconds()
  late=(-1200 if recovery_mode() else -480)<=delta<=0
- eligible=air.minute==air.second==air.microsecond==0 and local.hour not in (6,12,18) and (late or 300<=delta<=900) and not (root/("fresh-recovery" if recovery_mode() else "recovery")/key).exists()
+ eligible=air.minute==air.second==air.microsecond==0 and (late or 300<=delta<=900) and not (root/("fresh-recovery" if recovery_mode() else "recovery")/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=local.strftime("%I %p CENTRAL").lstrip("0"),late=late)
 def plan(root,t=None):
  t=t or now()
  air,key,label=target(t)
- eligible=45<=t.minute<=54 and air.astimezone(CT).hour not in (6,12,18) and not (root/"recovery"/key).exists()
+ eligible=45<=t.minute<=54 and not (root/"recovery"/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=label)
 def check_plan():
  # Independent time-window, weekday, midnight, DST and duplicate tests.
@@ -81,7 +80,8 @@ def check_plan():
    t=dt.datetime(2026,12,12,hour,47,tzinfo=U)
    q=plan(p,t);a=stamp(q["airAt"])
    assert (a-t).total_seconds()==780
-   assert q["eligible"]==(a.astimezone(CT).hour not in (6,12,18))
+   assert q["eligible"]
+   assert requested_plan(p,a,t)["eligible"]
   assert not plan(p,dt.datetime(2026,12,12,9,10,tzinfo=U))["eligible"]
   assert not plan(p,dt.datetime(2026,12,12,9,55,tzinfo=U))["eligible"]
   t=dt.datetime(2026,12,12,9,47,tzinfo=U);q=plan(p,t)
