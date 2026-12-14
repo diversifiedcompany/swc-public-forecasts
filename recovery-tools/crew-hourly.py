@@ -556,6 +556,13 @@ def render(root,index,out,models):
    chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
+ # Finish the entire spoken report, then reserve at least 0.8 seconds for
+ # the handoff. Align to a complete video frame instead of truncating speech.
+ speech_samples=len(audio)
+ tail_samples=((-speech_samples)%960)+20*960
+ audio=np.pad(audio,(0,tail_samples))
+ kind,idx,seconds=cues[-1]
+ cues[-1]=(kind,idx,seconds+tail_samples/rate)
  duration=len(audio)/rate;assert 8<duration<150
  speech=out/"speech.wav";sf.write(speech,intro,rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
@@ -691,7 +698,13 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ # Decode the finished audio and require a real tail beyond the original speech.
+ probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-of","json",str(final)]))
+ audio_stream=next(x for x in probe["streams"] if x["codec_type"]=="audio")
+ video_stream=next(x for x in probe["streams"] if x["codec_type"]=="video")
+ assert float(audio_stream["duration"])>=speech_samples/rate+.65,"Presenter speech tail truncated"
+ assert float(video_stream["duration"])>=speech_samples/rate+.65,"Presenter picture cut before handoff"
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,speechSeconds=speech_samples/rate,handoffSeconds=tail_samples/rate,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
