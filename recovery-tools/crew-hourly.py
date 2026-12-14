@@ -15,7 +15,21 @@ DESKS=[
 VOICE_SPEEDS={"ava-hart":1.05,"grant-mercer":1.06,"elena-frost":1.05,"noah-skye":1.04,"lila-stone":1.05,"tyler-gale":1.02,"marina-cross":1.05}
 LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","af_kore")
 def delivery_speed(desk):return VOICE_SPEEDS[desk]
-def pronunciation(text):return re.sub(r"\brecount(?=s?\b|ed\b|ing\b)", "ree-count", text, flags=re.I)
+def pronunciation(text):
+ # TTS only, never change captions or official source records.
+ text=spoken_geo(text)
+ text=re.sub(r"(?<=\d)\s*A\.?M\b\.?"," A M",text)
+ text=re.sub(r"(?<=\d)\s*P\.?M\b\.?"," P M",text)
+ text=re.sub(r"\brecount(?=s?\b|ed\b|ing\b)","ree-count",text,flags=re.I)
+ text=re.sub(r"\b(?:Tucson|Tuscon)\b","Too-sahn",text,flags=re.I)
+ text=re.sub(r"\bSanta\s+Fe\b","Santa Fay",text,flags=re.I)
+ text=re.sub(r"\bweather(?:\s*\.\s*|\s+dot\s+)gov\b","weather dot guv",text,flags=re.I)
+ text=re.sub(r"\b24\s*/\s*7\b","twenty-four seven",text)
+ text=re.sub(r"\bm\s*/\s*s\b","meters per second",text,flags=re.I)
+ text=re.sub(r"\bkm\s*/\s*h\b","kilometers per hour",text,flags=re.I)
+ text=re.sub(r"\b(?:mi|miles)\s*/\s*(?:h|hr)\b","miles per hour",text,flags=re.I)
+ text=re.sub(r"\band\s*/\s*or\b","or",text,flags=re.I)
+ return re.sub(r"\s*/\s*",", ",text)
 CITIES={"Chicago":"41.8781,-87.6298","New York":"40.7128,-74.0060","Dallas":"32.7767,-96.7970","Seattle":"47.6062,-122.3321","Miami":"25.7617,-80.1918","Denver":"39.7392,-104.9903","Boston":"42.3601,-71.0589"}
 def now():return dt.datetime.now(U)
 def stamp(v): 
@@ -115,6 +129,12 @@ def check_plan():
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
  assert DESKS[1][2]=="am_michael" and DESKS[5][2]=="am_fenrir"
  assert pronunciation("Demand a recount. Recounting the votes.")=="Demand a ree-count. ree-counting the votes."
+ assert pronunciation("Chicago, IL; Cook County IN; northern OR.")=="Chicago, Illinois; Cook County, Indiana; northern Oregon."
+ assert pronunciation("Tucson, AZ; Santa Fe, NM.")=="Too-sahn, Arizona; Santa Fay, New Mexico."
+ assert pronunciation("7 AM and 3:30 PM")=="7 A M and 3:30 P M"
+ assert pronunciation("Rain OR snow IN the morning.")=="Rain OR snow IN the morning."
+ assert pronunciation("weather.gov; 24/7; 10 m/s")=="weather dot guv; twenty-four seven; 10 meters per second"
+
  for level in (.06,.12,.25,.5):
   bed_level=narration_bed_target(level)
   assert .005<bed_level<=level*.18 and bed_level<=.045
@@ -294,7 +314,11 @@ def short_line(p):
 def spoken_geo(s):
  states={"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","DC":"District of Columbia"}
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
- return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
+ code="(?:"+"|".join(states)+")"
+ s=re.sub(r"(?<=\w),\s*("+code+r")\b(?=\s*(?:[;,.:)]|$|\b(?:and|or|to|near|through|until)\b))",lambda m:", "+states[m[1]],s)
+ s=re.sub(r"\b(County|Parish|Borough|City)\s+("+code+r")\b",lambda m:m[1]+", "+states[m[2]],s)
+ s=re.sub(r"\b((?:[Nn]orthern|[Ss]outhern|[Ee]astern|[Ww]estern|[Cc]entral|[Nn]orthwestern|[Nn]ortheastern|[Ss]outhwestern|[Ss]outheastern|[Pp]arts of|[Pp]ortions of|[Ss]tate of))\s+("+code+r")\b",lambda m:m[1]+" "+states[m[2]],s)
+ return s
 DRAMA={
  "snow":("Snow Devil", "snow", ("The Snow Devil has declared a national emergency for abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding an emergency meeting.")),
  "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
