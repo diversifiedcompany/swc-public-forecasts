@@ -13,7 +13,7 @@ jobs:
   render:
     if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/unfiltered-studio' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
