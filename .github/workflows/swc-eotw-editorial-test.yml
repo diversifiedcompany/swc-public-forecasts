@@ -13,3 +13,4 @@ jobs:
           persist-credentials: false
           sparse-checkout: recovery-tools
       - run: python3 -m unittest discover -s recovery-tools -p test_swc_eotw.py -v
+      - run: python3 recovery-tools/crew-hourly.py test
