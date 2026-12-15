@@ -1,0 +1,15 @@
+name: SWC isolated snow editorial validation
+on:
+  push:
+    branches: [fix/swc-eotw-hourly-dec15]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: recovery-tools
+      - run: python3 -m unittest discover -s recovery-tools -p test_swc_eotw.py -v

@@ -296,7 +296,7 @@ def spoken_geo(s):
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
 DRAMA={
- "snow":("Snow Devil", "snow", ("The Snow Devil has declared a national emergency for abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding an emergency meeting.")),
+ "snow":("Snow Devil", "snow", ("The Snow Devil has seized the abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding a fictional strategy meeting.")),
  "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
  "sun":("Lady Sunshine","sun",("Lady Sunshine has arrived to save civilization from the tyranny of gloomy windows. The clouds are requesting a recount.", "Lady Sunshine is planning a victory parade so spectacular the sunglasses industry is declaring a holiday.", "Lady Sunshine has entered the building. The clouds have called an emergency meeting of their fictional parliament.")),
  "gray":("Lady Sunshine","sun",("Lady Sunshine has been detained backstage by the cloud parliament. Civilization is threatening to turn into one enormous gray blanket.", "The clouds have filed for ownership of the entire sky. Lady Sunshine has promised a spectacular appeal.", "Lady Sunshine is demanding a recount. The clouds are attempting the largest fictional blackout of cheerful window views in history.")),
@@ -310,11 +310,13 @@ def drama(city,periods,air,desk):
   if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
   if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
  q=periods[-1];c=q["conditions"].lower()
- kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
+ kind="snow" if "snow" in c or "flurr" in c else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
  if kind is None:return None
  name,asset,bits=DRAMA[kind]
  local=air.astimezone(CT)
- return dict(name=name,asset=asset,text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)])
+ text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)]
+ if kind=="snow":text="E O T W means End of the World. That is our fictional Snow Devil alert, not an official weather warning. "+text
+ return dict(name=name,asset=asset,text=text,eotw=kind=="snow")
 def editorial_drama(index,air,city=None,periods=None,national=None):
  # Humor belongs beside the verified benign period, not beside a hazard.
  # A local alert or unknown local alert state still excludes weather jokes.
@@ -326,12 +328,14 @@ def editorial_drama(index,air,city=None,periods=None,national=None):
   k=(air.astimezone(CT).date().toordinal()+air.astimezone(CT).hour)%len(lines)
   return dict(name="Snow Devil" if k==1 else "Lady Sunshine",asset="snow" if k==1 else "sun",text=lines[k],anchor="Let's see what the forecast looks like around the world.")
  choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
+ eligible=[]
  for s,ps in choices:
   for q in ps:
    bit=drama(s,[q],air,index)
    if bit:
-    return dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q))
- return None
+    eligible.append(dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q)))
+ # Prefer a verified benign snow period over an earlier ordinary weather joke.
+ return next((x for x in eligible if x.get("eotw")),eligible[0] if eligible else None)
 
 def approved_logo_bytes():
  import base64
@@ -519,7 +523,10 @@ def render(root,index,out,models):
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
-   fit(dr,(40,540),art["name"].upper()+"  |  WEATHER DRAMA",465,22,"#ffcf98",True)
+   if art.get("eotw"):
+    fit(dr,(40,535),"EOTW™ — END OF THE WORLD",465,23,"#ff817d",True)
+    fit(dr,(40,557),"SNOW DEVIL / SWC FICTIONAL WEATHER DRAMA",465,15,"#ffcf98",True)
+   else:fit(dr,(40,540),art["name"].upper()+"  |  WEATHER DRAMA",465,22,"#ffcf98",True)
   elif mapimg:
    mx,my=38,190;im.paste(mapimg,(mx,my))
    for city,lat,lon in points:
