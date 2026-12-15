@@ -105,6 +105,13 @@ def check_plan():
  assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
  assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="In Chicago, "+words(safe_period)
  assert editorial_drama(6,air) is None
+ assert len(editorial_dramas(0,air,clear_city,[safe_period,dict(safe_period,period="Tonight")]))==2
+ snow=dict(safe_period,conditions="Chance Light Snow",temp=32)
+ snowbit=editorial_dramas(0,air,clear_city,[snow])[0]
+ assert snowbit["eotw"] and "End of the World" in snowbit["text"] and "official alert" in snowbit["text"]
+ rain=dict(safe_period,conditions="Chance Light Rain",chance=50)
+ assert "50% CHANCE" in editorial_dramas(0,air,clear_city,[rain])[0]["headline"]
+ assert not editorial_dramas(5,air,clear_city,[snow,rain])
  assert condition_copy("Partly Sunny")=="we'll see some sunshine between the clouds"
  assert condition_copy("Chance Light Rain")=="there's a chance of light rain"
  assert condition_copy("Rain Showers Likely")=="rain showers are likely"
@@ -179,7 +186,10 @@ def point(pair,air):
  for x in p["periods"]:
   if stamp(x["endTime"])<=max(now(),air):continue
   assert type(x["temperature"]) is int and x["temperatureUnit"]=="F" and -120<x["temperature"]<150
-  rows.append(dict(period=safe(x["name"]),temp=x["temperature"],conditions=safe(x["shortForecast"]),start=x["startTime"],end=x["endTime"],day=x["isDaytime"],detail=safe(x["detailedForecast"],3000),wind=safe(x["windDirection"]+" "+x["windSpeed"])))
+  pop=x.get("probabilityOfPrecipitation")
+  chance=pop.get("value") if isinstance(pop,dict) else None
+  chance=chance if type(chance) in (int,float) and 0<=chance<=100 else None
+  rows.append(dict(chance=chance,period=safe(x["name"]),temp=x["temperature"],conditions=safe(x["shortForecast"]),start=x["startTime"],end=x["endTime"],day=x["isDaytime"],detail=safe(x["detailedForecast"],3000),wind=safe(x["windDirection"]+" "+x["windSpeed"])))
  assert len(rows)>=6 and stamp(rows[0]["start"])<=air<stamp(rows[0]["end"])
  try:
   local=get("https://api.weather.gov/alerts/active?status=actual&point="+coord,2000000,60)
@@ -303,7 +313,7 @@ DRAMA={
  "night":("Lady Sunshine","sun",("Lady Sunshine has left the moon in charge of the night shift. The stars are demanding a Hollywood-sized production budget.", "The moon has been promoted to head of the celestial lighting department. The stars have demanded their own red carpet.", "Lady Sunshine is off the clock. The moon has taken over the studio and is demanding a standing ovation.")),
  "heat":("Heat Tyrant","heat",("The Heat Tyrant is plotting the end of civilization as we know it, starting with the ice in my glass.", "The Heat Tyrant has demanded the throne beside the freezer. The ice cubes are organizing a rebellion.", "The Heat Tyrant is threatening the entire popsicle economy. The freezer has requested diplomatic immunity."))
 }
-def drama(city,periods,air,desk):
+def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
   if not 15<=q["temp"]<=90:return None
@@ -314,24 +324,46 @@ def drama(city,periods,air,desk):
  if kind is None:return None
  name,asset,bits=DRAMA[kind]
  local=air.astimezone(CT)
- return dict(name=name,asset=asset,text=bits[(local.date().toordinal()+local.hour+desk)%len(bits)])
-def editorial_drama(index,air,city=None,periods=None,national=None):
+ actual_snow=bool(re.search(r"snow|flurr",c))
+ headlines={"snow":"SNOW DEVIL ON THE PROWL","rain":"RAIN DUCHESS MAKES HER MOVE","sun":"LADY SUNSHINE TRIUMPHS","gray":"THE CLOUD PARLIAMENT TAKES OVER","night":"THE MOON TAKES THE SPOTLIGHT","heat":"THE HEAT TYRANT TAKES THE STAGE"}
+ headline=headlines[kind]
+ # A brief, energetic fictional remark for each eligible forecast period.
+ extra={"snow":("The Snow Devil demands custody of every blanket in town!","The Snow Devil's campaign against warm socks is an international scandal!"),
+ "rain":("The Rain Duchess has summoned her entire umbrella empire!","The Rain Duchess is staging a spectacular rebellion against dry socks!"),
+ "sun":("Lady Sunshine has stormed onto the stage! The clouds are contemplating retirement.","Lady Sunshine is planning a victory parade of historic proportions!"),
+ "gray":("The cloud parliament is attempting to confiscate the entire sky!","Lady Sunshine is demanding a spectacular appeal against the clouds."),
+ "night":("The moon has taken over the studio and demanded a standing ovation!","Lady Sunshine is off the clock. The stars demand a red carpet!"),
+ "heat":("The Heat Tyrant has declared fictional war on the ice cube tray!","The Heat Tyrant intends to overthrow the popsicle economy!")}
+ text=extra[kind][(local.date().toordinal()+local.hour+desk+turn)%2]
+ if actual_snow:
+  headline="SNOW DEVIL ATTACK PLANNED"
+  text="The Snow Devil is plotting again! E O T W means End of the World. That's SWC weather humor, not an official alert."
+ elif kind=="rain" and type(q.get("chance")) in (int,float) and 0<=q["chance"]<=100:
+  chance=round(q["chance"])
+  headline=f"RAIN DUCHESS SAYS {chance}% CHANCE"
+  text=f"The Rain Duchess is mobilizing her umbrellas! The official precipitation chance is {chance} percent."
+ return dict(name=name,asset=asset,text=text,headline=headline,eotw=actual_snow)
+def editorial_dramas(index,air,city=None,periods=None,national=None):
  # Humor belongs beside the verified benign period, not beside a hazard.
  # A local alert or unknown local alert state still excludes weather jokes.
- if index==5:return None
+ if index==5:return []
  if index==4:
   # Only studio-cast humor here: international model temperatures do not
   # establish the absence of local warnings or dangerous conditions.
   lines=("Lady Sunshine has requested a globe with her name in gold letters. The geography department has threatened to resign.", "The Snow Devil has applied to become chairman of the globe. Apparently the globe was not consulted.", "Lady Sunshine is trying to fit the entire planet into the studio. The furniture has filed a formal complaint.")
   k=(air.astimezone(CT).date().toordinal()+air.astimezone(CT).hour)%len(lines)
-  return dict(name="Snow Devil" if k==1 else "Lady Sunshine",asset="snow" if k==1 else "sun",text=lines[k],anchor="Let's see what the forecast looks like around the world.")
+  return [dict(name="Snow Devil" if k==1 else "Lady Sunshine",asset="snow" if k==1 else "sun",text=lines[k],anchor="Let's see what the forecast looks like around the world.")]
  choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
+ bits=[]
  for s,ps in choices:
   for q in ps:
-   bit=drama(s,[q],air,index)
+   bit=drama(s,[q],air,index,len(bits))
    if bit:
-    return dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q))
- return None
+    bits.append(dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q)))
+ return bits
+def editorial_drama(index,air,city=None,periods=None,national=None):
+ bits=editorial_dramas(index,air,city,periods,national)
+ return bits[0] if bits else None
 
 def approved_logo_bytes():
  import base64
@@ -355,7 +387,7 @@ def capture(root,air,key):
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src,city=None,periods=None,national=None):
-  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=editorial_drama(i,air,city,periods,national)))
+  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
  report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],("Here's your updated "+spoken_time(air)+" Central forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air)} Central weather update. ")+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
@@ -406,23 +438,25 @@ def render(root,index,out,models):
  # Separate complete sentences into actual speech cues, never arbitrary visual timers.
  sentences=re.split(r"(?<=[.!?])\s+(?=[A-Z])",d["script"])
  chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
- bit=d.get("drama");drama_after=None
- if bit:
-  assert not d["serious"],"No comedy in serious coverage"
+ bits=d.get("dramas",[]) or ([d["drama"]] if d.get("drama") else [])
+ assert not (d["serious"] and bits),"No comedy in serious coverage"
+ after={}
+ for k,bit in enumerate(bits):
   anchor=bit.get("anchor")
-  drama_after=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
-  if drama_after is None:bit=None
-  elif index in (0,1,2,6) and drama_after+1<len(sentences) and sentences[drama_after+1].startswith("The wind "):drama_after+=1
+  pos=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
+  if pos is None:continue
+  if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith("The wind "):pos+=1
+  after.setdefault(pos,[]).append(k)
  for i,phrase in enumerate(sentences):
   body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=speed)
   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
   start=sum(len(x) for x in chunks)/rate
   chunks.append(np.zeros(rate//5,dtype=np.float32));chunks.append(body)
   cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
-  if bit and i==drama_after:
-   body,body_rate=tts.create(pronunciation(bit["text"]),voice=d["voice"],lang=d["lang"],speed=speed)
+  for k in after.get(i,[]):
+   body,body_rate=tts.create(pronunciation(bits[k]["text"]),voice=d["voice"],lang=d["lang"],speed=speed)
    body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
-   chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",0,(len(body)+rate//5)/rate))
+   chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",k,(len(body)+rate//5)/rate))
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
  duration=len(audio)/rate;assert 8<duration<150
@@ -502,6 +536,7 @@ def render(root,index,out,models):
   logo=original.convert("RGBA").crop((300,145,1370,745))
  logo.thumbnail((174,96),Image.Resampling.LANCZOS)
  assert logo.width>100 and logo.height>50
+ art_cache={}
  def plate(kind,idx,path):
   im=Image.new("RGB",(1280,720),"#102b46");dr=ImageDraw.Draw(im)
   dr.rectangle((0,0,1280,105),fill="#081a2c")
@@ -510,16 +545,19 @@ def render(root,index,out,models):
   fit(dr,(221,65),j["label"]+"  |  "+d["title"].upper(),1029,21,"#87d9ff")
   dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
   if kind=="drama":
-   art=d["drama"]
+   art=bits[idx]
    try:
-    raw=get("https://stevensweathercenter.com/characters/"+art["asset"]+".webp",3000000,86400,True)
-    with Image.open(io.BytesIO(raw)) as original:
-     picture=ImageOps.contain(original.convert("RGBA"),(490,410))
-     im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
+    asset=art["asset"]
+    if asset not in art_cache:
+     raw=get("https://stevensweathercenter.com/characters/"+asset+".webp",3000000,86400,True)
+     with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),(490,390))
+    picture=art_cache[asset]
+    im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
-   fit(dr,(40,540),art["name"].upper()+"  |  WEATHER DRAMA",465,22,"#ffcf98",True)
+   fit(dr,(40,525),art.get("headline",art["name"].upper()+" | WEATHER DRAMA"),465,22,"#ffcf98",True)
+   fit(dr,(40,552),"EOTW = END OF THE WORLD | SWC HUMOR" if art.get("eotw") else "SWC WEATHER DRAMA",465,17,"#ffcf98",True)
   elif mapimg:
    mx,my=38,190;im.paste(mapimg,(mx,my))
    for city,lat,lon in points:
@@ -640,3 +678,4 @@ if __name__=="__main__":
  elif mode=="render":render(pl.Path(a[2]),int(a[3]),pl.Path(a[4]),pl.Path(a[5]))
  elif mode=="assemble":assemble(pl.Path(a[2]),pl.Path(a[3]),pl.Path(a[4]))
  else:raise ValueError(mode)
+
