@@ -31,7 +31,14 @@ jobs:
       - name: Install the existing approved open neural voice and animation tool versions
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
+          # The renderer needs Ubuntu packages, not the runner's unrelated Microsoft repository.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            test -f "$source" || continue
+            if grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.swc-disabled"
+            fi
+          done
+          sudo timeout 120 apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng python3-venv libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libgl1 libglib2.0-0t64 libportaudio2 libgomp1 libcairo2 fonts-dejavu-core
           r="$RUNNER_TEMP/crew"
           mkdir -p "$r/models"
