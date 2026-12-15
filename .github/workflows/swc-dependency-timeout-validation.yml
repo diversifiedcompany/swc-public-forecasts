@@ -1,0 +1,74 @@
+name: SWC isolated dependency setup validation
+on:
+  push:
+    branches: [fix/hourly-dependency-timeout-dec14]
+    paths:
+      - '.github/workflows/swc-dependency-timeout-validation.yml'
+      - '.github/workflows/swc-hourly-preair.yml'
+permissions:
+  contents: read
+concurrency:
+  group: swc-dependency-timeout-validation
+  cancel-in-progress: false
+jobs:
+  dependency-smoke:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/fix/hourly-dependency-timeout-dec14'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/swc-hourly-preair.yml
+            recovery-tools
+      - name: Validate existing plan and admission gates
+        run: |
+          python3 recovery-tools/crew-hourly.py test
+          python3 recovery-tools/live-approve.py test
+      - name: Execute exact proposed production setup on a real clean runner
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          lines=Path('.github/workflows/swc-hourly-preair.yml').read_text().splitlines()
+          start=lines.index('      - name: Install the existing neural voice and CPU animation engines')
+          assert lines[start+1]=='        timeout-minutes: 15'
+          assert lines[start+2]=='        run: |'
+          end=next(i for i in range(start+3,len(lines)) if lines[i].startswith('      - name:'))
+          body=lines[start+3:end]
+          assert all(not line.strip() or line.startswith('          ') for line in body)
+          assert len(body)>30
+          Path(os.environ['RUNNER_TEMP'],'exact-setup.sh').write_text('\n'.join(line[10:] for line in body)+'\n')
+          PY
+          bash -n "$RUNNER_TEMP/exact-setup.sh"
+          time bash "$RUNNER_TEMP/exact-setup.sh"
+      - name: Verify pinned renderer imports and actual neural audio synthesis
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/crew"
+          "$p/env/bin/pip" check
+          "$p/env/bin/python" - <<'PY'
+          import os
+          from pathlib import Path
+          import numpy as np, soundfile, torch, cv2, cairosvg
+          from PIL import Image
+          from ampixa_talkinghead import Avatar, renderers
+          from kokoro_onnx import Kokoro
+          p=Path(os.environ['RUNNER_TEMP'])/'crew'/'models'
+          voice=Kokoro(str(p/'kokoro-v1.0.onnx'),str(p/'voices-v1.0.bin'))
+          audio,sr=voice.create('Stevens Weather Center dependency validation.',voice='am_fenrir',speed=1.02,lang='en-us')
+          assert sr>0 and len(audio)>sr and np.isfinite(audio).all() and float(np.max(np.abs(audio)))>0.001
+          print('Pinned neural synthesis and renderer imports verified; no forecast produced or published.')
+          PY
