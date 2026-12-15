@@ -91,7 +91,8 @@ def check_plan():
  assert "local time" in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
  assert "indicated valid time" not in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
  assert drama(dict(comedyClear=False),[dict(temp=25,conditions="Sunny")],dt.datetime(2026,12,12,tzinfo=U),0) is None
- assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"]=="snow"
+ assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"]=="sun"
+ assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Chance Snow Flurries",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["eotw"]
  assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Heavy Snow",day=True)],dt.datetime(2026,12,12,tzinfo=U),0) is None
  air=dt.datetime(2026,12,12,13,tzinfo=U)
  safe_period=dict(period="Sunday",temp=42,conditions="Partly Sunny",day=True,wind="W 5 mph")
