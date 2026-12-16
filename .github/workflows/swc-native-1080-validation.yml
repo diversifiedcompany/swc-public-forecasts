@@ -1,0 +1,45 @@
+name: SWC native 1080p offline validation
+on:
+  push:
+    branches: [fix/swc-native-1080-hourly-20261215]
+    paths: ['recovery-tools/crew-hourly.py','.github/workflows/swc-native-1080-validation.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: recovery-tools
+      - name: Prepare offline validation dependencies
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends ffmpeg python3-pil python3-cairosvg fonts-dejavu-core
+      - name: Existing plan tests and native canvas geometry
+        run: |
+          /usr/bin/python3 -m py_compile recovery-tools/crew-hourly.py
+          /usr/bin/python3 recovery-tools/crew-hourly.py test
+          /usr/bin/python3 - <<'PY'
+          import importlib,sys
+          from PIL import Image,ImageFont
+          sys.path.insert(0,'recovery-tools')
+          c=importlib.import_module('crew-hourly')
+          im=Image.new('RGB',c.NATIVE_SIZE,'black')
+          d=c.NativeDraw(im)
+          d.rectangle((20,20,200,100),fill='white')
+          d.rounded_rectangle((300,20,500,100),radius=8,fill='white')
+          d.ellipse((600,20,620,40),fill='white',outline='red',width=2)
+          assert im.size==(1920,1080)
+          assert im.getpixel((30,30))==(255,255,255)
+          assert im.getpixel((29,30))==(0,0,0)
+          assert im.getpixel((c.px(400),c.px(60)))==(255,255,255)
+          f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',c.px(20))
+          d.text((20,200),'Native 1080p',font=f,fill='white')
+          assert d.textlength('Native 1080p',font=f)>0
+          print('Native 1080p canvas and direct font rendering verified')
+          PY
+      - name: Verify three-second branded opening and 1080p encoded dimensions
+        run: /usr/bin/python3 recovery-tools/crew-hourly.py test-opening
