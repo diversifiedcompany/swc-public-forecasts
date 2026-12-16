@@ -21,6 +21,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 recovery-tools/fetch_capture.py test
       - name: Verify signed official Ubuntu index and required packages without unrelated vendor indexes
         run: |
           set -euo pipefail
@@ -191,7 +195,11 @@ jobs:
               echo "Retrying bounded package index refresh"
               sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
             fi
-            sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"
+              if ! sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"; then
+              echo "Retrying bounded signed package installation"
+              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
+              sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"
+            fi
           else
             echo "All required system dependencies already available"
           fi
@@ -210,23 +218,15 @@ jobs:
           curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$p/models/kokoro-v1.0.onnx"
           curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$p/models/voices-v1.0.bin"
           (cd "$p/models"; printf '%s\n' 'beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a  kokoro-v1.0.onnx' 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin' | sha256sum -c -)
-      - name: Wait for this run's fresh weather snapshot
+      - name: Download exact fresh weather snapshot with bounded retries
         timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
+          SLOT: ${{ needs.plan.outputs.slot }}
+          AIR_AT: ${{ needs.plan.outputs.air_at }}
         run: |
           set -euo pipefail
-          for attempt in {1..96}; do
-            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=captured-official-weather" --jq '[.artifacts[] | select(.name=="captured-official-weather" and .expired==false)] | length' || echo 0)
-            if [[ "$found" == 1 ]]; then exit 0; fi
-            sleep 5
-          done
-          echo "::error::Missing current-run weather capture"
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: captured-official-weather
-          path: ${{ runner.temp }}/edition
+          python3 recovery-tools/fetch_capture.py "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$SLOT" "$AIR_AT" "$RUNNER_TEMP/edition"
       - name: Render and validate real animation, established voice and music
         timeout-minutes: 20
         run: |
