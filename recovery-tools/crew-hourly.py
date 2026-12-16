@@ -109,6 +109,16 @@ def check_plan():
  snow=dict(safe_period,conditions="Chance Light Snow",temp=32)
  snowbit=editorial_dramas(0,air,clear_city,[snow])[0]
  assert snowbit["eotw"] and "End of the World" in snowbit["text"] and "official alert" in snowbit["text"]
+ assert drama_caption(snowbit)==("HUNKER DOWN | SNOW DEVIL ATTACK PLANNED","EOTW = END OF THE WORLD | SWC HUMOR",True)
+ assert drama_caption(dict(name="Lady Sunshine",headline="LADY SUNSHINE TRIUMPHS"))==("LADY SUNSHINE TRIUMPHS","",False)
+ assert drama_caption(dict(name="Lady Sunshine"))==("LADY SUNSHINE","",False)
+ # Exact observed Dec 16 benign Chicago snow suppression regression.
+ low_snow=dict(snow,conditions="Mostly Cloudy then Chance Snow",temp=29,wind="S 10 to 15 mph",detail="A chance of snow after 3am. Mostly cloudy. Low around 29, with temperatures rising to around 32 overnight. South wind 10 to 15 mph. Chance of precipitation is 40%. New snow accumulation of less than half an inch possible.")
+ assert editorial_dramas(0,air,clear_city,[low_snow])[0]["eotw"]
+ assert not editorial_dramas(0,air,dict(clear_city,comedyClear=False),[low_snow])
+ for hazardous in ("Winter Storm Warning.", "Heavy snow.", "New snow accumulation of 8 inches possible.", "Gusts to 40 mph."):
+  assert not editorial_dramas(0,air,clear_city,[dict(low_snow,detail=low_snow["detail"]+" "+hazardous)])
+ assert not editorial_dramas(5,air,clear_city,[low_snow])
  rain=dict(safe_period,conditions="Chance Light Rain",chance=50)
  assert "50% CHANCE" in editorial_dramas(0,air,clear_city,[rain])[0]["headline"]
  assert not editorial_dramas(5,air,clear_city,[snow,rain])
@@ -317,7 +327,12 @@ def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
   if not 15<=q["temp"]<=90:return None
-  if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+q.get("detail",""),re.I):return None
+  detail=q.get("detail","")
+  # An explicit low-accumulation sentence is ordinary snow, not itself
+  # an official hazard. Preserve every other safety exclusion.
+  if re.search(r"snow|flurr",q["conditions"],re.I):
+   detail=re.sub(r"\b(?:new )?snow accumulation of less than (?:half an|a half) inch possible\b\.?|\blittle or no snow accumulation expected\b\.?","",detail,flags=re.I)
+  if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+detail,re.I):return None
   if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
  q=periods[-1];c=q["conditions"].lower()
  kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
@@ -343,6 +358,11 @@ def drama(city,periods,air,desk,turn=0):
   headline=f"RAIN DUCHESS SAYS {chance}% CHANCE"
   text=f"The Rain Duchess is mobilizing her umbrellas! The official precipitation chance is {chance} percent."
  return dict(name=name,asset=asset,text=text,headline=headline,eotw=actual_snow)
+def drama_caption(art):
+ if art.get("eotw") is True:
+  return "HUNKER DOWN | "+art["headline"],"EOTW = END OF THE WORLD | SWC HUMOR",True
+ return art.get("headline",art["name"].upper()),"",False
+
 def editorial_dramas(index,air,city=None,periods=None,national=None):
  # Humor belongs beside the verified benign period, not beside a hazard.
  # A local alert or unknown local alert state still excludes weather jokes.
@@ -556,8 +576,10 @@ def render(root,index,out,models):
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
-   fit(dr,(40,525),art.get("headline",art["name"].upper()+" | WEATHER DRAMA"),465,22,"#ffcf98",True)
-   fit(dr,(40,552),"EOTW = END OF THE WORLD | SWC HUMOR" if art.get("eotw") else "SWC WEATHER DRAMA",465,17,"#ffcf98",True)
+   headline,subtitle,hunker=drama_caption(art)
+   if hunker:dr.rectangle((28,520,518,550),fill="#a51e2d")
+   fit(dr,(40,525),headline,465,22,"white" if hunker else "#ffcf98",True)
+   if subtitle:fit(dr,(40,552),subtitle,465,17,"#ffcf98",True)
   elif mapimg:
    mx,my=38,190;im.paste(mapimg,(mx,my))
    for city,lat,lon in points:
