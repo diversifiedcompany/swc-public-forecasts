@@ -598,9 +598,9 @@ def render(root,index,out,models):
    for city,lat,lon in points:
     u,v=project(lon,lat,isworld)
     if 0<=u<=1 and 0<=v<=1:
-     px,py=mx+u*mw,my+v*mh
-     dr.ellipse((px-7,py-7,px+7,py+7),fill="#ffcf6c",outline="#071827",width=2)
-     fit(dr,(max(mx,min(px+10,mx+mw-100)),max(my,py-20)),city,100,15,"white",True)
+     marker_x,marker_y=mx+u*mw,my+v*mh
+     dr.ellipse((marker_x-7,marker_y-7,marker_x+7,marker_y+7),fill="#ffcf6c",outline="#071827",width=2)
+     fit(dr,(max(mx,min(marker_x+10,mx+mw-100)),max(my,marker_y-20)),city,100,15,"white",True)
    fit(dr,(40,545),"FORECAST LOCATIONS  |  NOT RADAR",465,18,"#87d9ff")
   else:
    fit(dr,(40,210),"OFFICIAL WEATHER ALERTS" if index==5 else "WEATHER OUTLOOK",465,25,"#ffcf98",True)
@@ -636,6 +636,42 @@ def render(root,index,out,models):
  assert_native_video(final)
  receipt=dict(width=1920,height=1080,desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
+def check_native_plates():
+ # Exercise the production plate code with synthetic, offline inputs. This
+ # requires no talking-head model, network access, or publication credential.
+ import ast,io,tempfile
+ from PIL import Image,ImageOps,ImageFont
+ tree=ast.parse(pl.Path(__file__).read_text())
+ render_node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="render")
+ nodes=[n for n in render_node.body if isinstance(n,ast.FunctionDef) and n.name in ("font","fit","plate")]
+ assert {n.name for n in nodes}=={"font","fit","plate"}
+ art=io.BytesIO();Image.new("RGBA",(60,60),"white").save(art,format="PNG")
+ env=dict(globals(),Image=Image,ImageOps=ImageOps,ImageFont=ImageFont,io=io,
+  logo=Image.new("RGBA",(180,90),"white"),
+  j=dict(label="TEST FORECAST",capturedAt="2026-12-15T18:00:00Z"),
+  d=dict(title="Local forecast",name="Test desk",source="Offline fixture",lines=["Chicago: Clear"]),
+  bits=[dict(name="Snow Devil",asset="snow",headline="SNOW DEVIL ATTACK PLANNED",eotw=True),
+        dict(name="Lady Sunshine",asset="sun",headline="LADY SUNSHINE TRIUMPHS")],
+  art_cache={},get=lambda *args:art.getvalue(),
+  points=[("Chicago",0,0)],project=lambda *args:(.5,.5),isworld=False,mw=470,mh=308,
+  mapimg=Image.new("RGB",(px(470),px(308)),"#153549"),
+  index=0,sentences=["In Chicago, skies will be clear."])
+ exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),__file__,"exec"),env)
+ with tempfile.TemporaryDirectory() as tmp:
+  def plate(kind,idx):
+   path=pl.Path(tmp)/"plate.png";env["plate"](kind,idx,path)
+   with Image.open(path) as im:
+    assert im.size==NATIVE_SIZE
+    return im.copy()
+  ordinary=plate("drama",1);snow=plate("drama",0);mapped=plate("forecast",0)
+  assert snow.getpixel((px(30),px(522)))==(165,30,45)
+  assert ordinary.getpixel((px(30),px(522)))!=(165,30,45)
+  assert mapped.getpixel((px(273),px(344)))==(255,207,108)
+  env.update(mapimg=None,index=5,d=dict(title="Official weather alerts",name="Test desk",source="National Weather Service",lines=["Official warning: fixture"]))
+  official=plate("forecast",0)
+  assert official.getpixel((px(30),px(522)))!=(165,30,45)
+ print("Native 1080p routine, fictional Hunker, map and official-warning plate rendering verified")
+
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
  # This is separate from the unchanged ordinary narration bed.
@@ -708,7 +744,7 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan()
+ elif mode=="test":check_plan();check_native_plates()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:
