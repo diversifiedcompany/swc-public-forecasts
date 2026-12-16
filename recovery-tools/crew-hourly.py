@@ -109,6 +109,9 @@ def check_plan():
  snow=dict(safe_period,conditions="Chance Light Snow",temp=32)
  snowbit=editorial_dramas(0,air,clear_city,[snow])[0]
  assert snowbit["eotw"] and "End of the World" in snowbit["text"] and "official alert" in snowbit["text"]
+ assert drama_caption(snowbit)==("HUNKER DOWN | SNOW DEVIL ATTACK PLANNED","EOTW = END OF THE WORLD | SWC HUMOR",True)
+ assert drama_caption(dict(name="Lady Sunshine",headline="LADY SUNSHINE TRIUMPHS"))==("LADY SUNSHINE TRIUMPHS","",False)
+ assert drama_caption(dict(name="Lady Sunshine"))==("LADY SUNSHINE","",False)
  rain=dict(safe_period,conditions="Chance Light Rain",chance=50)
  assert "50% CHANCE" in editorial_dramas(0,air,clear_city,[rain])[0]["headline"]
  assert not editorial_dramas(5,air,clear_city,[snow,rain])
@@ -343,6 +346,13 @@ def drama(city,periods,air,desk,turn=0):
   headline=f"RAIN DUCHESS SAYS {chance}% CHANCE"
   text=f"The Rain Duchess is mobilizing her umbrellas! The official precipitation chance is {chance} percent."
  return dict(name=name,asset=asset,text=text,headline=headline,eotw=actual_snow)
+def drama_caption(art):
+ # Only the verified snow bit gets the theatrical red Hunker banner.
+ # Ordinary artwork needs no generic prefix or repeated drama label.
+ if art.get("eotw") is True:
+  return "HUNKER DOWN | "+art["headline"],"EOTW = END OF THE WORLD | SWC HUMOR",True
+ return art.get("headline",art["name"].upper()),"",False
+
 def editorial_dramas(index,air,city=None,periods=None,national=None):
  # Humor belongs beside the verified benign period, not beside a hazard.
  # A local alert or unknown local alert state still excludes weather jokes.
@@ -579,8 +589,10 @@ def render(root,index,out,models):
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
-   fit(dr,(40,525),art.get("headline",art["name"].upper()+" | WEATHER DRAMA"),465,22,"#ffcf98",True)
-   fit(dr,(40,552),"EOTW = END OF THE WORLD | SWC HUMOR" if art.get("eotw") else "SWC WEATHER DRAMA",465,17,"#ffcf98",True)
+   headline,subtitle,hunker=drama_caption(art)
+   if hunker:dr.rectangle((28,520,518,550),fill="#a51e2d")
+   fit(dr,(40,525),headline,465,22,"white" if hunker else "#ffcf98",True)
+   if subtitle:fit(dr,(40,552),subtitle,465,17,"#ffcf98",True)
   elif mapimg:
    mx,my=38,190;im.paste(mapimg,(px(mx),px(my)))
    for city,lat,lon in points:
