@@ -36,9 +36,19 @@ jobs:
           air=t.replace(minute=0,second=0,microsecond=0)
           if os.environ["GITHUB_EVENT_NAME"]=="push":
               import time
-              # Target actual current hour rather than an old fixed date.
-              if t.minute<2:
-                  time.sleep(max(0,125-(t-air).total_seconds()))
+              event=json.load(open(os.environ["GITHUB_EVENT_PATH"]))
+              message=(event.get("head_commit") or {}).get("message","")
+              if "[swc-recover-exact-hour]" in message:
+                  # Bind recovery to the explicit production marker, never a different hour.
+                  marker=json.load(open("recovery-tools/hourly-request.json"))
+                  air=m.stamp(marker["airAt"])
+                  delta=(air-t).total_seconds()
+                  if air.minute or air.second or air.microsecond or not -1200<delta<=600:
+                      raise SystemExit("Exact recovery request outside bounded capture window")
+              delay=max(0,125-(t-air).total_seconds())
+              if delay>725:
+                  raise SystemExit("Recovery boundary too distant")
+              if delay:time.sleep(delay)
               t=m.now()
           p=m.requested_plan(pathlib.Path('.'),air,t)
           approved=json.load(open('live-approved-media.json'))
