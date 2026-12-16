@@ -551,15 +551,15 @@ def render(root,index,out,models):
   if prev is not None and np.mean(np.abs(g-prev))>.05:changes+=1
   prev=g;n+=1
  cap.release();assert n>=30 and changes>=max(12,n//8),"Actual presenter animation failed"
- # Quiet instrumental bed using a new restrained arrangement of the existing house chord palette.
- # Serious warning desk is voice-only, so music never obscures hazard instructions.
+ # Use the same four Eastern dayparts as the broadcast. Offset each desk.
  t=np.arange(len(audio))/rate;bed=np.zeros_like(audio)
- chords=[[38,54,57,61,64],[37,52,56,59,64],[35,50,54,57,61],[40,52,57,59,66]]
+ part=("overnight","morning","afternoon","evening")[stamp(j["airAt"]).astimezone(ET).hour//6]
  if not d["serious"]:
-  for i in range(int(duration/3)+1):
-   ix=(t>=i*3)&(t<(i+1)*3);x=t[ix]-i*3
-   env=np.minimum(1,x/.15)*np.minimum(1,(3-x)/.3)
-   for note in chords[i%4]:bed[ix]+=(.011*np.sin(2*np.pi*440*2**((note-69)/12)*x)*env).astype(np.float32)
+  theme=pl.Path(__file__).parent/"music"/(part+".opus")
+  raw_bed=sp.check_output(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(theme),"-ar",str(rate),"-ac","1","-f","f32le","-"],timeout=20)
+  track=np.frombuffer(raw_bed,dtype="<f4")
+  assert len(track)==96*rate and np.isfinite(track).all()
+  bed[:]=track[(np.arange(len(audio))+index*17*rate)%len(track)]
   bed*=np.minimum(1,t/.35)*np.minimum(1,(duration-t)/.35)
  voice=audio*.88
  active=voice[np.abs(voice)>.015]
@@ -569,7 +569,7 @@ def render(root,index,out,models):
   original_rms=float(np.sqrt(np.mean(bed**2)))
   assert original_rms>.005
   bed*=narration_bed_target(voice_rms)/original_rms
- # Preserve the existing arrangement and music-free serious-warning desk.
+ # Keep warning instructions clear of all music.
  bed_rms=float(np.sqrt(np.mean(bed**2)))
  mix=np.clip(voice+bed,-.98,.98)
  if d["serious"]:
@@ -579,10 +579,12 @@ def render(root,index,out,models):
   assert bed_rms>.005 and bed_rms<=voice_rms*.18
   bed_db=round(20*np.log10(bed_rms/voice_rms),2)
  sf.write(out/"mix.wav",mix,rate)
- audio_mix=dict(musicRms=round(bed_rms,6),activeVoiceRms=round(voice_rms,6),musicRelativeDb=bed_db,arrangement="existing-house-chord-bed",seriousVoiceOnly=bool(d["serious"]))
+ audio_mix=dict(musicRms=round(bed_rms,6),activeVoiceRms=round(voice_rms,6),musicRelativeDb=bed_db,arrangement="voice-only" if d["serious"] else "daypart-"+part,seriousVoiceOnly=bool(d["serious"]))
  from PIL import ImageOps
  import io,math,cairosvg
- def font(size,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",size)
+ def device_px(n):return round(1.5*n)
+ def box(coords):return tuple(device_px(n) for n in coords)
+ def font(size,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",device_px(size))
  def project(lon,lat,world):
   r=math.pi/180
   if world:
@@ -594,8 +596,8 @@ def render(root,index,out,models):
   rho=math.sqrt(c-2*n*math.sin(lat*r))/n;theta=n*(lon+96)*r
   return (1000*rho*math.sin(theta)+399)/784,(1000*(rho*math.cos(theta)-rho0)+277)/514
  def fit(dr,xy,text,width,size,color="white",bold=False):
-  while size>14 and dr.textlength(text,font=font(size,bold))>width:size-=1
-  dr.text(xy,text,font=font(size,bold),fill=color)
+  while size>14 and dr.textlength(text,font=font(size,bold))>device_px(width):size-=1
+  dr.text(box(xy),text,font=font(size,bold),fill=color)
  points=[]
  if index<3 or index==6:
   city=d["lines"][0] if index<3 else "Boston"
@@ -610,48 +612,48 @@ def render(root,index,out,models):
  isworld=index==4
  mapfile=pl.Path(__file__).parent/"maps"/("villain-world.svg" if isworld else "villain-us.svg")
  mw,mh=(470,235) if isworld else (470,308)
- mapimg=Image.open(io.BytesIO(cairosvg.svg2png(url=str(mapfile),output_width=mw,output_height=mh))).convert("RGB") if points else None
+ mapimg=Image.open(io.BytesIO(cairosvg.svg2png(url=str(mapfile),output_width=device_px(mw),output_height=device_px(mh)))).convert("RGB") if points else None
  with Image.open(io.BytesIO(approved_logo_bytes())) as original:
   logo=original.convert("RGBA").crop((300,145,1370,745))
- logo.thumbnail((174,96),Image.Resampling.LANCZOS)
+ logo.thumbnail(box((174,96)),Image.Resampling.LANCZOS)
  assert logo.width>100 and logo.height>50
  art_cache={}
  def plate(kind,idx,path):
-  im=Image.new("RGB",(1280,720),"#102b46");dr=ImageDraw.Draw(im)
-  dr.rectangle((0,0,1280,105),fill="#081a2c")
-  im.paste(logo,(22,(105-logo.height)//2),logo)
+  im=Image.new("RGB",(1920,1080),"#102b46");dr=ImageDraw.Draw(im)
+  dr.rectangle(box((0,0,1280,105)),fill="#081a2c")
+  im.paste(logo,(device_px(22),(device_px(105)-logo.height)//2),logo)
   fit(dr,(220,22),"STEVENS WEATHER CENTER",1030,34,bold=True)
   fit(dr,(221,65),j["label"]+"  |  "+d["title"].upper(),1029,21,"#87d9ff")
-  dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
+  dr.rectangle(box((20,118,526,625)),fill="#1c405f",outline="#58bceb",width=5)
   if kind=="drama":
    art=bits[idx]
    try:
     asset=art["asset"]
     if asset not in art_cache:
      raw=get("https://stevensweathercenter.com/characters/"+asset+".webp",3000000,86400,True)
-     with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),(490,390))
+     with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),box((490,390)))
     picture=art_cache[asset]
-    im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
+    im.paste(picture,(device_px(23)+(device_px(500)-picture.width)//2,device_px(125)+(device_px(410)-picture.height)//2),picture)
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
    headline,subtitle,hunker=drama_caption(art)
-   if hunker:dr.rectangle((28,520,518,550),fill="#a51e2d")
+   if hunker:dr.rectangle(box((28,520,518,550)),fill="#a51e2d")
    fit(dr,(40,525),headline,465,22,"white" if hunker else "#ffcf98",True)
    if subtitle:fit(dr,(40,552),subtitle,465,17,"#ffcf98",True)
   elif mapimg:
-   mx,my=38,190;im.paste(mapimg,(mx,my))
+   mx,my=38,190;im.paste(mapimg,box((mx,my)))
    for city,lat,lon in points:
     u,v=project(lon,lat,isworld)
     if 0<=u<=1 and 0<=v<=1:
      px,py=mx+u*mw,my+v*mh
-     dr.ellipse((px-7,py-7,px+7,py+7),fill="#ffcf6c",outline="#071827",width=2)
+     dr.ellipse(box((px-7,py-7,px+7,py+7)),fill="#ffcf6c",outline="#071827",width=3)
      fit(dr,(max(mx,min(px+10,mx+mw-100)),max(my,py-20)),city,100,15,"white",True)
    fit(dr,(40,545),"FORECAST LOCATIONS  |  NOT RADAR",465,18,"#87d9ff")
   else:
    fit(dr,(40,210),"OFFICIAL WEATHER ALERTS" if index==5 else "WEATHER OUTLOOK",465,25,"#ffcf98",True)
    fit(dr,(40,265),"National Weather Service" if index==5 else d["title"],465,22)
-  dr.rectangle((20,575,526,625),fill="#081a2c");fit(dr,(35,585),d["name"],470,29,bold=True)
+  dr.rectangle(box((20,575,526,625)),fill="#081a2c");fit(dr,(35,585),d["name"],470,29,bold=True)
   lines=d["lines"];y=135
   active=None
   # Highlight the row corresponding to the spoken forecast when its text is present.
@@ -661,10 +663,10 @@ def render(root,index,out,models):
     label=line.split(":")[0].split(" | ")[0].lower()
     if len(label)>2 and re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",phrase):active=k;break
   for k,line in enumerate(lines):
-   dr.rounded_rectangle((540,y,1255,y+61),radius=8,fill="#235c80" if kind=="forecast" and k==active else "#122b43")
+   dr.rounded_rectangle(box((540,y,1255,y+61)),radius=12,fill="#235c80" if kind=="forecast" and k==active else "#122b43")
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
-  dr.rectangle((0,640,1280,720),fill="#081a2c")
+  dr.rectangle(box((0,640,1280,720)),fill="#081a2c")
   fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(ET).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
   fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
   im.save(path)
@@ -677,7 +679,7 @@ def render(root,index,out,models):
  bg=out/"plates.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i",listing,"-vf","fps=25,format=yuv420p","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast",bg])
  final=out/"segment.mp4"
- call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
+ call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
  receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
@@ -705,9 +707,10 @@ def hourly_opening(out):
  sound=out/"opening-theme.wav";hourly_theme(sound)
  v=out/"opening.mp4"
  # Existing approved branding and a distinct readable title for exactly 75 frames.
- filt="[0:v]crop=1070:600:300:145,scale=650:-2,format=yuv420p,pad=1280:720:(ow-iw)/2:65:color=0x081a2c,setsar=1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Hourly Forecast':fontcolor=white:fontsize=74:x=(w-tw)/2:y=510,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='STEVENS WEATHER CENTER':fontcolor=0x87d9ff:fontsize=28:x=(w-tw)/2:y=608,format=yuv420p[v]"
+ filt="[0:v]crop=1070:600:300:145,scale=976:-2,format=yuv420p,pad=1920:1080:(ow-iw)/2:98:color=0x081a2c,setsar=1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Hourly Forecast':fontcolor=white:fontsize=111:x=(w-tw)/2:y=765,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='STEVENS WEATHER CENTER':fontcolor=0x87d9ff:fontsize=42:x=(w-tw)/2:y=912,format=yuv420p[v]"
  call(["ffmpeg","-nostdin","-v","error","-y","-loop","1","-framerate","25","-i",logo,"-i",sound,"-filter_complex_threads","1","-filter_complex",filt,"-map","[v]","-map","1:a:0","-t","3","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",v])
  probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
+ assert [(v["width"],v["height"]) for v in probe["streams"] if v["codec_type"]=="video"]==[(1920,1080)]
  assert abs(float(probe["format"]["duration"])-3)<.1 and len(frames(v))==75
  info=sp.run(["ffmpeg","-hide_banner","-nostdin","-i",str(v),"-vn","-af","volumedetect","-f","null","-"],capture_output=True,text=True,check=True).stderr
  mean=re.search(r"mean_volume: (-?[0-9.]+) dB",info)
@@ -735,6 +738,7 @@ def assemble(root,segments,out):
  call(["ffmpeg","-v","error","-xerror","-i",v,"-f","null","-"])
  probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
+ assert [(v["width"],v["height"]) for v in probe["streams"] if v["codec_type"]=="video"]==[(1920,1080)]
  assert abs(float(probe["format"]["duration"])-3-sum(r["duration"] for r in rs))<2
  assert frames(v)==frames(opening),"Immutable opening frames do not match assembled recording"
  opening.unlink()
@@ -759,4 +763,3 @@ if __name__=="__main__":
  elif mode=="render":render(pl.Path(a[2]),int(a[3]),pl.Path(a[4]),pl.Path(a[5]))
  elif mode=="assemble":assemble(pl.Path(a[2]),pl.Path(a[3]),pl.Path(a[4]))
  else:raise ValueError(mode)
-
