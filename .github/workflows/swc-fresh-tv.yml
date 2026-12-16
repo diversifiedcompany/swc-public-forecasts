@@ -26,7 +26,7 @@ jobs:
   validate:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -37,6 +37,41 @@ jobs:
           python3 recovery-tools/fresh_trigger.py -v
           python3 -m py_compile recovery-tools/fresh_trigger.py recovery-tools/crew-hourly.py recovery-tools/live-approve.py
           python3 recovery-tools/live-approve.py test
+      - name: Verify actual bounded signed system dependency bootstrap
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          # Avoid refreshing/upgrading the runner's existing packages on every desk.
+          # Bound mirror and lock stalls independently of the full setup timeout.
+          packages=(ffmpeg espeak-ng python3-venv libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libgl1 libglib2.0-0t64 libportaudio2 libgomp1 libcairo2 fonts-dejavu-core)
+          missing=()
+          for package in "${packages[@]}"; do
+            if [[ "$package" == ffmpeg ]] && command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+              continue
+            fi
+            if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != 'install ok installed' ]]; then
+              missing+=("$package")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "Installing missing system dependencies: ${missing[*]}"
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            if ! sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq; then
+              echo "Retrying bounded package index refresh"
+              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
+            fi
+            if ! sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"; then
+              echo "Retrying bounded signed package installation"
+              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
+              sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"
+            fi
+          else
+            echo "All required system dependencies already available"
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          command -v espeak-ng
+          echo "System dependencies ready; preparing pinned neural engines"
   plan:
     if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
@@ -210,13 +245,44 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng python3-venv libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libgl1 libglib2.0-0t64 libportaudio2 libgomp1 libcairo2 fonts-dejavu-core
+          # Avoid refreshing/upgrading the runner's existing packages on every desk.
+          # Bound mirror and lock stalls independently of the full setup timeout.
+          packages=(ffmpeg espeak-ng python3-venv libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libgl1 libglib2.0-0t64 libportaudio2 libgomp1 libcairo2 fonts-dejavu-core)
+          missing=()
+          for package in "${packages[@]}"; do
+            if [[ "$package" == ffmpeg ]] && command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+              continue
+            fi
+            if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != 'install ok installed' ]]; then
+              missing+=("$package")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "Installing missing system dependencies: ${missing[*]}"
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            if ! sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq; then
+              echo "Retrying bounded package index refresh"
+              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
+            fi
+            if ! sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"; then
+              echo "Retrying bounded signed package installation"
+              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
+              sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"
+            fi
+          else
+            echo "All required system dependencies already available"
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          command -v espeak-ng
+          echo "System dependencies ready; preparing pinned neural engines"
           p="$RUNNER_TEMP/crew"
           mkdir -p "$p/models"
           python3 -m venv "$p/env"
-          "$p/env/bin/pip" install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
-          "$p/env/bin/pip" install --disable-pip-version-check 'ampixa-talkinghead @ git+https://github.com/Ampixa/talkinghead.git@887c7fc0581cd58ec68ab5f3951722befa861109' kokoro-onnx==0.6.1 soundfile==0.13.1 pillow cairosvg==2.8.2
+          echo "Installing pinned CPU torch"
+          "$p/env/bin/pip" install --disable-pip-version-check --timeout 30 --retries 2 --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
+          echo "Installing pinned animation and voice packages"
+          "$p/env/bin/pip" install --disable-pip-version-check --timeout 30 --retries 2 'ampixa-talkinghead @ git+https://github.com/Ampixa/talkinghead.git@887c7fc0581cd58ec68ab5f3951722befa861109' kokoro-onnx==0.6.1 soundfile==0.13.1 pillow cairosvg==2.8.2
           base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1
           curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$p/models/kokoro-v1.0.onnx"
           curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$p/models/voices-v1.0.bin"
