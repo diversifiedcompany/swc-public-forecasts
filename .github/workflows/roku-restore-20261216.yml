@@ -1,0 +1,75 @@
+name: Restore Roku morning recordings on December 16
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/roku-restore-20261216.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: roku-december16-morning
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify both approved sources before restoring exact Roku copies
+        run: |
+          python3 - <<'PY'
+          import json,hashlib,pathlib,datetime as dt,shutil,subprocess
+          from zoneinfo import ZoneInfo
+          P=pathlib.Path
+          catalog=P("approved-media.json")
+          rows=json.loads(catalog.read_text())
+          live=json.loads(P("live-approved-media.json").read_text())
+          ET=ZoneInfo("America/New_York")
+          for slot,filename,sha,at in [["2026-12-16-04","swc-20261216T094505Z.mp4","597d371a319af77bc58e71c02eb6ac121ea3b9f03ceb38fcb8b0d932764aa4f8","2026-12-16T10:00:00Z"],["2026-12-16-05","swc-20261216T104505Z.mp4","99f016d3a5b6f6b9ac540fb621cdd6c81fdb90da3a7b47482f774b6f2feddc2c","2026-12-16T11:00:00Z"]]:
+              match=[r for r in live if r["slot"]==slot]
+              assert len(match)==1
+              a=match[0]
+              assert a['liveApproved'] is True and a['editionKind']=='hourly-seven-presenter'
+              assert a['sha256']==sha and a['filename']==filename==a['id']+'.mp4'
+              assert a["mediaPath"]=="live-media/"+filename and a["airAt"]==at
+              assert 300<=float(a["duration"])<=420
+              fmt=lambda s:dt.datetime.fromisoformat(s.replace('Z','+00:00')).astimezone(ET)
+              air,cap=fmt(at),fmt(a["recordedAt"])
+              assert 0<(air-cap).total_seconds()<3600
+              assert 0<(dt.datetime.now(dt.timezone.utc)-cap).total_seconds()<86400
+              src,dest=P(a['mediaPath']),P(filename)
+              def verify(p):
+                  assert not p.is_symlink() and p.is_file() and p.stat().st_size==a['bytes']
+                  assert hashlib.sha256(p.read_bytes()).hexdigest()==sha
+              verify(src)
+              existing=[r for r in rows if r["id"]==a["id"] or r['filename']==filename or r.get("airAt")==at]
+              if existing:
+                  assert len(existing)==1 and existing[0]["sha256"]==sha
+                  verify(dest)
+                  continue
+              assert not dest.exists() and not dest.is_symlink()
+              shutil.copyfile(src,dest)
+              verify(dest)
+              row={k:a[k] for k in ('airAt','bytes','editionKind','filename','id','recordedAt','sha256')}
+              row["title"]=f"SWC Hourly Forecast - {air:%B %d, %Y} (recorded) - {air:%-I %p %Z} seven-meteorologist update, captured {cap:%b %d %I:%M %p %Z}"
+              rows.insert(next((j for j,x in enumerate(rows) if x["recordedAt"]>row["recordedAt"]),len(rows)),row)
+              subprocess.run(["git","add","--",filename],check=True)
+              print("Restored exact recording",filename,at,sha)
+          assert len(rows)<=60 and sum(x["bytes"] for x in rows)<=450000000
+          catalog.write_text(json.dumps(rows,sort_keys=True,indent=2)+"\n")
+          PY
+          git add -- approved-media.json
+      - name: Publish archive and catalog together without overwriting concurrent changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Restore exact 5 AM and 6 AM Eastern recordings to Roku on demand"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:main
