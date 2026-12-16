@@ -34,13 +34,60 @@ def spoken_time(t,zone=CT):
  minute_text=(" oh "+number_word(minute) if minute<10 else " "+number_word(minute)) if minute else " o'clock"
  return hour+minute_text+(" in the morning" if local.hour<12 else " in the afternoon" if local.hour<18 else " in the evening")
 
-def p_label(air):return air.astimezone(CT).strftime("%I %p CENTRAL").lstrip("0")
+# Keep the existing Central slot keys for admission and deduplication.
+# Broadcast labels use Eastern. Source observations use the location clock.
+ET=ZoneInfo("America/New_York")
+CITY_ZONE={"Chicago":CT,"Dallas":CT,"Denver":ZoneInfo("America/Denver"),
+           "New York":ET,"Boston":ET,"Miami":ET,"Seattle":ZoneInfo("America/Los_Angeles"),
+           "Tokyo":ZoneInfo("Asia/Tokyo"),"London":ZoneInfo("Europe/London"),"Sydney":ZoneInfo("Australia/Sydney")}
+def local_stamp(t,city):return t.astimezone(CITY_ZONE[city]).strftime("%b %d %I:%M %p %Z")
+ALERT_REGIONS={
+    'America/New_York':'CT DE DC GA ME MD MA NH NJ NY NC OH PA RI SC VT VA WV',
+    'America/Chicago':'AL AR IL IA LA MN MS MO OK WI','America/Denver':'CO MT NM UT WY',
+    'America/Los_Angeles':'CA WA','Pacific/Honolulu':'HI','Pacific/Guam':'GU MP',
+    'America/Puerto_Rico':'PR VI','Pacific/Pago_Pago':'AS'}
+ALERT_TAGS={'EST':'America/New_York','EDT':'America/New_York','CST':'America/Chicago','CDT':'America/Chicago',
+    'MST':'America/Phoenix','MDT':'America/Denver','PST':'America/Los_Angeles','PDT':'America/Los_Angeles',
+    'AKST':'America/Anchorage','AKDT':'America/Anchorage','HST':'Pacific/Honolulu','AST':'America/Puerto_Rico',
+    'CHST':'Pacific/Guam','SST':'Pacific/Pago_Pago'}
+
+def alert_zones(p):
+ geo=p.get("geocode") or {}
+ codes=(geo.get("UGC") or []) if isinstance(geo,dict) else []
+ states={code[:2] for code in codes if isinstance(code,str) and re.fullmatch(r"[A-Z]{2}[CZ][0-9]{3}",code)}
+ zones=[zone for zone,region in ALERT_REGIONS.items() if states.intersection(region.split())]
+ words=(str(p.get("headline",""))+" "+str(p.get("description",""))).upper()
+ for tag in re.findall(r"\b(?:[ECMP][SD]T|AK[SD]T|HST|AST|CHST|SST)\b",words):
+  if tag=="MST" and states and "AZ" not in states:
+   if "America/Denver" not in zones:zones.append("America/Denver")
+   continue
+  if tag in ALERT_TAGS and ALERT_TAGS[tag] not in zones:zones.append(ALERT_TAGS[tag])
+ return zones
+def warning_times(row):
+ end=stamp(row["end"])
+ # If the bulletin provides no zone, retain its explicit source offset.
+ values=[end.astimezone(ZoneInfo(zone)) for zone in row.get("zones",[])] or [end]
+ return list({t.strftime("%Y%m%d%H%M %Z"):t for t in values}.values())
+def warning_label(row):
+ return " / ".join(t.strftime("%b %-d %-I:%M %p %Z") for t in warning_times(row))
+def warning_expiry(row):
+ names={"EST":"Eastern Standard","EDT":"Eastern Daylight","CST":"Central Standard","CDT":"Central Daylight",
+        "MST":"Mountain Standard","MDT":"Mountain Daylight","PST":"Pacific Standard","PDT":"Pacific Daylight",
+        "AKST":"Alaska Standard","AKDT":"Alaska Daylight","HST":"Hawaii Standard","AST":"Atlantic Standard",
+        "ChST":"Chamorro Standard","SST":"Samoa Standard"}
+ parts=[]
+ for t in warning_times(row):
+  tag=t.tzname()
+  name=names[tag]+" Time" if tag in names else tag.replace("UTC","U T C").replace("-"," minus ").replace("+"," plus ")
+  parts.append(t.strftime("%A")+" at "+spoken_time(t,t.tzinfo)+", "+name)
+ return ", or ".join(parts)
+def p_label(air):return air.astimezone(ET).strftime("%I %p %Z").lstrip("0")
 def target(t):
  # UTC arithmetic distinguishes repeated hours at the fall daylight-saving transition.
  air=t.astimezone(U).replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
  local=air.astimezone(CT)
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
- label=local.strftime("%I %p CENTRAL").lstrip("0")
+ label=p_label(air)
  return air,key,label
 def recovery_mode():return os.getenv("SWC_FRESH_RECOVERY")=="1"
 def window(air,capture=False,late=False):
@@ -55,7 +102,7 @@ def requested_plan(root,air,t=None):
  delta=(air-t).total_seconds()
  late=(-1200 if recovery_mode() else -480)<=delta<=0
  eligible=air.minute==air.second==air.microsecond==0 and (late or 300<=delta<=900) and not (root/("fresh-recovery" if recovery_mode() else "recovery")/key).exists()
- return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=local.strftime("%I %p CENTRAL").lstrip("0"),late=late)
+ return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=p_label(air),late=late)
 def plan(root,t=None):
  t=t or now()
  air,key,label=target(t)
@@ -137,6 +184,18 @@ def check_plan():
   assert .005<bed_level<=level*.18 and bed_level<=.045
  assert narration_bed_target(.25)>=.025
  assert approved_logo_bytes().startswith(b"RIFF"),"Missing original SWC branding"
+ instant=stamp("2026-12-16T18:00:00Z")
+ assert p_label(instant)=="1 PM EST" and p_label(stamp("2026-07-01T18:00:00Z"))=="2 PM EDT"
+ assert set(CITIES)<=CITY_ZONE.keys()
+ for city,tag in [("Chicago","CST"),("Denver","MST"),("New York","EST"),("Seattle","PST"),("Tokyo","JST"),("London","GMT"),("Sydney","AEDT")]:
+  assert local_stamp(instant,city).endswith(tag)
+ row=dict(event="High Wind Warning",area="Los Angeles, CA",end=instant.isoformat(),zones=alert_zones(dict(geocode={"UGC":["CAZ001"]})))
+ assert "Pacific Standard Time" in alert_words([row]) and "Central" not in alert_words([row])
+ assert warning_label(row)=="Dec 16 10:00 AM PST"
+ row["zones"]=alert_zones(dict(headline="Until 1 PM EST / noon CST"))
+ assert warning_label(row)=="Dec 16 1:00 PM EST / Dec 16 12:00 PM CST"
+ assert "Central Standard Time" in warning_expiry(row) and "Eastern Standard Time" in warning_expiry(row)
+ assert warning_label(dict(end="2026-12-16T11:00:00-07:00")).endswith("11:00 AM UTC-07:00")
  assert "products" not in alert_words([dict(event="High Wind Warning",area="Los Angeles, CA",end="2026-12-12T23:00:00Z")])
  with tempfile.TemporaryDirectory() as d:
   p=pl.Path(d);air=dt.datetime(2026,12,12,10,tzinfo=U)
@@ -245,7 +304,7 @@ def alerts():
   if not stamp(p["effective"])<=now()<end:continue
   priority=(int(bool(re.search(r"^(Tornado Warning|Flash Flood (Warning|Emergency)|Extreme Wind Warning|Tsunami Warning|Hurricane Warning)",e))),{"Extreme":4,"Severe":3,"Moderate":2,"Minor":1}.get(p.get("severity"),0),int("Warning" in e))
   area="; ".join(p["areaDesc"].split(";")[:2])
-  rows.append(dict(event=safe(e),area=safe(area,500),end=end.isoformat(),id=p["id"],priority=priority))
+  rows.append(dict(event=safe(e),area=safe(area,500),end=end.isoformat(),zones=alert_zones(p),id=p["id"],priority=priority))
  return ranked_warnings(rows)
 def world(air):
  rows=[]
@@ -300,7 +359,7 @@ def world_words(x):
  return f"In {x['city']}, we're expecting about {x['temp']} degrees Fahrenheit around {spoken_time(stamp(x['valid']),zone)} local time."
 def alert_words(rows):
  if not rows:return "The National Weather Service had no matching weather warnings, watches or advisories in this report. Keep checking your local forecast."
- return "Here are some of the weather alerts we're watching across the country. "+" ".join(f"A {x['event'].lower()} is in effect for areas including {spoken_geo(x['area'].split(';')[0].strip())}. It is scheduled to expire at {spoken_time(stamp(x['end']))}, Central Time." for x in rows[:3])+" If you're in an affected area, check the latest instructions from your local weather office at weather dot gov. Other warnings, watches and advisories may also be in effect."
+ return "Here are some of the weather alerts we're watching across the country. "+" ".join(f"A {x['event'].lower()} is in effect for areas including {spoken_geo(x['area'].split(';')[0].strip())}. It is scheduled to expire {warning_expiry(x)}." for x in rows[:3])+" If you're in an affected area, check the latest instructions from your local weather office at weather dot gov. Other warnings, watches and advisories may also be in effect."
 DIRECTIONS={"N":"north","NE":"northeast","E":"east","SE":"southeast","S":"south","SW":"southwest","W":"west","NW":"northwest","NNE":"north northeast","ENE":"east northeast","ESE":"east southeast","SSE":"south southeast","SSW":"south southwest","WSW":"west southwest","WNW":"west northwest","NNW":"north northwest"}
 def detailed_words(p):
  text=words(p)
@@ -409,21 +468,21 @@ def capture(root,air,key):
  def report(i,lines,script,src,city=None,periods=None,national=None):
   d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],("Here's your updated "+spoken_time(air)+" Central forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air)} Central weather update. ")+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,ET)+" Eastern forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,ET)} Eastern weather update. ")+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
   closing="Keep that in mind when making your plans over the next few days." if i==1 else "There is still time for that outlook to change, so check back as we get closer."
-  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+fmt(stamp(c["issue"]))],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
+  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
  chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
  comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
  report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join("In "+c["city"]+", "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
- report(4,[f"{x['city']}: {x['temp']} F | {fmt(stamp(x['valid']))}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
+ report(4,[f"{x['city']}: {x['temp']} F | {local_stamp(stamp(x['valid']),x['city'])}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
  def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
- report(5,[x["event"]+" | "+x["area"].split(";")[0].strip() for x in top]+["Selected active alerts; full instructions at weather.gov"],alert_words(a),"National Weather Service active alerts")
+ report(5,[line for x in top for line in (x["event"]+" | "+x["area"].split(";")[0].strip(),"Until "+warning_label(x))]+["Selected active alerts; full instructions at weather.gov"],alert_words(a),"National Weather Service active alerts")
  b=p["Boston"];v=b["periods"][:3]
  if n:
   ts="The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in n[:4])+". See the latest official advisories."
@@ -606,7 +665,7 @@ def render(root,index,out,models):
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
   dr.rectangle((0,640,1280,720),fill="#081a2c")
-  fit(dr,(30,650),"RECORDED "+fmt(stamp(j["capturedAt"]))+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
+  fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(ET).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
   fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
   im.save(path)
   return path
