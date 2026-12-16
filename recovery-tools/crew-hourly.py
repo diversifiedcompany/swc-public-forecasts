@@ -418,6 +418,29 @@ def narration_bed_target(voice_rms):
  # Target roughly 18 dB below speech; at most 15 dB below quiet narration.
  return min(.045,max(.025,voice_rms*10**(-18/20)),voice_rms*10**(-15/20))
 
+# Layout coordinates are logical 720p units, but all new graphics are rasterized
+# directly into a 1080p canvas, with native-size text and vector map rasterization.
+NATIVE_SIZE=(1920,1080)
+def px(value):return round(value*1.5)
+class NativeDraw:
+ def __init__(self,image):
+  from PIL import ImageDraw
+  self.draw=ImageDraw.Draw(image)
+ def coords(self,values):return tuple(px(v) for v in values)
+ def rectangle(self,xy,**kw):
+  if "width" in kw:kw["width"]=px(kw["width"])
+  self.draw.rectangle(self.coords(xy),**kw)
+ def rounded_rectangle(self,xy,radius,**kw):
+  self.draw.rounded_rectangle(self.coords(xy),radius=px(radius),**kw)
+ def ellipse(self,xy,**kw):
+  if "width" in kw:kw["width"]=px(kw["width"])
+  self.draw.ellipse(self.coords(xy),**kw)
+ def text(self,xy,text,**kw):self.draw.text(self.coords(xy),text,**kw)
+ def textlength(self,text,**kw):return self.draw.textlength(text,**kw)/1.5
+def assert_native_video(path):
+ probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-of","json",str(path)]))
+ streams=[x for x in probe["streams"] if x["codec_type"]=="video"]
+ assert len(streams)==1 and (streams[0]["width"],streams[0]["height"])==NATIVE_SIZE,"Native 1080p video required"
 def render(root,index,out,models):
  import numpy as np, soundfile as sf, torch, cv2
  from PIL import Image,ImageDraw,ImageFont
@@ -503,7 +526,7 @@ def render(root,index,out,models):
  audio_mix=dict(musicRms=round(bed_rms,6),activeVoiceRms=round(voice_rms,6),musicRelativeDb=bed_db,arrangement="existing-house-chord-bed",seriousVoiceOnly=bool(d["serious"]))
  from PIL import ImageOps
  import io,math,cairosvg
- def font(size,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",size)
+ def font(size,b=False):return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans"+("-Bold" if b else "")+".ttf",px(size))
  def project(lon,lat,world):
   r=math.pi/180
   if world:
@@ -531,16 +554,16 @@ def render(root,index,out,models):
  isworld=index==4
  mapfile=pl.Path(__file__).parent/"maps"/("villain-world.svg" if isworld else "villain-us.svg")
  mw,mh=(470,235) if isworld else (470,308)
- mapimg=Image.open(io.BytesIO(cairosvg.svg2png(url=str(mapfile),output_width=mw,output_height=mh))).convert("RGB") if points else None
+ mapimg=Image.open(io.BytesIO(cairosvg.svg2png(url=str(mapfile),output_width=px(mw),output_height=px(mh)))).convert("RGB") if points else None
  with Image.open(io.BytesIO(approved_logo_bytes())) as original:
   logo=original.convert("RGBA").crop((300,145,1370,745))
- logo.thumbnail((174,96),Image.Resampling.LANCZOS)
+ logo.thumbnail((px(174),px(96)),Image.Resampling.LANCZOS)
  assert logo.width>100 and logo.height>50
  art_cache={}
  def plate(kind,idx,path):
-  im=Image.new("RGB",(1280,720),"#102b46");dr=ImageDraw.Draw(im)
+  im=Image.new("RGB",NATIVE_SIZE,"#102b46");dr=NativeDraw(im)
   dr.rectangle((0,0,1280,105),fill="#081a2c")
-  im.paste(logo,(22,(105-logo.height)//2),logo)
+  im.paste(logo,(px(22),(px(105)-logo.height)//2),logo)
   fit(dr,(220,22),"STEVENS WEATHER CENTER",1030,34,bold=True)
   fit(dr,(221,65),j["label"]+"  |  "+d["title"].upper(),1029,21,"#87d9ff")
   dr.rectangle((20,118,526,625),fill="#1c405f",outline="#58bceb",width=3)
@@ -550,16 +573,16 @@ def render(root,index,out,models):
     asset=art["asset"]
     if asset not in art_cache:
      raw=get("https://stevensweathercenter.com/characters/"+asset+".webp",3000000,86400,True)
-     with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),(490,390))
+     with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),(px(490),px(390)))
     picture=art_cache[asset]
-    im.paste(picture,(23+(500-picture.width)//2,125+(410-picture.height)//2),picture)
+    im.paste(picture,(px(23)+(px(500)-picture.width)//2,px(125)+(px(410)-picture.height)//2),picture)
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
    fit(dr,(40,525),art.get("headline",art["name"].upper()+" | WEATHER DRAMA"),465,22,"#ffcf98",True)
    fit(dr,(40,552),"EOTW = END OF THE WORLD | SWC HUMOR" if art.get("eotw") else "SWC WEATHER DRAMA",465,17,"#ffcf98",True)
   elif mapimg:
-   mx,my=38,190;im.paste(mapimg,(mx,my))
+   mx,my=38,190;im.paste(mapimg,(px(mx),px(my)))
    for city,lat,lon in points:
     u,v=project(lon,lat,isworld)
     if 0<=u<=1 and 0<=v<=1:
@@ -596,9 +619,10 @@ def render(root,index,out,models):
  bg=out/"plates.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i",listing,"-vf","fps=25,format=yuv420p","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast",bg])
  final=out/"segment.mp4"
- call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=500:450:force_original_aspect_ratio=decrease,pad=500:450:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=23:121:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
+ call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=750:676:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:676:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ assert_native_video(final)
+ receipt=dict(width=1920,height=1080,desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
@@ -624,9 +648,10 @@ def hourly_opening(out):
  sound=out/"opening-theme.wav";hourly_theme(sound)
  v=out/"opening.mp4"
  # Existing approved branding and a distinct readable title for exactly 75 frames.
- filt="[0:v]crop=1070:600:300:145,scale=650:-2,format=yuv420p,pad=1280:720:(ow-iw)/2:65:color=0x081a2c,setsar=1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Hourly Forecast':fontcolor=white:fontsize=74:x=(w-tw)/2:y=510,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='STEVENS WEATHER CENTER':fontcolor=0x87d9ff:fontsize=28:x=(w-tw)/2:y=608,format=yuv420p[v]"
+ filt="[0:v]crop=1070:600:300:145,scale=976:-2,format=yuv420p,pad=1920:1080:(ow-iw)/2:98:color=0x081a2c,setsar=1,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Hourly Forecast':fontcolor=white:fontsize=111:x=(w-tw)/2:y=765,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='STEVENS WEATHER CENTER':fontcolor=0x87d9ff:fontsize=42:x=(w-tw)/2:y=912,format=yuv420p[v]"
  call(["ffmpeg","-nostdin","-v","error","-y","-loop","1","-framerate","25","-i",logo,"-i",sound,"-filter_complex_threads","1","-filter_complex",filt,"-map","[v]","-map","1:a:0","-t","3","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",v])
  probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
+ assert_native_video(v)
  assert abs(float(probe["format"]["duration"])-3)<.1 and len(frames(v))==75
  info=sp.run(["ffmpeg","-hide_banner","-nostdin","-i",str(v),"-vn","-af","volumedetect","-f","null","-"],capture_output=True,text=True,check=True).stderr
  mean=re.search(r"mean_volume: (-?[0-9.]+) dB",info)
@@ -640,6 +665,7 @@ def assemble(root,segments,out):
   p=segments/d["id"];r=json.loads((p/"receipt.json").read_text());v=p/"segment.mp4"
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
   assert r["sha256"]==sha(v) and r["bytes"]==v.stat().st_size
+  assert_native_video(v)
   rs.append(r)
  # Recheck urgent warning identities and NHC status before publishing candidate.
  current=alerts()
@@ -653,12 +679,13 @@ def assemble(root,segments,out):
  v=out/(j["id"]+".mp4");call(["ffmpeg","-v","error","-f","concat","-safe","0","-i",listing,"-c","copy","-movflags","+faststart",v]);listing.unlink()
  call(["ffmpeg","-v","error","-xerror","-i",v,"-f","null","-"])
  probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
+ assert_native_video(v)
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
  assert abs(float(probe["format"]["duration"])-3-sum(r["duration"] for r in rs))<2
  assert frames(v)==frames(opening),"Immutable opening frames do not match assembled recording"
  opening.unlink()
  assert v.stat().st_size<100*1024*1024
- window(air,late=j.get("late",False));rec=dict(id=j["id"],filename=v.name,recordedAt=stamp(j["capturedAt"]).strftime("%Y-%m-%dT%H:%M:%SZ"),slot=j["slot"],airAt=j["airAt"],sha256=sha(v),bytes=v.stat().st_size,desks=rs,checkedAt=now().isoformat(),duration=probe["format"]["duration"],status="rendered-not-published")
+ window(air,late=j.get("late",False));rec=dict(width=1920,height=1080,id=j["id"],filename=v.name,recordedAt=stamp(j["capturedAt"]).strftime("%Y-%m-%dT%H:%M:%SZ"),slot=j["slot"],airAt=j["airAt"],sha256=sha(v),bytes=v.stat().st_size,desks=rs,checkedAt=now().isoformat(),duration=probe["format"]["duration"],status="rendered-not-published")
  # Retain exact public official inputs for independent release-time verification.
  snapshot=(root/"edition.json").read_bytes()
  (out/"edition.json").write_bytes(snapshot)
