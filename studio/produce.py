@@ -71,12 +71,13 @@ def encode(e):
  os.environ.update(TOTAL=str(total))
  mix=f'[1:a]atempo={rate},highpass=f=75,loudnorm=I=-17:TP=-2:LRA=9,adelay=3400:all=1[sp];[2:a]asplit[a][b];[a]atrim=0:5,afade=t=out:st=2:d=3,volume=-6dB[intro];[b]atrim=10:15,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=1.5,afade=t=out:st=4:d=1,adelay={int((duration-5)*1000)}:all=1,volume=-7dB[outro];[sp][intro][outro]amix=inputs=3:normalize=0,alimiter=limit=.92:level=0[s]'
  with sp.Popen([sys.executable,'show.py'],stdout=sp.PIPE) as gen:
-  sp.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-framerate','25','-i','-','-i','dialog.wav','-i','theme.m4a','-filter_complex',mix,'-map','0:v','-map','[s]','-c:v','libx264','-preset','veryfast','-threads','3','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','128k','-movflags','+faststart','episode.mp4'],stdin=gen.stdout,check=True)
+  sp.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-framerate','25','-i','-','-i','dialog.wav','-i','theme.m4a','-filter_complex',mix,'-map','0:v','-map','[s]','-c:v','libx264','-preset','veryfast','-threads','3','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','128k','-movflags','+faststart','episode.mp4'],stdin=gen.stdout,check=True)
   assert gen.wait()==0
  f=Path('episode.mp4');assert 500000<f.stat().st_size<45000000
  sp.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',f,'-f','null','-'],check=True)
  streams=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',f]))['streams']
  assert len(streams)==2 and all(abs(float(s['duration'])-duration)<.16 for s in streams)
+ assert (streams[0]['width'],streams[0]['height'])==(1920,1080)
  assert int(streams[0]['nb_frames'])==total
  Path('receipt.json').write_text(json.dumps(dict(id=e['id'],wardrobe=outfits,motion=Path('motion.txt').read_text(),title=e['topic'],urls=e['urls'],duration=duration,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size)))
 if __name__=='__main__':
