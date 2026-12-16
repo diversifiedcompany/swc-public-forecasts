@@ -15,6 +15,18 @@ DESKS=[
 VOICE_SPEEDS={"ava-hart":1.05,"grant-mercer":1.06,"elena-frost":1.05,"noah-skye":1.04,"lila-stone":1.05,"tyler-gale":1.02,"marina-cross":1.05}
 LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","af_kore")
 def delivery_speed(desk):return VOICE_SPEEDS[desk]
+# Retain every narrated sentence; only modestly tighten routine body speech
+# when the actual synthesized duration would consume the hourly wheel.
+ROUTINE_DESK_BUDGET={"ava-hart":60,"grant-mercer":60,"elena-frost":60,"noah-skye":65,"lila-stone":35}
+def routine_pace_factor(desk,serious,total,intro):
+ if serious or desk not in ROUTINE_DESK_BUDGET:return 1.0
+ budget=ROUTINE_DESK_BUDGET[desk]
+ if total<=budget or not 0<intro<budget:return 1.0
+ return min(1.10,max(1.0,(total-intro)/(budget-intro)))
+def paced_body_bytes(raw,rate,factor):
+ # Pitch-preserving tempo adjustment, never trim a sentence or the presenter intro.
+ return sp.check_output(["ffmpeg","-nostdin","-v","error","-xerror","-f","f32le","-ar",str(rate),"-ac","1","-i","pipe:0","-af",f"atempo={factor:.8f}","-f","f32le","pipe:1"],input=raw,timeout=20)
+
 def pronunciation(text):return re.sub(r"\brecount(?=s?\b|ed\b|ing\b)", "ree-count", text, flags=re.I)
 CITIES={"Chicago":"41.8781,-87.6298","New York":"40.7128,-74.0060","Dallas":"32.7767,-96.7970","Seattle":"47.6062,-122.3321","Miami":"25.7617,-80.1918","Denver":"39.7392,-104.9903","Boston":"42.3601,-71.0589"}
 def now():return dt.datetime.now(U)
@@ -177,6 +189,21 @@ def check_plan():
  assert "The wind will be coming from the west at 5 miles per hour." in detailed_words(safe_period)
  assert "partly sunny" not in words(safe_period).lower()
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
+ assert routine_pace_factor("ava-hart",False,60,3)==1
+ assert 1<routine_pace_factor("ava-hart",False,66,3)<=1.10
+ assert routine_pace_factor("noah-skye",False,120,3)==1.10
+ assert routine_pace_factor("tyler-gale",True,90,3)==1
+ assert routine_pace_factor("marina-cross",False,90,3)==1
+ from unittest.mock import patch
+ from urllib.error import HTTPError
+ module=sys.modules[__name__]
+ with patch.object(module,"get",side_effect=[TimeoutError("transient"),{"features":[]}]) as fetch,patch("time.sleep"):
+  assert active_alert_feed()=={"features":[]} and fetch.call_count==2
+ with patch.object(module,"get",side_effect=HTTPError("https://api.weather.gov",403,"denied",{},None)) as fetch,patch("time.sleep"):
+  try:active_alert_feed()
+  except HTTPError:pass
+  else:raise AssertionError("Forbidden request must fail closed")
+  assert fetch.call_count==1
  assert DESKS[1][2]=="am_michael" and DESKS[5][2]=="am_fenrir"
  assert pronunciation("Demand a recount. Recounting the votes.")=="Demand a ree-count. ree-counting the votes."
  for level in (.06,.12,.25,.5):
@@ -291,8 +318,18 @@ def narrated_warnings_current(recorded, active):
     if not selected:return True
     floor=min(tuple(a["priority"]) for a in selected)
     return all(tuple(a["priority"])<=floor or sig(a) in chosen for a in active)
+def active_alert_feed():
+ from urllib.error import HTTPError,URLError
+ import time
+ for attempt in range(3):
+  try:return get("https://api.weather.gov/alerts/active?status=actual",12000000,60)
+  except HTTPError as exc:
+   if exc.code not in (429,500,502,503,504) or attempt==2:raise
+  except (URLError,TimeoutError):
+   if attempt==2:raise
+  time.sleep(2*(attempt+1))
 def alerts():
- j=get("https://api.weather.gov/alerts/active?status=actual",12000000,60)
+ j=active_alert_feed()
  assert j["type"]=="FeatureCollection" and not (j.get("pagination") or {}).get("next")
  rows=[]
  for f in j["features"]:
@@ -539,6 +576,15 @@ def render(root,index,out,models):
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
  duration=len(audio)/rate;assert 8<duration<150
+ pace=routine_pace_factor(d["id"],d["serious"],duration,len(intro)/rate)
+ if pace>1:
+  body=audio[len(intro):]
+  paced=np.frombuffer(paced_body_bytes(body.astype("<f4").tobytes(),rate,pace),dtype="<f4")
+  assert len(paced)>0 and np.isfinite(paced).all() and np.max(np.abs(paced))>.02
+  assert abs(len(paced)/rate-len(body)/rate/pace)<.25
+  ratio=len(paced)/len(body)
+  cues=[cues[0]]+[(kind,k,seconds*ratio) for kind,k,seconds in cues[1:]]
+  audio=np.concatenate([intro,paced]);duration=len(audio)/rate
  speech=out/"speech.wav";sf.write(speech,intro,rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
@@ -681,7 +727,7 @@ def render(root,index,out,models):
  final=out/"segment.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
@@ -740,6 +786,7 @@ def assemble(root,segments,out):
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
  assert [(v["width"],v["height"]) for v in probe["streams"] if v["codec_type"]=="video"]==[(1920,1080)]
  assert abs(float(probe["format"]["duration"])-3-sum(r["duration"] for r in rs))<2
+ assert 300<=float(probe["format"]["duration"])<=420,"Edition outside the existing independent admission runtime; fresh recovery required"
  assert frames(v)==frames(opening),"Immutable opening frames do not match assembled recording"
  opening.unlink()
  assert v.stat().st_size<100*1024*1024
