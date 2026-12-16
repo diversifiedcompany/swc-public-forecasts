@@ -103,6 +103,28 @@ jobs:
         id: deployment
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Check the public Roku catalog against every approved recording after deploy
+        run: |
+          python3 - <<'PY'
+          import json,time,urllib.request,os
+          from pathlib import Path
+          expected=json.loads(Path("_site/catalog.json").read_text())
+          for n in range(10):
+              try:
+                  url="https://diversifiedcompany.github.io/swc-public-forecasts/catalog.json?receipt="+os.environ["GITHUB_RUN_ID"]+"-"+str(n)
+                  with urllib.request.urlopen(url,timeout=12) as r:
+                      observed=json.load(r)
+                  if expected==observed:
+                      print("Verified public Roku recordings:",len(observed["items"]))
+                      for item in observed["items"]:
+                          print(item["id"],item["title"])
+                      break
+              except (OSError,ValueError):
+                  pass
+              if n<9:time.sleep(8)
+          else:
+              raise RuntimeError("Published Roku catalog does not match the verified archive")
+          PY
   verify-chronology:
     if: github.ref == 'refs/heads/develop/roku-recording-chronology' || github.ref == 'refs/heads/develop/roku-chronology-marker'
     permissions:
