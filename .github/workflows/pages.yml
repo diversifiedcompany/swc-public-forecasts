@@ -91,6 +91,8 @@ jobs:
         run: |
           for attempt in $(seq 1 12); do
             if [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate | jq -s --arg name "$PAGES_ARTIFACT_NAME" '[.[].artifacts[] | select(.name == $name and .expired == false)] | length')" = 1 ]; then
+              # The Pages artifact index can lag the Actions API immediately after finalization.
+              sleep 25
               exit 0
             fi
             sleep 5
