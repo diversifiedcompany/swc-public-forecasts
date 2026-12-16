@@ -6,7 +6,7 @@ on:
     - cron: '49 * * * *'
   workflow_dispatch:
   pull_request:
-    paths: ['.github/workflows/swc-hourly-preair.yml']
+    paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py']
   push:
     branches: [main]
     paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py', 'recovery-tools/live-approve.py', 'recovery-tools/hourly-request.json']
@@ -35,6 +35,20 @@ jobs:
           sudo timeout --kill-after=10s 120s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends ffmpeg espeak-ng libegl1 libegl-mesa0 libgles2 libportaudio2
           command -v ffmpeg
           command -v espeak-ng
+          python3 recovery-tools/crew-hourly.py test
+          PYTHONPATH=recovery-tools python3 - <<'PY'
+          import importlib,math,struct
+          m=importlib.import_module("crew-hourly")
+          rate=24000
+          raw=b"".join(struct.pack("<f",.2*math.sin(2*math.pi*440*i/rate)) for i in range(8*rate))
+          out=m.paced_body_bytes(raw,rate,1.10)
+          values=[x[0] for x in struct.iter_unpack("<f",out)]
+          duration=len(values)/rate
+          assert abs(duration-8/1.10)<.25
+          crossings=sum(a<=0<b for a,b in zip(values,values[1:]))
+          assert abs(crossings/duration-440)<5
+          print("Measured bounded tempo with preserved pitch",duration,crossings/duration)
+          PY
   plan:
     if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
