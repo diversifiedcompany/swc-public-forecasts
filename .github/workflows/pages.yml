@@ -5,6 +5,7 @@ on:
     paths:
       - '*.mp4'
       - approved-media.json
+      - 'studio/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions:
@@ -67,6 +68,16 @@ jobs:
           items.sort(key=lambda row:(recorded_by_id[row["id"]],row["id"]),reverse=True)
           (dest/"catalog.json").write_text(json.dumps({"schemaVersion":1,"order":"recordedAt","items":items},indent=2)+"\n")
           (dest/"index.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><title>Stevens Weather Center</title><h1>Stevens Weather Center forecast library</h1><a href="catalog.json">Forecast catalog</a></html>')
+          # Keep presenter previews out of the recording manifest and Roku feed.
+          studio = dest / "studio"
+          studio.mkdir()
+          for filename in ("index.html","captions.vtt","poster.jpg","SWC-Studio-Preview-1080p.mp4"):
+              source = Path("studio") / filename
+              if source.is_symlink() or not source.is_file():
+                  raise ValueError("Studio asset missing")
+              if filename.endswith(".mp4") and hashlib.sha256(source.read_bytes()).hexdigest() != "5606d7bdb7b2251616088229c86a76418e908d6960157443ae19ad387295db74":
+                  raise ValueError("Studio preview identity mismatch")
+              shutil.copyfile(source, studio/filename)
           print("Verified approved forecast files:",len(items))
           PY
       - uses: actions/upload-pages-artifact@v4
