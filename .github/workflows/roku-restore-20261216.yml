@@ -1,4 +1,4 @@
-name: Restore Roku morning recordings on December 16
+name: Recover remaining approved Roku recordings within the December 16 archive window
 on:
   push:
     branches: [main]
@@ -19,7 +19,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Verify both approved sources before restoring exact Roku copies
+      - name: Verify the approved source files before restoring exact Roku copies
         run: |
           python3 - <<'PY'
           import json,hashlib,pathlib,datetime as dt,shutil,subprocess
@@ -29,7 +29,7 @@ jobs:
           rows=json.loads(catalog.read_text())
           live=json.loads(P("live-approved-media.json").read_text())
           ET=ZoneInfo("America/New_York")
-          for slot,filename,sha,at in [["2026-12-16-04","swc-20261216T094505Z.mp4","597d371a319af77bc58e71c02eb6ac121ea3b9f03ceb38fcb8b0d932764aa4f8","2026-12-16T10:00:00Z"],["2026-12-16-05","swc-20261216T104505Z.mp4","99f016d3a5b6f6b9ac540fb621cdd6c81fdb90da3a7b47482f774b6f2feddc2c","2026-12-16T11:00:00Z"]]:
+          for slot,filename,sha,at in [["2026-12-15-14","swc-20261215T194505Z.mp4","8ee23f05f4af3b7df67f10038c10caef23a4373f27e87ebe918ce52c8e800ad6","2026-12-15T20:00:00Z"],["2026-12-15-15","swc-20261215T204505Z.mp4","c239d119aa70346f39dd5e4109499feed46333ca58e93aff5c396f92f8605179","2026-12-15T21:00:00Z"],["2026-12-15-16","swc-20261215T214505Z.mp4","ac8b2872dbb54099efd310e12be0fff547aabfe81c7cd83899c5ab58948f0363","2026-12-15T22:00:00Z"],["2026-12-15-20","swc-20261216T014505Z.mp4","48fa368c1e32072cddbe50c3040e2a04b74d6ef252bb89f39cb7461e59ac1e7c","2026-12-16T02:00:00Z"]]:
               match=[r for r in live if r["slot"]==slot]
               assert len(match)==1
               a=match[0]
@@ -59,6 +59,11 @@ jobs:
               rows.insert(next((j for j,x in enumerate(rows) if x["recordedAt"]>row["recordedAt"]),len(rows)),row)
               subprocess.run(["git","add","--",filename],check=True)
               print("Restored exact recording",filename,at,sha)
+          for row in rows:
+              if row.get("editionKind")!="hourly-seven-presenter": continue
+              air,cap=fmt(row["airAt"]),fmt(row["recordedAt"])
+              assert air.minute==air.second==0 and -1200<=(air-cap).total_seconds()<=3600
+              row["title"]=f"SWC Hourly Forecast - {air:%B %d, %Y} (recorded) - {air:%-I %p %Z} seven-meteorologist update, captured {cap:%b %d %I:%M %p %Z}"
           assert len(rows)<=60 and sum(x["bytes"] for x in rows)<=450000000
           catalog.write_text(json.dumps(rows,sort_keys=True,indent=2)+"\n")
           PY
@@ -69,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           git diff --cached --quiet && exit 0
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Restore exact 5 AM and 6 AM Eastern recordings to Roku on demand"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Restore missing approved archive recordings and give all hourly Roku titles matching Eastern times"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:main
