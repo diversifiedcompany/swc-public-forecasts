@@ -771,17 +771,25 @@ def assemble(root,segments,out):
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
   assert r["sha256"]==sha(v) and r["bytes"]==v.stat().st_size
   rs.append(r)
+ print("ASSEMBLY: seven desk identities and digests verified",flush=True)
  # Recheck urgent warning identities and NHC status before publishing candidate.
+ print("ASSEMBLY: checking current official alerts",flush=True)
  current=alerts()
+ print("ASSEMBLY: current official alerts fetched",flush=True)
  def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
  assert urgent(current)==urgent(j["alerts"]),"Urgent alert change; fresh weather required"
  assert narrated_warnings_current(j["alerts"],current),"Narrated warning change; fresh weather required"
+ print("ASSEMBLY: checking NHC",flush=True)
  assert {x["name"] for x in tropical()}=={x["name"] for x in j["tropical"]},"Tropical change"
  assert all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()),"Forecast period expired"
+ print("ASSEMBLY: rendering and verifying opening",flush=True)
  opening,opening_receipt=hourly_opening(out)
+ print("ASSEMBLY: opening verified; concatenating exact segments",flush=True)
  listing=out/"concat.txt";listing.write_text("file '"+str(opening.resolve())+"'\n"+"".join("file '"+str((segments/d["id"]/"segment.mp4").resolve())+"'\n" for d in j["reports"]))
  v=out/(j["id"]+".mp4");call(["ffmpeg","-v","error","-f","concat","-safe","0","-i",listing,"-c","copy","-movflags","+faststart",v]);listing.unlink()
- call(["ffmpeg","-v","error","-xerror","-i",v,"-f","null","-"])
+ print("ASSEMBLY: full 1080p audio/video decode",flush=True)
+ call(["ffmpeg","-nostdin","-v","error","-xerror","-i",v,"-f","null","-"],timeout=240)
+ print("ASSEMBLY: full decode passed; checking format and opening frames",flush=True)
  probe=json.loads(sp.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(v)]))
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
  assert [(v["width"],v["height"]) for v in probe["streams"] if v["codec_type"]=="video"]==[(1920,1080)]
