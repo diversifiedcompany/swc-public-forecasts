@@ -5,6 +5,7 @@ on:
     paths:
       - '*.mp4'
       - approved-media.json
+      - live-approved-media.json
       - 'studio/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -39,6 +40,41 @@ jobs:
           rows = json.loads(Path("approved-media.json").read_text())
           if not isinstance(rows,list) or not 0 < len(rows) <= 200:
               raise ValueError("Invalid approval manifest")
+          from zoneinfo import ZoneInfo
+          def recover_approved(rows,archive,now):
+              # Use only already approved, full hourly recordings once airing has finished.
+              zone=ZoneInfo("America/New_York")
+              recovered={}
+              taken={r.get("airAt") for r in rows}
+              known={r["id"] for r in rows}
+              remaining=450000000-sum(r["bytes"] for r in rows)
+              for x in sorted(archive,key=lambda r:r["airAt"],reverse=True):
+                  if x.get("liveApproved") is not True or x.get("editionKind")!="hourly-seven-presenter":continue
+                  if x["id"] in known or x["airAt"] in taken:continue
+                  air=datetime.fromisoformat(x["airAt"].replace("Z","+00:00"))
+                  cap=datetime.fromisoformat(x["recordedAt"].replace("Z","+00:00"))
+                  if (now-air).total_seconds()<1200 or not 0<(now-cap).total_seconds()<86400:continue
+                  if not 300<=float(x["duration"])<=420 or not 0<(air-cap).total_seconds()<=3600:continue
+                  if int(air.timestamp())%3600 or air.microsecond or len(rows)>=60 or not 0<x["bytes"]<=min(104857600,remaining):continue
+                  name=x["filename"]
+                  if not re.fullmatch(r"swc-[0-9]{8}T[0-9]{6}Z[.]mp4",name) or name!=x["id"]+".mp4" or x["mediaPath"]!="live-media/"+name:continue
+                  if not re.fullmatch("[0-9a-f]{64}",x["sha256"]):continue
+                  source=Path(x["mediaPath"])
+                  if source.parent.is_symlink() or source.is_symlink() or not source.is_file() or source.stat().st_size!=x["bytes"]:continue
+                  if hashlib.sha256(source.read_bytes()).hexdigest()!=x["sha256"]:continue
+                  row={k:x[k] for k in ("id","filename","airAt","recordedAt","bytes","sha256","editionKind")}
+                  air,cap=air.astimezone(zone),cap.astimezone(zone)
+                  row['title']=f"SWC Hourly Forecast - {air:%B %d, %Y} (recorded) - {air:%-I %p %Z} seven-meteorologist update, captured {cap:%b %d %I:%M %p %Z}"
+                  rows.append(row)
+                  taken.add(x["airAt"]);known.add(x["id"])
+                  remaining-=x["bytes"]
+                  recovered[name]=x["mediaPath"]
+              return recovered
+          recovered={}
+          if Path("live-approved-media.json").is_file():
+              archive=json.loads(Path("live-approved-media.json").read_text())
+              recovered=recover_approved(rows,archive,datetime.now(timezone.utc))
+              print("Verified missed hourly recordings:",sorted(recovered))
           dest = Path("_site")
           dest.mkdir()
           items, seen, recorded_by_id = [], set(), {}
@@ -50,13 +86,13 @@ jobs:
               if recorded.strftime("swc-%Y%m%dT%H%M%SZ") != ident or recorded.strftime("%Y-%m-%dT%H:%M:%SZ") != row["recordedAt"]:
                   raise ValueError("Recording timestamp does not match stable ID")
               recorded_by_id[ident] = recorded
-              path = Path(name)
+              path = Path(recovered.get(name,name))
               if not path.is_file() or path.is_symlink():
                   raise ValueError("Approved media file missing: "+name)
               data = path.read_bytes()
               if len(data) != row["bytes"] or hashlib.sha256(data).hexdigest() != row["sha256"] or data[4:8] != b"ftyp":
                   raise ValueError("Approved media checksum or format mismatch")
-              stamp = subprocess.check_output(["git","log","-1","--format=%cI","--",name],text=True).strip()
+              stamp = subprocess.check_output(["git","log","-1","--format=%cI","--",str(path)],text=True).strip()
               published = datetime.fromisoformat(stamp).astimezone(timezone.utc).isoformat().replace("+00:00","Z")
               if datetime.fromisoformat(published.replace("Z","+00:00")) > datetime.now(timezone.utc):
                   raise ValueError("Future publication date")
@@ -144,10 +180,11 @@ jobs:
           source = Path(".github/workflows/pages.yml").read_text()
           block = source.split("      - name: Validate approved media and generate public catalog\n", 1)[1].split("      - uses: actions/upload-pages-artifact", 1)[0]
           script = textwrap.dedent(block.split("python3 - <<'PY'\n", 1)[1].rsplit("          PY", 1)[0])
-          exec(compile(script, "pages-generator", "exec"), {})
+          proof={}
+          exec(compile(script, "pages-generator", "exec"), proof)
           generated = json.loads(Path("_site/catalog.json").read_text())
           rows = json.loads(Path("approved-media.json").read_text())
-          expected = sorted(rows, key=lambda r: (r["recordedAt"], r["id"]), reverse=True)
+          expected = sorted(proof["rows"], key=lambda r: (r["recordedAt"], r["id"]), reverse=True)
           assert [r["id"] for r in generated["items"]] == [r["id"] for r in expected]
           with urllib.request.urlopen("https://diversifiedcompany.github.io/swc-public-forecasts/catalog.json", timeout=30) as response:
               live = json.load(response)
