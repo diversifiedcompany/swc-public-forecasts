@@ -53,6 +53,16 @@ def delay_for(air, now):
     bounded(air, now)
     return max(0, 125 - (now-air).total_seconds())
 
+def active_preair_runs(rows, air):
+    """Within the current recovery window, defer to a still-running preair owner."""
+    start = air - dt.timedelta(minutes=35)
+    end = air + dt.timedelta(minutes=20)
+    return [r["id"] for r in rows
+            if r.get("head_branch") == "main"
+            and r.get("event") in ("push", "schedule", "workflow_dispatch")
+            and r.get("status") != "completed"
+            and start <= stamp(r["created_at"]) < end]
+
 class TriggerTests(unittest.TestCase):
     def setUp(self):
         self.air = stamp("2026-12-16T13:00:00Z")
@@ -62,6 +72,14 @@ class TriggerTests(unittest.TestCase):
             "name":PRODUCER,"conclusion":"failure","event":"push"}}
         self.capture = {"airAt":"2026-12-16T13:00:00Z","capturedAt":"2026-12-16T12:45:05Z",
                         "slot":"2026-12-16-07","id":"swc-20261216T124505Z","late":False}
+    def test_active_preair_owner_excludes_unrelated_and_completed(self):
+        row = {"id": 1, "head_branch": "main", "event": "push",
+               "status": "in_progress", "created_at": "2026-12-16T12:36:46Z"}
+        rows = [row, dict(row,id=2,status="completed"),
+                dict(row,id=3,created_at="2026-12-16T11:36:46Z"),
+                dict(row,id=4,head_branch="feature"),
+                dict(row,id=5,created_at="2026-12-16T13:34:00Z")]
+        self.assertEqual(active_preair_runs(rows,self.air),[1])
     def test_actual_failure_window(self):
         self.assertEqual(failure_air(self.event,self.capture,self.now),self.air)
         self.assertEqual(delay_for(self.air,self.now),692)
