@@ -5,15 +5,32 @@ on:
     - cron: '40,45 * * * *'
     - cron: '49 * * * *'
   workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/swc-hourly-preair.yml']
   push:
     branches: [main]
     paths: ['.github/workflows/swc-hourly-preair.yml', 'recovery-tools/crew-hourly.py', 'recovery-tools/live-approve.py', 'recovery-tools/hourly-request.json']
 permissions:
   contents: read
 concurrency:
-  group: swc-recurring-hourly-preair
+  group: ${{ github.event_name == 'pull_request' && format('swc-preair-apt-test-{0}', github.event.pull_request.number) || 'swc-recurring-hourly-preair' }}
   cancel-in-progress: false
 jobs:
+  signed-ubuntu-source-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify signed official Ubuntu index and required packages without unrelated vendor indexes
+        run: |
+          set -euo pipefail
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+          sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
+          apt-cache "${apt_options[@]}" policy ffmpeg espeak-ng libegl1 libegl-mesa0 libgles2 libportaudio2
+          sudo timeout --kill-after=10s 120s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends ffmpeg espeak-ng libegl1 libegl-mesa0 libgles2 libportaudio2
+          command -v ffmpeg
+          command -v espeak-ng
   plan:
     if: github.repository == 'diversifiedcompany/swc-public-forecasts' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -33,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile recovery-tools/crew-hourly.py
-          if [[ "$EVENT_NAME" == push ]] && ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; fi
+          if [[ "$EVENT_NAME" == push ]] && ! command -v ffmpeg >/dev/null; then sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq && sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y -qq --no-install-recommends ffmpeg; fi
           python3 recovery-tools/crew-hourly.py test
           if [[ "$EVENT_NAME" == push ]]; then
             python3 recovery-tools/crew-hourly.py test-opening
@@ -169,7 +186,7 @@ jobs:
           done
           if (( ${#missing[@]} )); then
             echo "Installing missing system dependencies: ${missing[*]}"
-            apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
             if ! sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq; then
               echo "Retrying bounded package index refresh"
               sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
@@ -243,7 +260,7 @@ jobs:
       - name: Verify all seven desks and hazard freshness, then assemble
         run: |
           set -euo pipefail
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+          command -v ffmpeg >/dev/null || (sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq && sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y -qq --no-install-recommends ffmpeg)
           slot="${{ needs.plan.outputs.slot }}"
           python3 recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "recovery/$slot"
           git config user.name 'SWC hourly production'
@@ -272,7 +289,7 @@ jobs:
           SLOT: ${{ needs.plan.outputs.slot }}
         run: |
           set -euo pipefail
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+          command -v ffmpeg >/dev/null || (sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq && sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y -qq --no-install-recommends ffmpeg)
           python3 recovery-tools/live-approve.py test
           python3 recovery-tools/live-approve.py approve . "$SLOT"
           git add live-approved-media.json live-media/
