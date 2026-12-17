@@ -22,7 +22,7 @@ def routine_pace_factor(desk,serious,total,intro):
  if serious or desk not in ROUTINE_DESK_BUDGET:return 1.0
  budget=ROUTINE_DESK_BUDGET[desk]
  if total<=budget or not 0<intro<budget:return 1.0
- return min(1.10,max(1.0,(total-intro)/(budget-intro)))
+ return min(1.14,max(1.0,(total-intro)/(budget-intro)))
 def paced_body_bytes(raw,rate,factor):
  # Pitch-preserving tempo adjustment, never trim a sentence or the presenter intro.
  return sp.check_output(["ffmpeg","-nostdin","-v","error","-xerror","-f","f32le","-ar",str(rate),"-ac","1","-i","pipe:0","-af",f"atempo={factor:.8f}","-f","f32le","pipe:1"],input=raw,timeout=20)
@@ -204,10 +204,22 @@ def check_plan():
  assert "partly sunny" not in words(safe_period).lower()
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
  assert routine_pace_factor("ava-hart",False,60,3)==1
- assert 1<routine_pace_factor("ava-hart",False,66,3)<=1.10
- assert routine_pace_factor("noah-skye",False,120,3)==1.10
+ assert 1<routine_pace_factor("ava-hart",False,66,3)<=1.14
+ assert routine_pace_factor("noah-skye",False,120,3)==1.14
  assert routine_pace_factor("tyler-gale",True,90,3)==1
  assert routine_pace_factor("marina-cross",False,90,3)==1
+ # Dec 17 05 CT: all seven rendered, but their measured combined duration
+ # plus opening was 421.84 seconds. Model the already measured routine bodies
+ # at their previous tempo; use a conservative four-second intro assumption.
+ # This is a planning regression, not a substitute for actual full decode.
+ measured=(42.111333,77.620458,67.524042,81.977958,34.99,47.816583,66.796667)
+ old_tempo=(1.0,1.1,1.1,1.1,1.004007,1.0,1.0)
+ assert 3+sum(measured)>420
+ for intro in (2.0,3.0,4.0):
+  raw=[intro+(seconds-intro)*factor for seconds,factor in zip(measured,old_tempo)]
+  adjusted=[intro+(seconds-intro)/routine_pace_factor(desk[0],index==5,seconds,intro) for index,(desk,seconds) in enumerate(zip(DESKS,raw))]
+  assert 300<=3+sum(adjusted)<=417, "Leave measured runtime headroom for concat rounding"
+  assert adjusted[5]==raw[5] and adjusted[6]==raw[6], "Do not pace severe or coastal narration"
  from unittest.mock import patch
  from urllib.error import HTTPError
  module=sys.modules[__name__]
