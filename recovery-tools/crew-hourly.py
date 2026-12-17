@@ -17,7 +17,7 @@ LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","
 def delivery_speed(desk):return VOICE_SPEEDS[desk]
 # Retain every narrated sentence; only modestly tighten routine body speech
 # when the actual synthesized duration would consume the hourly wheel.
-ROUTINE_DESK_BUDGET={"ava-hart":60,"grant-mercer":60,"elena-frost":60,"noah-skye":65,"lila-stone":35}
+ROUTINE_DESK_BUDGET={"ava-hart":54,"grant-mercer":55,"elena-frost":54,"noah-skye":60,"lila-stone":32}
 def routine_pace_factor(desk,serious,total,intro):
  if serious or desk not in ROUTINE_DESK_BUDGET:return 1.0
  budget=ROUTINE_DESK_BUDGET[desk]
@@ -208,7 +208,7 @@ def check_plan():
  assert len(routine_detailed_words(safe_period).split())<len(detailed_words(safe_period).split())
  assert "partly sunny" not in words(safe_period).lower()
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
- assert routine_pace_factor("ava-hart",False,60,3)==1
+ assert routine_pace_factor("ava-hart",False,54,3)==1
  assert 1<routine_pace_factor("ava-hart",False,66,3)<=1.14
  assert routine_pace_factor("noah-skye",False,120,3)==1.14
  assert routine_pace_factor("tyler-gale",True,90,3)==1
@@ -225,6 +225,16 @@ def check_plan():
   adjusted=[intro+(seconds-intro)/routine_pace_factor(desk[0],index==5,seconds,intro) for index,(desk,seconds) in enumerate(zip(DESKS,raw))]
   assert 300<=3+sum(adjusted)<=417, "Leave measured runtime headroom for concat rounding"
   assert adjusted[5]==raw[5] and adjusted[6]==raw[6], "Do not pace severe or coastal narration"
+ # Actual December 17 13 CT render: all desks valid, combined over 420.
+ # Reconstruct the unpaced routine bodies conservatively from exact receipts.
+ measured_13=(59.996875,71.28304166666666,59.992875,72.94466666666666,34.52258333333333,48.103875,71.12391666666667)
+ tempo_13=(1.017481,1.14,1.107455,1.14,1.0,1.0,1.0)
+ assert 3+sum(measured_13)>420
+ for intro in (2.0,3.0,4.0):
+  raw=[intro+(seconds-intro)*factor for seconds,factor in zip(measured_13,tempo_13)]
+  adjusted=[intro+(seconds-intro)/routine_pace_factor(desk[0],index==5,seconds,intro) for index,(desk,seconds) in enumerate(zip(DESKS,raw))]
+  assert 300<=3+sum(adjusted)<=413
+  assert adjusted[5:]==raw[5:]
  from unittest.mock import patch
  from urllib.error import HTTPError
  module=sys.modules[__name__]
@@ -888,7 +898,7 @@ def render(root,index,out,models):
   anchor=bit.get("anchor")
   pos=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
   if pos is None:continue
-  if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith("The wind "):pos+=1
+  if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith(("The wind ","Expect ","Winds should stay calm.")):pos+=1
   after.setdefault(pos,[]).append(k)
  for i,phrase in enumerate(sentences):
   body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=speed)
@@ -1121,6 +1131,7 @@ def assemble(root,segments,out):
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
  assert [(v["width"],v["height"]) for v in probe["streams"] if v["codec_type"]=="video"]==[(1920,1080)]
  assert abs(float(probe["format"]["duration"])-3-sum(r["duration"] for r in rs))<2
+ print("ASSEMBLY: duration seconds",probe["format"]["duration"],"desk seconds",[(r["desk"],round(r["duration"],3)) for r in rs],flush=True)
  assert 300<=float(probe["format"]["duration"])<=420,"Edition outside the existing independent admission runtime; fresh recovery required"
  assert frames(v)==frames(opening),"Immutable opening frames do not match assembled recording"
  opening.unlink()
