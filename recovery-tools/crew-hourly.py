@@ -101,6 +101,10 @@ def target(t):
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  label=p_label(air)
  return air,key,label
+def explicit_request_change(event):
+ # Source-only maintenance pushes must not replay a stale still-open slot marker.
+ head=event.get("head_commit") or {}
+ return any(isinstance(head.get(k),list) and "recovery-tools/hourly-request.json" in head[k] for k in ("added","modified"))
 def recovery_mode():return os.getenv("SWC_FRESH_RECOVERY")=="1"
 def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
@@ -121,6 +125,11 @@ def plan(root,t=None):
  eligible=45<=t.minute<=54 and not (root/"recovery"/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=label)
 def check_plan():
+ assert explicit_request_change({"head_commit":{"modified":["recovery-tools/hourly-request.json"]}})
+ assert explicit_request_change({"head_commit":{"added":["recovery-tools/hourly-request.json"]}})
+ assert not explicit_request_change({"head_commit":{"modified":["recovery-tools/crew-hourly.py"]}})
+ assert not explicit_request_change({"head_commit":None})
+ assert not explicit_request_change({"head_commit":{"removed":["recovery-tools/hourly-request.json"]}})
  # Independent time-window, weekday, midnight, DST and duplicate tests.
  import tempfile
  with tempfile.TemporaryDirectory() as d:
