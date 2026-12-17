@@ -437,10 +437,7 @@ def spoken_geo(s):
  states={"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","DC":"District of Columbia"}
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
-# An audited combinatorial editorial deck: 16 independently worded premises,
-# 16 concrete props and 32 endings per category = 8,192 complete lines per
-# category. No paid generation or random collision at production time.
-# Fictional character jokes only; no warning, hazard or numerical claims.
+# Weather-specific physical props for factual-weather comedy.
 DRAMA={
  "snow":("Snow Devil","snow",(
  "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to his winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
@@ -494,29 +491,199 @@ DRAMA={
 }
 DRAMA_SLOTS_PER_HOUR=32
 DRAMA_VARIANTS_PER_KIND=8192
-# All categories share these additional punchlines. The global cue selects
-# a distinct ending even across different weather characters in one edition.
-DRAMA_EXTRA_ENDINGS=(
- "The fictional cabinet is calling for a recount.","The studio audience wants an explanation.","The costume department is demanding compensation.","The imaginary council has requested a recess.",
- "The props department is preparing a rebuttal.","The fictional mayor wants a public apology.","The stage manager insists this was not rehearsed.","The imaginary judges have requested new evidence.",
- "The orchestra has stopped playing in protest.","The fictional committee is writing a strongly worded letter.","The casting director is threatening to resign.","The imaginary parliament is debating the budget.",
- "The fictional court has adjourned for snacks.","The stage crew is counting the votes.","The imaginary press corps wants answers.","The fictional royal guard is rolling its eyes.",
- "The studio director is demanding a rewrite.","The fictional opposition has requested a rematch.","The costume crew wants an accounting of expenses.","The imaginary board has tabled the motion.",
- "The fictional chancellor is calling for witnesses.","The audience demands a more convincing argument.","The fictional palace has declined to comment.","The theater critics are sharpening their pencils."
+# Two independent, weather-specific prop banks and 32 complete one-sentence
+# comic structures: 8,192 complete jokes per category. No detachable stock
+# punchline can recur from one edition to the next.
+DRAMA_SECOND_PROPS={
+ "snow":("a penguin in earmuffs","a shivering garden gnome","a cocoa salesman","a talking snowman","a mitten merchant","a flannel tailor","a blanket inspector","a woolly mammoth","a bespectacled reindeer","a hibernating bear","a sweater salesman","a scarf collector","a snowflake accountant","a slipper detective","a disgruntled polar bear","a retired sled dog"),
+ "rain":("a frog in a raincoat","a duck with a briefcase","a puddle inspector","a soggy mailman","a rubber boot salesman","a drenched garden gnome","an umbrella repairman","a paper boat captain","a theatrical raindrop","a disgruntled earthworm","a wiper mechanic","a rain barrel collector","a duckling with a clipboard","a soggy scarecrow","a raincoat tailor","a moody goldfish"),
+ "sun":("a sunbathing garden gnome","a sunflower with sunglasses","a solar panel salesman","a patio furniture dealer","a suntan lotion salesman","a flower cart driver","a lawn chair inspector","a butterfly in a tuxedo","a lizard with a beach umbrella","a picnic basket salesman","a sun visor designer","a gardener with a megaphone","a sunglasses collector","a rooster with a sunhat","a hummingbird in a bow tie","a hammock salesman"),
+ "gray":("a cloud in a trench coat","a gloomy houseplant","a gray paint salesman","a disgruntled window washer","a curtain inspector","a shadow detective","a puzzled photographer","a lampshade salesman","a silver lining merchant","a suspicious weather vane","a fog-free cloud sculptor","a sleepy office plant","a moody landscape painter","a gray sweater designer","a theater lighting technician","a cloudy-day poet"),
+ "night":("a moonwalking owl","a sleepy astronomer","a cricket in a tuxedo","a raccoon with a flashlight","a telescope salesman","a moth in sunglasses","a star chart collector","a night shift gardener","a constellation artist","a drowsy moon poet","a nighttime camera operator","a midnight radio host","a sleepy planetarium guide","a nocturnal violinist","a nightstand inspector","a yawning stargazer"),
+ "heat":("a melting ice cream mascot","a popsicle salesman","a disgruntled ice vendor","a lemonade entrepreneur","a lizard in a sunhat","a sweating garden gnome","a freezer repairman","a fan salesman","a watermelon merchant","a picnic cooler inspector","a chocolate sculptor","a shade-tree broker","a sun umbrella salesman","a pool float designer","a thermos collector","a sunburnt cartoon cactus"),
+ "studio":("a globe salesman","a confused cartographer","a geography teacher","a map collector","a weather studio intern","a compass repairman","a tropical postcard artist","a geography quiz champion","a world atlas editor","a map pointer salesman","a studio floor manager","a globe-polishing robot","a camera operator in slippers","a travel brochure designer","a studio mascot","a confused mapmaker")
+}
+DRAMA_HERO={
+ "snow":"The Snow Devil","rain":"The Rain Duchess","sun":"Lady Sunshine",
+ "gray":"The cloud parliament","night":"The moon","heat":"The Heat Tyrant","studio":"The weather cast"
+}
+DRAMA_STRUCTURES=(
+ "{h} has hired {q} to negotiate exclusive rights to {p}.",
+ "Imagine {q} trying to persuade {h} to surrender {p}.",
+ "{h} just offered {q} a lifetime membership in the fan club for {p}.",
+ "Somewhere {q} is demanding that {h} return {p}.",
+ "{q} has opened a museum dedicated entirely to {p}, with {h} as curator.",
+ "In our imaginary universe, {h} and {q} are battling over {p}.",
+ "{h} has entered {p} in a talent contest judged by {q}.",
+ "{q} just challenged {h} to a staring contest for ownership of {p}.",
+ "The fictional headline tonight involves {p}, {q}, and a very dramatic appearance by {h}.",
+ "{h} is auditioning {q} for the starring role in a musical about {p}.",
+ "{q} is offering guided tours of {p}, which {h} has declared a monument.",
+ "{h} has commissioned {q} to design a ridiculously elaborate throne for {p}.",
+ "In the weather theater, {p} has been put under the supervision of {q} by {h}.",
+ "{q} deserves an award for surviving the elaborate spectacle {h} planned around {p}.",
+ "{h} wants {q} to build an entire theme park around {p}.",
+ "{q} has sent {h} a bill for the ceremonial unveiling of {p}.",
+ "{p} is the subject of an outrageous fictional documentary narrated by {q}.",
+ "You could probably sell tickets to watch {q} attempt to carry off {p}.",
+ "Apparently {q} is conducting top-secret rehearsals for a parade featuring {p}.",
+ "The imaginary auction for {p} has one very determined bidder: {q}.",
+ "{q} is plotting to make {p} the centerpiece of a spectacular stage show.",
+ "Today's ridiculous subplot features {q} trying to get an autograph from {p}.",
+ "If this were an awards show, {q} would present the grand prize to {p}.",
+ "{q} is demanding a standing ovation before the curtain rises on {p}.",
+ "The grand fictional adventure of {q} has been interrupted by a dispute over {p}.",
+ "In a completely absurd plot twist, {q} is the self-appointed guardian of {p}.",
+ "{q} is trying to launch a luxury brand inspired entirely by {p}.",
+ "Somebody should tell {q} that {p} is not an appropriate presidential campaign manager.",
+ "The imaginary opera about {p} has a surprise lead performer: {q}.",
+ "{q} has requested a red carpet and a brass band for the arrival of {p}.",
+ "The fictional morning paper is running a front-page interview with {q} about {p}.",
+ "Nobody expected {q} to become the world's foremost authority on {p}."
 )
+DRAMA_KIND_STRUCTURES={
+ "snow":(
+ "{h} has cornered the market on {p}, but {q} is organizing a winter resistance.",
+ "The Snow Devil's latest empire has one weakness: {p}, defended by {q}.",
+ "{q} has proposed a treaty exchanging {p} for a little peace from {h}.",
+ "{h} is holding {p} hostage in a cartoon castle until {q} pays up in cocoa.",
+ "{p} has become priceless after {q} announced a fictional bidding war on winter comforts.",
+ "{q} has commissioned a heated fortress around {p} to foil the Snow Devil.",
+ "The Snow Devil thinks he owns winter, until {q} shows up with {p}.",
+ "The battle for warm toes has reached absurd proportions, with {q} guarding {p}.",
+ "{h} is offering a royal bounty on {p}, and {q} intends to collect.",
+ "{q} has founded a rival kingdom where {p} is the crown jewel.",
+ "{p} is apparently the only thing standing between the Snow Devil and a victory parade led by {q}.",
+ "{q} has hired a team of cartoon penguins to defend {p} from the Snow Devil.",
+ "The Snow Devil's grand plan fell apart when {q} arrived carrying {p}.",
+ "{q} is making a fortune selling imaginary insurance against the Snow Devil stealing {p}.",
+ "The blanket economy has gone completely berserk because {q} bought {p}.",
+ "{h} has demanded a winter coronation, but {q} insists the crown belongs to {p}."
+ ),
+ "rain":(
+ "{h} is plotting to turn {p} into a royal yacht, with {q} at the helm.",
+ "{q} is building a puddle empire on the back of {p}.",
+ "{h} has launched a nationwide fictional umbrella convention starring {q} and {p}.",
+ "{q} has entered {p} in a windscreen-wiper beauty pageant.",
+ "The raincoat industry may never recover from {q} trying to sell {p} as couture.",
+ "{h} has decreed that {p} deserves a moat designed by {q}.",
+ "{q} just offered waterproofing lessons to {p} at the Rain Duchess's palace.",
+ "The Rain Duchess's royal navy has one new flagship: {p}, captained by {q}.",
+ "{q} is trying to convert {p} into a luxury floating resort.",
+ "{h} would like to appoint {q} ambassador to the sovereign nation of {p}.",
+ "The puddle parliament has unanimously nominated {q} to protect {p}.",
+ "{q} is writing a tragic opera about {p} and the tyranny of damp socks.",
+ "{h} has opened a cartoon car wash where {q} polishes {p}.",
+ "{q} has challenged the Rain Duchess to a splashing contest for {p}.",
+ "The umbrella empire has announced a takeover of {p}, with {q} handling negotiations.",
+ "{q} thinks every royal rain parade ought to feature {p} on a silver float."
+ ),
+ "sun":(
+ "{h} is planning a glorious comeback tour with {q} carrying {p}.",
+ "{q} has challenged {h} to a contest for the best seat beside {p}.",
+ "The sunglasses economy is celebrating after {q} discovered the radiant glory of {p}.",
+ "{h} has ordered a sparkling crown for {p}, designed by {q}.",
+ "{q} wants to make {p} the official mascot of the sunshine revolution.",
+ "The clouds have surrendered to a spectacular victory parade starring {q} and {p}.",
+ "{h} is dedicating her next sunny-day anthem to {q} and {p}.",
+ "{q} has proclaimed {p} a landmark in the grand history of sunshine.",
+ "The lawn chair lobby has thrown its support behind {q} and {p}.",
+ "{h} has built a fictional palace out of sunbeams for {q} and {p}.",
+ "{q} is petitioning the sun to give {p} its own star on the walk of fame.",
+ "Lady Sunshine's fan club has elected {q} to lead a parade honoring {p}.",
+ "{q} just challenged the cloud parliament to explain why {p} deserves no sunlight.",
+ "{h} is presenting an imaginary sunshine scholarship to {q} for outstanding work with {p}.",
+ "{q} has invested the entire fictional sunglasses fortune in {p}.",
+ "{h} is staging an unprecedented triumph for {p}, with {q} playing the trumpet."
+ ),
+ "gray":(
+ "The cloud parliament has seized the theatrical spotlight, leaving {q} to negotiate for {p}.",
+ "{q} is searching for Lady Sunshine behind {p} in a very low-budget detective movie.",
+ "The clouds have launched a fictional gray empire, with {q} in charge of {p}.",
+ "{q} is trying to sell {p} as a revolutionary new shade of gray.",
+ "Lady Sunshine has filed a dramatic appeal on behalf of {q} and {p}.",
+ "{q} is demanding a silver lining on the warranty for {p}.",
+ "The cloud brigade has nominated {q} to draw a curtain across {p}.",
+ "{q} suspects that the clouds have hidden the sunshine inside {p}.",
+ "Lady Sunshine's understudy is {q}, who arrived carrying {p}.",
+ "The gray kingdom has announced a bizarre fashion week starring {q} and {p}.",
+ "{q} has promised a spectacular return of color to {p} in a fictional campaign.",
+ "The clouds are staging a melodrama starring {p}, directed by {q}.",
+ "{q} just sent the cloud parliament a formal request for better lighting on {p}.",
+ "The gloomy theater has booked {q} for a solo performance beside {p}.",
+ "Lady Sunshine's fictional rescue mission begins with {q} and {p}.",
+ "{q} has made a fortune selling imaginary sunshine subscriptions through {p}."
+ ),
+ "night":(
+ "The moon has promoted {q} to chief lighting officer in charge of {p}.",
+ "{q} is mounting an expedition across the imaginary lunar surface with {p}.",
+ "The stars have reserved an exclusive backstage pass for {q} and {p}.",
+ "{q} is trying to spot a constellation that looks exactly like {p}.",
+ "The moon's fictional Hollywood premiere features {q} emerging from behind {p}.",
+ "{q} just asked the stars to switch on a spotlight for {p}.",
+ "The midnight orchestra has hired {q} to perform a concerto for {p}.",
+ "{q} is negotiating a movie deal about the secret nightlife of {p}.",
+ "The moon is presenting a lifetime achievement award to {q} for services to {p}.",
+ "{q} claims to have discovered a new imaginary planet entirely made of {p}.",
+ "The stars have nominated {q} to guard {p} until sunrise.",
+ "{q} is starting a midnight fan club dedicated to {p}.",
+ "The celestial lighting department has misplaced its spotlight, and {q} is investigating {p}.",
+ "{q} has booked the entire fictional Milky Way for a party honoring {p}.",
+ "The moon has reserved a seat beside {p} for the night shift's celebrity, {q}.",
+ "{q} is trying to convince the night sky that {p} is the next big star."
+ ),
+ "heat":(
+ "The Heat Tyrant has challenged {q} to a duel over {p} in a cartoon palace.",
+ "{q} is building a fictional refrigerator empire around {p}.",
+ "The ice cube economy has rallied behind {q} and {p}.",
+ "{h} has declared {p} the crown jewel of summer and {q} its guardian.",
+ "{q} is negotiating with the Heat Tyrant for diplomatic immunity for {p}.",
+ "The popsicle rebellion has nominated {q} to defend {p}.",
+ "{h} is attempting a spectacular takeover of {p}, but {q} has other plans.",
+ "{q} is launching an imaginary cooling-off resort centered on {p}.",
+ "The Heat Tyrant's throne has been challenged by {q} wielding {p}.",
+ "{q} is demanding a national monument to the inventor of {p}.",
+ "The shade kingdom has appointed {q} to lead a parade celebrating {p}.",
+ "{q} is applying for a fictional patent on an invention inspired by {p}.",
+ "The Heat Tyrant has booked {q} for a show called Revenge of {p}.",
+ "{q} has promised to build a palace for {p} entirely out of imaginary ice.",
+ "The lemonade market has gone wild after {q} demanded ownership of {p}.",
+ "{q} has nominated {p} for a summer hero award, much to the Heat Tyrant's dismay."
+ ),
+ "studio":(
+ "{q} has submitted a fictional map amendment demanding a continent named after {p}.",
+ "The world desk is preparing a ludicrous expedition led by {q} and financed with {p}.",
+ "{q} is trying to convince the studio cast that {p} deserves its own time zone.",
+ "A fictional international summit stars {q}, who arrived carrying {p}.",
+ "{q} has proposed a grand world tour for {p}, with all the characters as tour guides.",
+ "The studio's imaginary geography award goes to {q} for a documentary about {p}.",
+ "{q} is trying to fit an entire imaginary planet into {p}.",
+ "The world map has been nominated for a starring role alongside {q} and {p}.",
+ "{q} has volunteered to navigate a fictional round-the-world voyage using {p}.",
+ "The weather characters are debating a world tour designed by {q} around {p}.",
+ "{q} insists the international weather desk needs a monument to {p}.",
+ "The globe's fictional tourism campaign features {q} advertising {p}.",
+ "{q} has announced a ridiculous world record involving {p}.",
+ "The cartography department is filming a comedy with {q} as the explorer of {p}.",
+ "The studio's fictional travel agency is promoting a journey to meet {q} and admire {p}.",
+ "{q} has declared the world's most spectacular souvenir to be {p}."
+ )
+}
 def drama_line(kind,air,cue):
- # UTC absolute hour avoids DST folds. The paired modular mapping is
- # injective over 256 consecutive hourly slots and all 32 cue positions.
- # The ending also never repeats within a complete edition.
+ # Bijection on (hour mod 256,cue mod 32): end=(11h+c) mod 32,
+ # key=(109h+14c) mod 256. For a given end, 109-154=-45 is
+ # odd, so h mod 32 is recoverable and then the whole hour is unique.
  assert 0<=cue<DRAMA_SLOTS_PER_HOUR
- _,_,premises,props,endings=DRAMA[kind]
- endings=endings+DRAMA_EXTRA_ENDINGS
- assert len(premises)==len(props)==16 and len(endings)==32
+ _,_,_,props,_=DRAMA[kind]
+ others=DRAMA_SECOND_PROPS[kind]
+ assert len(props)==len(others)==16 and len(DRAMA_STRUCTURES)==32
  hour=int(air.timestamp()//3600)
- end=(hour+cue)%32
+ end=(hour*11+cue)%32
  key=(hour*109+cue*14)%256
  k=key+256*end
- return premises[key%16].format(p=props[key//16])+". "+endings[end],f"{kind}:{k}"
+ structure=DRAMA_KIND_STRUCTURES[kind][end] if end<16 else DRAMA_STRUCTURES[end]
+ text=structure.format(h=DRAMA_HERO[kind],p=props[key//16],q=others[key%16])
+ return text[0].upper()+text[1:],f"v2:{kind}:{k}"
 def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
@@ -618,7 +785,11 @@ def test_drama_deck(air):
   bits=[b for r in reports for b in r["dramas"]]
   assert len({b["text"] for b in bits})==28
   assert len({b["dramaId"] for b in bits})==28
-  assert len({drama_line(kind,air,i)[0].rsplit(". ",1)[-1] for i in range(28)})==28
+  assert all(drama_line(kind,air,i)[0].count(".")==1 for i in range(28))
+  # Prohibit detachable stock sentences and verify uniqueness across 48 hours.
+  recent=[drama_line(kind,air+dt.timedelta(hours=h),c)[0] for h in range(48) for c in range(32)]
+  assert len(set(recent))==48*32
+  assert all(line.count(".")==1 for line in recent)
   assert sum("End of the World" in b["text"] for b in bits)==(1 if kind=="snow" else 0)
  print("Verified 57,344 unique complete lines; 256-hour collision-free deck per category")
 
