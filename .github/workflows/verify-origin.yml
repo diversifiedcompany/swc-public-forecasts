@@ -36,7 +36,7 @@ jobs:
                   with http.open(base+"catalog.json",timeout=20) as r:
                       assert r.status==200 and r.headers.get_content_type()=="application/json"
                       rows=json.load(r)["items"]
-                  assert len(rows)==len(expected)>0
+                  assert len(rows)==len(expected)>0 and {x['id'] for x in rows}==set(expected), f"Catalog membership mismatch: public={len(rows)} expected={len(expected)} extra={sorted({x['id'] for x in rows}-set(expected))} missing={sorted(set(expected)-{x['id'] for x in rows})}"
                   for row in rows:
                       receipt=expected[row["id"]]
                       url=base+receipt["filename"]
