@@ -17,7 +17,7 @@ LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","
 def delivery_speed(desk):return VOICE_SPEEDS[desk]
 # Retain every narrated sentence; only modestly tighten routine body speech
 # when the actual synthesized duration would consume the hourly wheel.
-ROUTINE_DESK_BUDGET={"ava-hart":60,"grant-mercer":60,"elena-frost":60,"noah-skye":65,"lila-stone":35}
+ROUTINE_DESK_BUDGET={"ava-hart":54,"grant-mercer":55,"elena-frost":54,"noah-skye":60,"lila-stone":32}
 def routine_pace_factor(desk,serious,total,intro):
  if serious or desk not in ROUTINE_DESK_BUDGET:return 1.0
  budget=ROUTINE_DESK_BUDGET[desk]
@@ -101,6 +101,10 @@ def target(t):
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  label=p_label(air)
  return air,key,label
+def explicit_request_change(event):
+ # Source-only maintenance pushes must not replay a stale still-open slot marker.
+ head=event.get("head_commit") or {}
+ return any(isinstance(head.get(k),list) and "recovery-tools/hourly-request.json" in head[k] for k in ("added","modified"))
 def recovery_mode():return os.getenv("SWC_FRESH_RECOVERY")=="1"
 def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
@@ -121,6 +125,11 @@ def plan(root,t=None):
  eligible=45<=t.minute<=54 and not (root/"recovery"/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=label)
 def check_plan():
+ assert explicit_request_change({"head_commit":{"modified":["recovery-tools/hourly-request.json"]}})
+ assert explicit_request_change({"head_commit":{"added":["recovery-tools/hourly-request.json"]}})
+ assert not explicit_request_change({"head_commit":{"modified":["recovery-tools/crew-hourly.py"]}})
+ assert not explicit_request_change({"head_commit":None})
+ assert not explicit_request_change({"head_commit":{"removed":["recovery-tools/hourly-request.json"]}})
  # Independent time-window, weekday, midnight, DST and duplicate tests.
  import tempfile
  with tempfile.TemporaryDirectory() as d:
@@ -201,9 +210,14 @@ def check_plan():
  assert condition_copy("Mostly Sunny then Chance Thunderstorms")=="we'll see plenty of sunshine, then there's a chance of thunderstorms"
  assert words(safe_period)=="On Sunday, we'll see some sunshine between the clouds, and temperatures should reach about 42 degrees."
  assert "The wind will be coming from the west at 5 miles per hour." in detailed_words(safe_period)
+ assert routine_detailed_words(safe_period)==words(safe_period)+" Expect west winds at 5 miles per hour."
+ assert routine_detailed_words(dict(safe_period,wind="NW 5 to 10 mph"))==words(safe_period)+" Expect northwest winds at 5 to 10 miles per hour."
+ assert routine_detailed_words(dict(safe_period,wind="Calm"))==words(safe_period)+" Winds should stay calm."
+ assert routine_detailed_words(dict(safe_period,wind=""))==words(safe_period)
+ assert len(routine_detailed_words(safe_period).split())<len(detailed_words(safe_period).split())
  assert "partly sunny" not in words(safe_period).lower()
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
- assert routine_pace_factor("ava-hart",False,60,3)==1
+ assert routine_pace_factor("ava-hart",False,54,3)==1
  assert 1<routine_pace_factor("ava-hart",False,66,3)<=1.14
  assert routine_pace_factor("noah-skye",False,120,3)==1.14
  assert routine_pace_factor("tyler-gale",True,90,3)==1
@@ -220,6 +234,16 @@ def check_plan():
   adjusted=[intro+(seconds-intro)/routine_pace_factor(desk[0],index==5,seconds,intro) for index,(desk,seconds) in enumerate(zip(DESKS,raw))]
   assert 300<=3+sum(adjusted)<=417, "Leave measured runtime headroom for concat rounding"
   assert adjusted[5]==raw[5] and adjusted[6]==raw[6], "Do not pace severe or coastal narration"
+ # Actual December 17 13 CT render: all desks valid, combined over 420.
+ # Reconstruct the unpaced routine bodies conservatively from exact receipts.
+ measured_13=(59.996875,71.28304166666666,59.992875,72.94466666666666,34.52258333333333,48.103875,71.12391666666667)
+ tempo_13=(1.017481,1.14,1.107455,1.14,1.0,1.0,1.0)
+ assert 3+sum(measured_13)>420
+ for intro in (2.0,3.0,4.0):
+  raw=[intro+(seconds-intro)*factor for seconds,factor in zip(measured_13,tempo_13)]
+  adjusted=[intro+(seconds-intro)/routine_pace_factor(desk[0],index==5,seconds,intro) for index,(desk,seconds) in enumerate(zip(DESKS,raw))]
+  assert 300<=3+sum(adjusted)<=413
+  assert adjusted[5:]==raw[5:]
  from unittest.mock import patch
  from urllib.error import HTTPError
  module=sys.modules[__name__]
@@ -430,6 +454,15 @@ def detailed_words(p):
   direction,_,speed=p["wind"].partition(" ")
   if direction.lower()=="calm":text+=" The wind should stay calm."
   else:text+=" The wind will be coming from the "+DIRECTIONS.get(direction,direction.lower())+" at "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
+ return text
+def routine_detailed_words(p):
+ # Retain the forecast sentence (also the drama cue anchor), each
+ # wind direction, speed and unit; eliminate connective prose only.
+ text=words(p)
+ if p.get("wind"):
+  direction,_,speed=p["wind"].partition(" ")
+  if direction.lower()=="calm":text+=" Winds should stay calm."
+  else:text+=" Expect "+DIRECTIONS.get(direction,direction.lower())+" winds at "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
  return text
 def short_line(p):
  return f"{p['period']}: {p['temp']} F | {p['conditions']}"
@@ -817,16 +850,16 @@ def capture(root,air,key):
  def report(i,lines,script,src,city=None,periods=None,national=None):
   d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,ET)+" Eastern forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,ET)} Eastern weather update. ")+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,ET)+" Eastern forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,ET)} Eastern weather update. ")+ " ".join(routine_detailed_words(q) for q in v)+" Check again before heading out.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
-  closing="Keep that in mind when making your plans over the next few days." if i==1 else "There is still time for that outlook to change, so check back as we get closer."
-  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
+  closing="Check again before making plans." if i==1 else "Check back as the outlook changes."
+  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],"Let's head to "+c["city"]+". "+ " ".join(routine_detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
  chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
- comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
+ comparison=f"Quite a contrast: {warm['city']} at {warm['periods'][0]['temp']} degrees, versus {cold['city']} at {cold['periods'][0]['temp']}."
  report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join("In "+c["city"]+", "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
  report(4,[f"{x['city']}: {x['temp']} F | {local_stamp(stamp(x['valid']),x['city'])}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
@@ -874,7 +907,7 @@ def render(root,index,out,models):
   anchor=bit.get("anchor")
   pos=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
   if pos is None:continue
-  if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith("The wind "):pos+=1
+  if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith(("The wind ","Expect ","Winds should stay calm.")):pos+=1
   after.setdefault(pos,[]).append(k)
  for i,phrase in enumerate(sentences):
   body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=speed)
@@ -1107,6 +1140,7 @@ def assemble(root,segments,out):
  assert any(s["codec_name"]=="h264" for s in probe["streams"]) and any(s["codec_name"]=="aac" for s in probe["streams"])
  assert [(v["width"],v["height"]) for v in probe["streams"] if v["codec_type"]=="video"]==[(1920,1080)]
  assert abs(float(probe["format"]["duration"])-3-sum(r["duration"] for r in rs))<2
+ print("ASSEMBLY: duration seconds",probe["format"]["duration"],"desk seconds",[(r["desk"],round(r["duration"],3)) for r in rs],flush=True)
  assert 300<=float(probe["format"]["duration"])<=420,"Edition outside the existing independent admission runtime; fresh recovery required"
  assert frames(v)==frames(opening),"Immutable opening frames do not match assembled recording"
  opening.unlink()
