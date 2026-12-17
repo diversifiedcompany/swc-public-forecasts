@@ -27,7 +27,17 @@ def paced_body_bytes(raw,rate,factor):
  # Pitch-preserving tempo adjustment, never trim a sentence or the presenter intro.
  return sp.check_output(["ffmpeg","-nostdin","-v","error","-xerror","-f","f32le","-ar",str(rate),"-ac","1","-i","pipe:0","-af",f"atempo={factor:.8f}","-f","f32le","pipe:1"],input=raw,timeout=20)
 
-def pronunciation(text):return re.sub(r"\brecount(?=s?\b|ed\b|ing\b)", "ree-count", text, flags=re.I)
+def pronunciation(text):
+ # Apply at synthesis only: preserve correct display text and weather facts.
+ text=re.sub(r"\brecount(?=s?\b|ed\b|ing\b)", "ree-count", text, flags=re.I)
+ text=re.sub(r"\b(?:Tucson|Tuscon)\b", "Too-sahn", text, flags=re.I)
+ text=re.sub(r"\bSanta\s+Fe\b", "Santa Fay", text, flags=re.I)
+ text=re.sub(r"\bweather(?:\s*\.\s*|\s+dot\s+)gov\b", "weather dot guv", text, flags=re.I)
+ text=re.sub(r"\b24\s*/\s*7\b", "twenty-four seven", text)
+ text=re.sub(r"\bm\s*/\s*s\b", "meters per second", text, flags=re.I)
+ text=re.sub(r"\band\s*/\s*or\b", "or", text, flags=re.I)
+ # Forecast-label separators are pauses, not the spoken word 'slash'.
+ return re.sub(r"\s*/\s*", ", ", text)
 CITIES={"Chicago":"41.8781,-87.6298","New York":"40.7128,-74.0060","Dallas":"32.7767,-96.7970","Seattle":"47.6062,-122.3321","Miami":"25.7617,-80.1918","Denver":"39.7392,-104.9903","Boston":"42.3601,-71.0589"}
 def now():return dt.datetime.now(U)
 def stamp(v): 
@@ -287,6 +297,11 @@ def check_plan():
   assert fetch.call_count==1
  assert DESKS[1][2]=="am_michael" and DESKS[5][2]=="am_fenrir"
  assert pronunciation("Demand a recount. Recounting the votes.")=="Demand a ree-count. ree-counting the votes."
+ assert pronunciation("Tucson, Arizona; Tuscon; Santa Fe, New Mexico.")=="Too-sahn, Arizona; Too-sahn; Santa Fay, New Mexico."
+ assert pronunciation("Visit weather.gov or weather dot gov.")=="Visit weather dot guv or weather dot guv."
+ assert pronunciation("Rain / snow; rain and/or snow.")=="Rain, snow; rain or snow."
+ assert pronunciation("24/7. Wind at 10 m/s.")=="twenty-four seven. Wind at 10 meters per second."
+ assert pronunciation("Elena Frost")=="Elena Frost"
  for level in (.06,.12,.25,.5):
   bed_level=narration_bed_target(level)
   assert .005<bed_level<=level*.18 and bed_level<=.045
