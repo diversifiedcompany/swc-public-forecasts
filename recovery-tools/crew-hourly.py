@@ -172,6 +172,7 @@ def check_plan():
  finalize_eotw_narration(reports,air)
  snowbits=[b for d in reports for b in d["dramas"]]
  assert len(snowbits)==8 and all(b["eotw"] for b in snowbits)
+ test_drama_deck(air)
  assert sum("End of the World" in b["text"] for b in snowbits)==1
  assert sum("E O T W" in b["text"] for b in snowbits)==1
  assert "official alert" in snowbits[0]["text"]
@@ -424,14 +425,73 @@ def spoken_geo(s):
  states={"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","DC":"District of Columbia"}
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
+# An audited combinatorial editorial deck: 16 independently worded premises,
+# 16 concrete props and 8 endings per category = 2,048 complete lines per
+# category. No paid generation or random collision at production time.
+# Fictional character jokes only; no warning, hazard or numerical claims.
 DRAMA={
- "snow":("Snow Devil", "snow", ("The Snow Devil has declared a national emergency for abandoned mittens. The blanket industry is preparing its victory speech.", "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is our last line of fictional defense.", "The Snow Devil has declared war on exposed ankles. The Department of Blankets is holding an emergency meeting.")),
- "rain":("Rain Duchess","rain",("The Rain Duchess is planning to turn the entire umbrella industry into an empire. Somewhere, a paper bag is writing its last will.", "The Rain Duchess is staging the dramatic collapse of dry hair civilization. The royal windshield wipers have been summoned.", "The Rain Duchess has ordered every puddle to audition for the role of ocean. My shoes have filed an objection.")),
- "sun":("Lady Sunshine","sun",("Lady Sunshine has arrived to save civilization from the tyranny of gloomy windows. The clouds are requesting a recount.", "Lady Sunshine is planning a victory parade so spectacular the sunglasses industry is declaring a holiday.", "Lady Sunshine has entered the building. The clouds have called an emergency meeting of their fictional parliament.")),
- "gray":("Lady Sunshine","sun",("Lady Sunshine has been detained backstage by the cloud parliament. Civilization is threatening to turn into one enormous gray blanket.", "The clouds have filed for ownership of the entire sky. Lady Sunshine has promised a spectacular appeal.", "Lady Sunshine is demanding a recount. The clouds are attempting the largest fictional blackout of cheerful window views in history.")),
- "night":("Lady Sunshine","sun",("Lady Sunshine has left the moon in charge of the night shift. The stars are demanding a Hollywood-sized production budget.", "The moon has been promoted to head of the celestial lighting department. The stars have demanded their own red carpet.", "Lady Sunshine is off the clock. The moon has taken over the studio and is demanding a standing ovation.")),
- "heat":("Heat Tyrant","heat",("The Heat Tyrant is plotting the end of civilization as we know it, starting with the ice in my glass.", "The Heat Tyrant has demanded the throne beside the freezer. The ice cubes are organizing a rebellion.", "The Heat Tyrant is threatening the entire popsicle economy. The freezer has requested diplomatic immunity."))
+ "snow":("Snow Devil","snow",(
+ "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to his winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
+ "Winter's grand villain has put {p} on the negotiating table", "The Snow Devil is auditioning {p} for a winter blockbuster", "The Snow Devil has challenged {p} to a duel of dramatic proportions", "The Snow Devil has reserved the royal throne for {p}",
+ "The Snow Devil has declared {p} the crown jewel of his empire", "The Snow Devil is holding a press conference about {p}", "The Snow Devil has written a ridiculous manifesto about {p}", "The Snow Devil wants a monument built to {p}",
+ "Our frosty antagonist is plotting to confiscate {p}", "The Snow Devil is attempting to nationalize {p}", "The Snow Devil has nominated {p} for a lifetime achievement award", "The Snow Devil has opened a fictional court case over {p}"),
+ ("the cocoa cabinet","the living room sofa","the last clean mitten","the heated car seat","the flannel pajamas","the fuzzy slippers","the wool scarf","the electric blanket","the radiator","the thermos","the laundry basket","the spare duvet","the fireplace","the penguin's hat","the winter coat","the sock drawer"),
+ ("The blanket committee is outraged.","The mittens demand a recount.","The cocoa union is unimpressed.","The couch has hired a lawyer.","The thermostat refuses to comment.","The penguins want royalties.","The sock drawer calls this absurd.","The flannel industry is taking notes.")),
+ "rain":("Rain Duchess","rain",(
+ "The Rain Duchess is drawing up a fictional treaty with {p}","Her royal dampness has summoned {p} to the palace","The Rain Duchess has declared {p} part of her kingdom","The Rain Duchess wants naming rights to {p}",
+ "The Rain Duchess is recruiting {p} for her royal parade","The umbrella empress has presented {p} with a ceremonial crown","The Rain Duchess has put {p} in charge of her puddle parliament","The Rain Duchess is auditioning {p} for her latest soap opera",
+ "The Rain Duchess is trying to take over {p}","The Rain Duchess has written an operatic tribute to {p}","The queen of drizzle has requested an audience with {p}","The Rain Duchess is demanding an international summit about {p}",
+ "The Rain Duchess has filed a ridiculous patent for {p}","The Rain Duchess is insisting on a portrait of {p}","The Rain Duchess has nominated {p} for a royal medal","The Rain Duchess has invited {p} to a fictional banquet"),
+ ("the umbrella stand","the windshield wipers","the rain boots","the garden hose","the patio cushions","the duck pond","the trench coat","the paper bag","the puddle","the frog's beach towel","the car wash","the wet sneaker","the porch awning","the rubber duck","the doormat","the laundry line"),
+ ("The dry socks formally object.","The umbrellas want overtime.","The ducks are quite impressed.","The windshield wipers demand a raise.","The shoes are negotiating separately.","The patio furniture has no comment.","The raincoat union is skeptical.","The frogs insist on front row seats.")),
+ "sun":("Lady Sunshine","sun",(
+ "Lady Sunshine is staging a victory parade for {p}","Our radiant heroine is presenting a golden trophy to {p}","Lady Sunshine has declared a fictional holiday honoring {p}","Sunshine's leading lady has booked a spotlight for {p}",
+ "Lady Sunshine has nominated {p} for a starring role","Lady Sunshine is throwing a gala in honor of {p}","The queen of brightness has commissioned a portrait of {p}","Lady Sunshine has drafted a victory speech about {p}",
+ "Lady Sunshine is offering a royal invitation to {p}","The clouds have lost their theatrical battle for {p}","Lady Sunshine is celebrating her fictional conquest of {p}","Our sunny champion has declared {p} a national treasure",
+ "Lady Sunshine has ordered a red carpet for {p}","Lady Sunshine is producing a spectacular musical about {p}","Lady Sunshine has turned her attention to {p}","The sunshine delegation has unveiled a ceremonial statue of {p}"),
+ ("the picnic blanket","the lawn chair","the sunglasses","the porch swing","the solar panel","the garden bench","the window box","the beach towel","the open curtains","the patio table","the houseplant","the camera lens","the convertible","the sun visor","the flowerpot","the hammock"),
+ ("The clouds are demanding a recount.","The sunglasses committee is delighted.","The lawn chairs are applauding.","The houseplants want tickets.","The clouds are rehearsing their concession speech.","The patio has issued a standing ovation.","The garden gnomes want a sequel.","The shadows have requested a meeting.")),
+ "gray":("Lady Sunshine","sun",(
+ "The cloud parliament has laid fictional claim to {p}","Lady Sunshine is filing an appeal over {p}","The gray empire is holding negotiations about {p}","The clouds have written a dramatic screenplay about {p}",
+ "Lady Sunshine's fictional resistance is rallying around {p}","The clouds are staging an elaborate takeover of {p}","Lady Sunshine has requested a dramatic spotlight for {p}","The gray delegation has nominated {p} for a supporting role",
+ "The clouds are demanding naming rights to {p}","Lady Sunshine has promised a theatrical comeback featuring {p}","The cloud parliament has commissioned a portrait of {p}","The gray brigade is auditioning {p} for a mystery movie",
+ "Lady Sunshine is negotiating the release of {p}","The clouds have organized a fictional referendum on {p}","The cloud council has claimed a starring role for {p}","Lady Sunshine is writing her comeback speech about {p}"),
+ ("the window","the gray blanket","the camera","the porch","the garden bench","the skylight","the paint swatch","the office lamp","the coffee mug","the window shade","the theater curtain","the photograph","the silver lining","the lampshade","the sofa","the ceiling"),
+ ("The shadows have filed a complaint.","The sunshine lobby is taking notes.","The cloud delegates demand applause.","The theater curtains want royalties.","The paint store is bewildered.","The lamps want a bigger role.","The windows are requesting mediation.","The studio lighting crew is skeptical.")),
+ "night":("Lady Sunshine","sun",(
+ "The moon has booked a starring role for {p}","The stars have demanded a theatrical tribute to {p}","The night shift has nominated {p} for an award","The moon is hosting a fictional gala for {p}",
+ "Lady Sunshine has left the evening stage to {p}","The constellation committee has commissioned a portrait of {p}","The midnight theater is auditioning {p} for its next show","The moon has invited {p} onto its red carpet",
+ "The celestial cast is holding a press conference about {p}","The moon wants a Hollywood production budget for {p}","The stars have offered a ceremonial trophy to {p}","The night crew has written a ridiculous musical about {p}",
+ "The moon has opened a fictional talent contest starring {p}","The evening orchestra is dedicating its performance to {p}","The night sky has reserved a front row seat for {p}","The stars have submitted a dramatic petition on behalf of {p}"),
+ ("the telescope","the porch light","the owl","the star chart","the bedroom curtains","the streetlamp","the nightstand","the sleepy cat","the moonlit garden","the binoculars","the cricket","the constellation map","the moth","the camera tripod","the planetarium","the raccoon"),
+ ("The stars have requested royalties.","The owl wants a solo.","The moths are lining up for tickets.","The crickets demand an encore.","The night crew is taking bows.","The telescope has no comment.","The moon's agent is delighted.","The constellations demand equal billing.")),
+ "heat":("Heat Tyrant","heat",(
+ "The Heat Tyrant is drawing up a fictional decree about {p}","The Heat Tyrant is trying to annex {p}","The king of warm afternoons has demanded custody of {p}","The Heat Tyrant has nominated {p} for his royal cabinet",
+ "The Heat Tyrant has challenged {p} to a theatrical showdown","The Heat Tyrant wants naming rights to {p}","Our overheated antagonist has commissioned a statue of {p}","The Heat Tyrant is holding a fictional auction for {p}",
+ "The Heat Tyrant has declared {p} the pinnacle of his empire","The Heat Tyrant is auditioning {p} for his summer blockbuster","The Heat Tyrant has written a manifesto about {p}","The Heat Tyrant has claimed the royal throne for {p}",
+ "The Heat Tyrant has demanded a dramatic tribute to {p}","The Heat Tyrant is campaigning for control of {p}","The Heat Tyrant has opened fictional negotiations over {p}","The Heat Tyrant is recruiting {p} for a lavish parade"),
+ ("the ice cube tray","the popsicle","the electric fan","the lemonade stand","the shady bench","the freezer","the sun umbrella","the cold soda","the swimming float","the ceiling fan","the chilled watermelon","the picnic cooler","the ice cream cone","the cotton shirt","the window blinds","the chocolate bar"),
+ ("The popsicles demand a recount.","The ice cubes are unimpressed.","The lemonade committee objects.","The fans want overtime.","The freezer refuses to comment.","The ice cream lobby is taking notes.","The patio umbrella wants diplomatic immunity.","The shade delegation is skeptical.")),
+ "studio":("Lady Sunshine","sun",(
+ "Lady Sunshine has proposed a fictional studio takeover featuring {p}","The Snow Devil has written a comedy sketch about {p}","The weather cast is holding auditions for {p}","The weather villains are fighting for billing alongside {p}",
+ "Lady Sunshine has commissioned a theatrical portrait of {p}","The Snow Devil has demanded a starring role for {p}","Our studio characters have reserved the red carpet for {p}","The weather cast has nominated {p} for a fictional award",
+ "Lady Sunshine is rehearsing a victory speech about {p}","The Snow Devil has opened negotiations over {p}","The weather cast is producing a ridiculous musical starring {p}","The studio characters have scheduled a fictional summit about {p}",
+ "Lady Sunshine has invited {p} to the studio gala","The Snow Devil has requested a ceremonial tribute to {p}","The weather cast is debating naming rights to {p}","Our fictional studio crew has declared a holiday for {p}"),
+ ("the world map","the globe","the geography textbook","the studio desk","the pointer","the atlas","the teleprompter","the studio microphone","the camera","the map legend","the compass","the map stand","the swivel chair","the green screen","the studio clock","the chart"),
+ ("The geography department formally objects.","The camera crew is asking for overtime.","The map department wants royalties.","The studio furniture is unimpressed.","The globe is requesting a lawyer.","The producers demand a rehearsal.","The control room has no comment.","The teleprompter calls this a plot twist."))
 }
+DRAMA_SLOTS_PER_HOUR=32
+DRAMA_VARIANTS_PER_KIND=2048
+def drama_line(kind,air,cue):
+ # UTC absolute hour avoids DST folds. A bijection of the 2,048 positions
+ # means no full line repeats for any category within 64 hourly editions.
+ # Cue numbers are global across desks, not per character, city or presenter.
+ assert 0<=cue<DRAMA_SLOTS_PER_HOUR
+ _,_,premises,props,endings=DRAMA[kind]
+ assert len(premises)==len(props)==16 and len(endings)==8
+ hour=int(air.timestamp()//3600)
+ k=((hour*DRAMA_SLOTS_PER_HOUR+cue)*1093+137*list(DRAMA).index(kind))%DRAMA_VARIANTS_PER_KIND
+ return premises[k%16].format(p=props[(k//16)%16])+". "+endings[k//256],f"{kind}:{k}"
 def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
@@ -446,27 +506,18 @@ def drama(city,periods,air,desk,turn=0):
  q=periods[-1];c=q["conditions"].lower()
  kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
  if kind is None:return None
- name,asset,bits=DRAMA[kind]
- local=air.astimezone(CT)
+ name,asset,*_=DRAMA[kind]
  actual_snow=bool(re.search(r"snow|flurr",c))
  headlines={"snow":"SNOW DEVIL ON THE PROWL","rain":"RAIN DUCHESS MAKES HER MOVE","sun":"LADY SUNSHINE TRIUMPHS","gray":"THE CLOUD PARLIAMENT TAKES OVER","night":"THE MOON TAKES THE SPOTLIGHT","heat":"THE HEAT TYRANT TAKES THE STAGE"}
  headline=headlines[kind]
- # A brief, energetic fictional remark for each eligible forecast period.
- extra={"snow":("The Snow Devil demands custody of every blanket in town!","The Snow Devil's campaign against warm socks is an international scandal!"),
- "rain":("The Rain Duchess has summoned her entire umbrella empire!","The Rain Duchess is staging a spectacular rebellion against dry socks!"),
- "sun":("Lady Sunshine has stormed onto the stage! The clouds are contemplating retirement.","Lady Sunshine is planning a victory parade of historic proportions!"),
- "gray":("The cloud parliament is attempting to confiscate the entire sky!","Lady Sunshine is demanding a spectacular appeal against the clouds."),
- "night":("The moon has taken over the studio and demanded a standing ovation!","Lady Sunshine is off the clock. The stars demand a red carpet!"),
- "heat":("The Heat Tyrant has declared fictional war on the ice cube tray!","The Heat Tyrant intends to overthrow the popsicle economy!")}
- text=extra[kind][(local.date().toordinal()+local.hour+desk+turn)%2]
+ text,_=drama_line(kind,air,turn)
+ chance=None
  if actual_snow:
   headline="SNOW DEVIL ATTACK PLANNED"
-  text=DRAMA["snow"][2][(local.date().toordinal()+local.hour+desk+turn)%len(DRAMA["snow"][2])]
  elif kind=="rain" and type(q.get("chance")) in (int,float) and 0<=q["chance"]<=100:
   chance=round(q["chance"])
   headline=f"RAIN DUCHESS SAYS {chance}% CHANCE"
-  text=f"The Rain Duchess is mobilizing her umbrellas! The official precipitation chance is {chance} percent."
- return dict(name=name,asset=asset,text=text,headline=headline,eotw=actual_snow)
+ return dict(name=name,asset=asset,text=text,headline=headline,eotw=actual_snow,kind=kind,chance=chance)
 def drama_caption(art):
  if art.get("eotw") is True:
   return "HUNKER DOWN | "+art["headline"],"EOTW = END OF THE WORLD | SWC HUMOR",True
@@ -479,9 +530,8 @@ def editorial_dramas(index,air,city=None,periods=None,national=None):
  if index==4:
   # Only studio-cast humor here: international model temperatures do not
   # establish the absence of local warnings or dangerous conditions.
-  lines=("Lady Sunshine has requested a globe with her name in gold letters. The geography department has threatened to resign.", "The Snow Devil has applied to become chairman of the globe. Apparently the globe was not consulted.", "Lady Sunshine is trying to fit the entire planet into the studio. The furniture has filed a formal complaint.")
-  k=(air.astimezone(CT).date().toordinal()+air.astimezone(CT).hour)%len(lines)
-  return [dict(name="Snow Devil" if k==1 else "Lady Sunshine",asset="snow" if k==1 else "sun",text=lines[k],anchor="Let's see what the forecast looks like around the world.")]
+  text,_=drama_line("studio",air,0)
+  return [dict(name="Snow Devil" if text.startswith("The Snow Devil") else "Lady Sunshine",asset="snow" if text.startswith("The Snow Devil") else "sun",kind="studio",text=text,anchor="Let's see what the forecast looks like around the world.")]
  choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
  bits=[]
  for s,ps in choices:
@@ -495,25 +545,56 @@ def editorial_drama(index,air,city=None,periods=None,national=None):
  return bits[0] if bits else None
 
 def finalize_eotw_narration(reports,air):
- # Assign the explanation exactly once across the seven ordered desk reports.
- # Subsequent snow periods retain their own dramatic artwork and varied jokes.
+ # One edition-wide cue sequence; deterministic retries keep the same lines.
+ # The first actual snow cue gets the single spoken EOTW definition.
+ cue=0
  snow_count=0
- jokes=(
-  "The Snow Devil is plotting again!",
-  "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is preparing its defense.",
-  "The Snow Devil is demanding custody of every blanket in town. The mittens are organizing a rebellion.",
-  "The Snow Devil has declared war on exposed ankles. The blanket industry is preparing its victory speech.",
-  "The Snow Devil has sent the snowflakes on another mission. The warm socks are refusing to surrender.",
-  "The Snow Devil is back at it. The cocoa cabinet has called an urgent fictional meeting."
- )
+ used=set()
  for report in reports:
   for bit in report.get("dramas",[]):
-   if bit.get("eotw") is not True:continue
-   bit["text"]=jokes[(air.astimezone(CT).hour+snow_count)%len(jokes)]
-   if snow_count==0:
-    bit["text"]+=" E O T W means End of the World. That's SWC weather humor, not an official alert."
-   snow_count+=1
+   kind=bit["kind"]
+   text,key=drama_line(kind,air,cue)
+   assert key not in used
+   used.add(key)
+   bit["dramaId"]=key
+   if kind=="studio":
+    bit["name"]="Snow Devil" if text.startswith("The Snow Devil") else "Lady Sunshine"
+    bit["asset"]="snow" if bit["name"]=="Snow Devil" else "sun"
+   if bit.get("eotw") is True:
+    if snow_count==0:
+     text+=" E O T W means End of the World. That's SWC weather humor, not an official alert."
+    snow_count+=1
+   if kind=="rain" and bit.get("chance") is not None:
+    text+=f" The official precipitation chance is {bit['chance']} percent."
+   bit["text"]=text
+   cue+=1
   if report.get("dramas"):report["drama"]=report["dramas"][0]
+
+def test_drama_deck(air):
+ # Enumerate actual complete strings, not hypothetical permutations.
+ catalog=set()
+ for kind in DRAMA:
+  lines=set()
+  for hour in range(64):
+   t=air+dt.timedelta(hours=hour)
+   for cue in range(DRAMA_SLOTS_PER_HOUR):
+    text,key=drama_line(kind,t,cue)
+    assert text not in lines,(kind,key)
+    lines.add(text)
+  assert len(lines)==DRAMA_VARIANTS_PER_KIND
+  assert not (catalog & lines)
+  catalog.update(lines)
+ assert len(catalog)==14336
+ # Simulate the maximum cue load with each category for 48 hours;
+ # the deck enumeration above also covers any mixed category assignment.
+ for kind in DRAMA:
+  reports=[dict(dramas=[dict(kind=kind,eotw=kind=="snow") for _ in range(4)]) for _ in range(7)]
+  finalize_eotw_narration(reports,air)
+  bits=[b for r in reports for b in r["dramas"]]
+  assert len({b["text"] for b in bits})==28
+  assert len({b["dramaId"] for b in bits})==28
+  assert sum("End of the World" in b["text"] for b in bits)==(1 if kind=="snow" else 0)
+ print("Verified 14,336 unique complete lines; 64-hour collision-free deck per category")
 
 def approved_logo_bytes():
  import base64
