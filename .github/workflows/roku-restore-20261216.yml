@@ -29,7 +29,7 @@ jobs:
           rows=json.loads(catalog.read_text())
           live=json.loads(P("live-approved-media.json").read_text())
           ET=ZoneInfo("America/New_York")
-          for slot,filename,sha,at in [["2026-12-16-13","swc-20261216T184505Z.mp4","39a53ddbf4bcc2efe50acfbc7aa4cd83474928908b062ba724573a6b59a24e25","2026-12-16T19:00:00Z"]]:
+          for slot,filename,sha,at in [["2026-12-16-13","swc-20261216T184505Z.mp4","39a53ddbf4bcc2efe50acfbc7aa4cd83474928908b062ba724573a6b59a24e25","2026-12-16T19:00:00Z"],["2026-12-16-19","swc-20261217T004505Z.mp4","cbfa40c9b1bbbd92c7acb2b162992fb72a5af60ef8174f4e9872f488b43476ba","2026-12-17T01:00:00Z"]]:
               match=[r for r in live if r["slot"]==slot]
               assert len(match)==1
               a=match[0]
@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           git diff --cached --quiet && exit 0
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Reconcile already public December 16 1 PM recording into durable Roku manifest"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Reconcile already public December 16 recordings into durable Roku manifest"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:main
