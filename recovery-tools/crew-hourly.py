@@ -167,7 +167,20 @@ def check_plan():
  assert len(editorial_dramas(0,air,clear_city,[safe_period,dict(safe_period,period="Tonight")]))==2
  snow=dict(safe_period,conditions="Chance Light Snow",temp=32)
  snowbit=editorial_dramas(0,air,clear_city,[snow])[0]
- assert snowbit["eotw"] and "End of the World" in snowbit["text"] and "official alert" in snowbit["text"]
+ assert snowbit["eotw"]
+ reports=[dict(dramas=editorial_dramas(i,air,clear_city,[snow,dict(snow,period="Tonight")])) for i in (0,1,2,6)]
+ finalize_eotw_narration(reports,air)
+ snowbits=[b for d in reports for b in d["dramas"]]
+ assert len(snowbits)==8 and all(b["eotw"] for b in snowbits)
+ assert sum("End of the World" in b["text"] for b in snowbits)==1
+ assert sum("E O T W" in b["text"] for b in snowbits)==1
+ assert "official alert" in snowbits[0]["text"]
+ assert all(a["text"]!=b["text"] for a,b in zip(snowbits,snowbits[1:]))
+ assert all(d["drama"] is d["dramas"][0] for d in reports)
+ assert all(drama_caption(b)[2] for b in snowbits)
+ finalize_eotw_narration(reports,air)
+ assert sum("End of the World" in b["text"] for b in snowbits)==1
+ snowbit=snowbits[0]
  assert drama_caption(snowbit)==("HUNKER DOWN | SNOW DEVIL ATTACK PLANNED","EOTW = END OF THE WORLD | SWC HUMOR",True)
  assert drama_caption(dict(name="Lady Sunshine",headline="LADY SUNSHINE TRIUMPHS"))==("LADY SUNSHINE TRIUMPHS","",False)
  assert drama_caption(dict(name="Lady Sunshine"))==("LADY SUNSHINE","",False)
@@ -448,7 +461,7 @@ def drama(city,periods,air,desk,turn=0):
  text=extra[kind][(local.date().toordinal()+local.hour+desk+turn)%2]
  if actual_snow:
   headline="SNOW DEVIL ATTACK PLANNED"
-  text="The Snow Devil is plotting again! E O T W means End of the World. That's SWC weather humor, not an official alert."
+  text=DRAMA["snow"][2][(local.date().toordinal()+local.hour+desk+turn)%len(DRAMA["snow"][2])]
  elif kind=="rain" and type(q.get("chance")) in (int,float) and 0<=q["chance"]<=100:
   chance=round(q["chance"])
   headline=f"RAIN DUCHESS SAYS {chance}% CHANCE"
@@ -480,6 +493,27 @@ def editorial_dramas(index,air,city=None,periods=None,national=None):
 def editorial_drama(index,air,city=None,periods=None,national=None):
  bits=editorial_dramas(index,air,city,periods,national)
  return bits[0] if bits else None
+
+def finalize_eotw_narration(reports,air):
+ # Assign the explanation exactly once across the seven ordered desk reports.
+ # Subsequent snow periods retain their own dramatic artwork and varied jokes.
+ snow_count=0
+ jokes=(
+  "The Snow Devil is plotting again!",
+  "The Snow Devil is threatening to annex the entire couch. The cocoa cabinet is preparing its defense.",
+  "The Snow Devil is demanding custody of every blanket in town. The mittens are organizing a rebellion.",
+  "The Snow Devil has declared war on exposed ankles. The blanket industry is preparing its victory speech.",
+  "The Snow Devil has sent the snowflakes on another mission. The warm socks are refusing to surrender.",
+  "The Snow Devil is back at it. The cocoa cabinet has called an urgent fictional meeting."
+ )
+ for report in reports:
+  for bit in report.get("dramas",[]):
+   if bit.get("eotw") is not True:continue
+   bit["text"]=jokes[(air.astimezone(CT).hour+snow_count)%len(jokes)]
+   if snow_count==0:
+    bit["text"]+=" E O T W means End of the World. That's SWC weather humor, not an official alert."
+   snow_count+=1
+  if report.get("dramas"):report["drama"]=report["dramas"][0]
 
 def approved_logo_bytes():
  import base64
@@ -525,6 +559,7 @@ def capture(root,air,key):
   ts="The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in n[:4])+". See the latest official advisories."
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
+ finalize_eotw_narration(data,air)
  j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
