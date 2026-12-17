@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/verify-origin.yml'
   workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/verify-origin.yml']
   workflow_run:
     workflows: ['Publish verified SWC forecasts']
     types: [completed]
@@ -13,7 +15,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success'))
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -23,7 +25,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import hashlib, json, re, time
+          import hashlib, json, os, re, time
           from urllib.request import Request, build_opener, HTTPRedirectHandler
           from pathlib import Path
           class NoRedirect(HTTPRedirectHandler):
@@ -33,10 +35,22 @@ jobs:
           expected={x["id"]:x for x in json.loads(Path("approved-media.json").read_text())}
           for attempt in range(6):
               try:
-                  with http.open(base+"catalog.json",timeout=20) as r:
-                      assert r.status==200 and r.headers.get_content_type()=="application/json"
-                      rows=json.load(r)["items"]
-                  assert len(rows)==len(expected)>0
+                  def read_catalog(url):
+                      with http.open(Request(url,headers={"Cache-Control":"no-cache","Accept-Encoding":"identity"}),timeout=20) as r:
+                          assert r.status==200 and r.headers.get_content_type()=="application/json", "Catalog response format"
+                          return json.load(r)["items"]
+                  def check_membership(rows,label):
+                      ids=[row["id"] for row in rows]
+                      missing=sorted(set(expected)-set(ids)); extra=sorted(set(ids)-set(expected))
+                      print(label, "expected",len(expected),"observed",len(ids),"missing",missing,"extra",extra,flush=True)
+                      assert len(ids)==len(expected)>0 and len(set(ids))==len(ids) and not missing and not extra, label+" membership mismatch"
+                  # Compare the stable consumer URL with a distinct cache-busted request.
+                  # The latter diagnoses stale caches but never substitutes for the former.
+                  rows=read_catalog(base+"catalog.json")
+                  fresh=read_catalog(base+"catalog.json?receipt="+os.environ["GITHUB_RUN_ID"]+"-"+str(attempt))
+                  check_membership(fresh,"CACHE_BUSTED")
+                  check_membership(rows,"CANONICAL")
+                  assert sorted(rows,key=lambda x:x["id"])==sorted(fresh,key=lambda x:x["id"]), "Canonical catalog metadata differs from fresh response"
                   for row in rows:
                       receipt=expected[row["id"]]
                       url=base+receipt["filename"]
