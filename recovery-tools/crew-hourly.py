@@ -426,7 +426,7 @@ def spoken_geo(s):
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
 # An audited combinatorial editorial deck: 16 independently worded premises,
-# 16 concrete props and 8 endings per category = 2,048 complete lines per
+# 16 concrete props and 32 endings per category = 8,192 complete lines per
 # category. No paid generation or random collision at production time.
 # Fictional character jokes only; no warning, hazard or numerical claims.
 DRAMA={
@@ -481,17 +481,30 @@ DRAMA={
  ("The geography department formally objects.","The camera crew is asking for overtime.","The map department wants royalties.","The studio furniture is unimpressed.","The globe is requesting a lawyer.","The producers demand a rehearsal.","The control room has no comment.","The teleprompter calls this a plot twist."))
 }
 DRAMA_SLOTS_PER_HOUR=32
-DRAMA_VARIANTS_PER_KIND=2048
+DRAMA_VARIANTS_PER_KIND=8192
+# All categories share these additional punchlines. The global cue selects
+# a distinct ending even across different weather characters in one edition.
+DRAMA_EXTRA_ENDINGS=(
+ "The fictional cabinet is calling for a recount.","The studio audience wants an explanation.","The costume department is demanding compensation.","The imaginary council has requested a recess.",
+ "The props department is preparing a rebuttal.","The fictional mayor wants a public apology.","The stage manager insists this was not rehearsed.","The imaginary judges have requested new evidence.",
+ "The orchestra has stopped playing in protest.","The fictional committee is writing a strongly worded letter.","The casting director is threatening to resign.","The imaginary parliament is debating the budget.",
+ "The fictional court has adjourned for snacks.","The stage crew is counting the votes.","The imaginary press corps wants answers.","The fictional royal guard is rolling its eyes.",
+ "The studio director is demanding a rewrite.","The fictional opposition has requested a rematch.","The costume crew wants an accounting of expenses.","The imaginary board has tabled the motion.",
+ "The fictional chancellor is calling for witnesses.","The audience demands a more convincing argument.","The fictional palace has declined to comment.","The theater critics are sharpening their pencils."
+)
 def drama_line(kind,air,cue):
- # UTC absolute hour avoids DST folds. A bijection of the 2,048 positions
- # means no full line repeats for any category within 64 hourly editions.
- # Cue numbers are global across desks, not per character, city or presenter.
+ # UTC absolute hour avoids DST folds. The paired modular mapping is
+ # injective over 256 consecutive hourly slots and all 32 cue positions.
+ # The ending also never repeats within a complete edition.
  assert 0<=cue<DRAMA_SLOTS_PER_HOUR
  _,_,premises,props,endings=DRAMA[kind]
- assert len(premises)==len(props)==16 and len(endings)==8
+ endings=endings+DRAMA_EXTRA_ENDINGS
+ assert len(premises)==len(props)==16 and len(endings)==32
  hour=int(air.timestamp()//3600)
- k=((hour*DRAMA_SLOTS_PER_HOUR+cue)*1093+137*list(DRAMA).index(kind))%DRAMA_VARIANTS_PER_KIND
- return premises[k%16].format(p=props[(k//16)%16])+". "+endings[k//256],f"{kind}:{k}"
+ end=(hour+cue)%32
+ key=(hour*109+cue*14)%256
+ k=key+256*end
+ return premises[key%16].format(p=props[key//16])+". "+endings[end],f"{kind}:{k}"
 def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
  for q in periods:
@@ -575,7 +588,7 @@ def test_drama_deck(air):
  catalog=set()
  for kind in DRAMA:
   lines=set()
-  for hour in range(64):
+  for hour in range(256):
    t=air+dt.timedelta(hours=hour)
    for cue in range(DRAMA_SLOTS_PER_HOUR):
     text,key=drama_line(kind,t,cue)
@@ -584,7 +597,7 @@ def test_drama_deck(air):
   assert len(lines)==DRAMA_VARIANTS_PER_KIND
   assert not (catalog & lines)
   catalog.update(lines)
- assert len(catalog)==14336
+ assert len(catalog)==57344
  # Simulate the maximum cue load with each category for 48 hours;
  # the deck enumeration above also covers any mixed category assignment.
  for kind in DRAMA:
@@ -593,8 +606,9 @@ def test_drama_deck(air):
   bits=[b for r in reports for b in r["dramas"]]
   assert len({b["text"] for b in bits})==28
   assert len({b["dramaId"] for b in bits})==28
+  assert len({drama_line(kind,air,i)[0].rsplit(". ",1)[-1] for i in range(28)})==28
   assert sum("End of the World" in b["text"] for b in bits)==(1 if kind=="snow" else 0)
- print("Verified 14,336 unique complete lines; 64-hour collision-free deck per category")
+ print("Verified 57,344 unique complete lines; 256-hour collision-free deck per category")
 
 def approved_logo_bytes():
  import base64
