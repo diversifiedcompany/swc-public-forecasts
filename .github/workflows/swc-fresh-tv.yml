@@ -141,11 +141,14 @@ jobs:
           def latest(path):
               return json.loads(subprocess.check_output(["git","show","FETCH_HEAD:"+path]))
           endpoint="repos/"+trigger.REPO+"/actions/workflows/swc-hourly-preair.yml/runs?branch=main&per_page=100"
-          runs=json.loads(subprocess.check_output(["gh","api",endpoint],timeout=30))["workflow_runs"]
-          owners=trigger.active_preair_runs(runs,air)
+          def fetch_rows():
+              return json.loads(subprocess.check_output(["gh","api",endpoint],timeout=30))["workflow_runs"]
+          owners=trigger.wait_for_preair_clear(fetch_rows,air,m.now,time.sleep,time.monotonic)
           if owners:
               print("Existing normal preair still owns this window; defer fresh recovery",owners)
               raise SystemExit(0)
+          subprocess.run(["git","fetch","--no-tags","--depth=1","origin","main"],check=True)
+          t=m.now()
           p=m.requested_plan(pathlib.Path('.'),air,t)
           approved=latest('live-approved-media.json')
           public=latest('approved-media.json')
@@ -181,14 +184,20 @@ jobs:
           fi
           # A normal admission may have landed after the planner read its ledger.
           PYTHONPATH=recovery-tools python3 - "${{ needs.plan.outputs.air_at }}" "${{ needs.plan.outputs.slot }}" <<'PY'
-          import importlib,json,subprocess,sys
+          import importlib,json,pathlib,subprocess,sys,time
           import fresh_trigger as trigger
           m=importlib.import_module("crew-hourly")
           air=m.stamp(sys.argv[1]);slot=sys.argv[2]
           endpoint="repos/"+trigger.REPO+"/actions/workflows/swc-hourly-preair.yml/runs?branch=main&per_page=100"
-          runs=json.loads(subprocess.check_output(["gh","api",endpoint],timeout=30))["workflow_runs"]
-          if trigger.active_preair_runs(runs,air):
+          def fetch_rows():
+              return json.loads(subprocess.check_output(["gh","api",endpoint],timeout=30))["workflow_runs"]
+          if trigger.wait_for_preair_clear(fetch_rows,air,m.now,time.sleep,time.monotonic):
               raise SystemExit("Normal preair still active; no competing render")
+          subprocess.run(["git","fetch","--no-tags","--depth=1","origin","main"],check=True)
+          if subprocess.run(["git","cat-file","-e","FETCH_HEAD:fresh-recovery/"+slot],capture_output=True).returncode==0:
+              raise SystemExit("Current main already has immutable slot; no competing render")
+          if not m.requested_plan(pathlib.Path("."),air,m.now())["eligible"]:
+              raise SystemExit("Recovery capture window closed")
           for path in ("live-approved-media.json","approved-media.json"):
               rows=json.loads(subprocess.check_output(["git","show","FETCH_HEAD:"+path]))
               if any(r.get("slot")==slot or (r.get("airAt") and m.stamp(r["airAt"])==air) for r in rows):
