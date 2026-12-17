@@ -60,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Validate hourly production plan and prevent duplicates
         id: plan
@@ -84,7 +85,7 @@ jobs:
           explicit=os.environ["EVENT_NAME"]=="push"
           if explicit:
               air=crew.stamp(json.loads((root/"recovery-tools/hourly-request.json").read_text())["airAt"])
-              if not crew.explicit_request_change(json.load(open(os.environ["GITHUB_EVENT_PATH"]))):
+              if not crew.exact_request_commit(root,os.environ.get("GITHUB_SHA")):
                   plan=crew.requested_plan(root,air,now)
                   plan["eligible"]=False
                   print(json.dumps(plan))

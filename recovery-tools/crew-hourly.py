@@ -105,6 +105,16 @@ def explicit_request_change(event):
  # Source-only maintenance pushes must not replay a stale still-open slot marker.
  head=event.get("head_commit") or {}
  return any(isinstance(head.get(k),list) and "recovery-tools/hourly-request.json" in head[k] for k in ("added","modified"))
+def exact_request_commit(root,head):
+ # GitHub App push payloads may omit changed-path arrays. Prove the actual
+ # checked-out commit changed the marker against its first parent instead.
+ if not isinstance(head,str) or not re.fullmatch(r"[0-9a-f]{40}",head):return False
+ try:
+  actual=sp.check_output(["git","rev-parse","HEAD"],cwd=root,text=True,timeout=10).strip()
+  if actual!=head:return False
+  paths=sp.check_output(["git","diff","--name-only","--diff-filter=AM","HEAD^1","HEAD","--","recovery-tools/hourly-request.json"],cwd=root,text=True,timeout=10).splitlines()
+  return paths==["recovery-tools/hourly-request.json"]
+ except (OSError,sp.SubprocessError):return False
 def recovery_mode():return os.getenv("SWC_FRESH_RECOVERY")=="1"
 def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
@@ -132,6 +142,27 @@ def check_plan():
  assert not explicit_request_change({"head_commit":{"removed":["recovery-tools/hourly-request.json"]}})
  # Independent time-window, weekday, midnight, DST and duplicate tests.
  import tempfile
+ # Actual Git diff tests, including a maintenance-only commit and pinned SHA.
+ with tempfile.TemporaryDirectory() as d:
+  repo=pl.Path(d)
+  def git(*args):
+   return sp.check_output(["git",*args],cwd=repo,text=True,stderr=sp.DEVNULL).strip()
+  git("init","-q")
+  git("config","user.email","fixture@example.invalid");git("config","user.name","Fixture")
+  (repo/"recovery-tools").mkdir()
+  marker=repo/"recovery-tools/hourly-request.json"
+  marker.write_text('{"airAt":"2026-12-17T19:00:00Z"}')
+  git("add",".");git("commit","-qm","base")
+  initial=git("rev-parse","HEAD")
+  marker.write_text('{"airAt":"2026-12-17T20:00:00Z"}')
+  git("add",".");git("commit","-qm","exact marker")
+  exact=git("rev-parse","HEAD")
+  assert exact_request_commit(repo,exact)
+  assert not exact_request_commit(repo,initial)
+  (repo/"maintenance.txt").write_text("code only")
+  git("add",".");git("commit","-qm","maintenance")
+  assert not exact_request_commit(repo,git("rev-parse","HEAD"))
+  assert not exact_request_commit(repo,exact)
  with tempfile.TemporaryDirectory() as d:
   p=pl.Path(d)
   for hour in range(24):
