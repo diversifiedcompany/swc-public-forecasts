@@ -201,6 +201,11 @@ def check_plan():
  assert condition_copy("Mostly Sunny then Chance Thunderstorms")=="we'll see plenty of sunshine, then there's a chance of thunderstorms"
  assert words(safe_period)=="On Sunday, we'll see some sunshine between the clouds, and temperatures should reach about 42 degrees."
  assert "The wind will be coming from the west at 5 miles per hour." in detailed_words(safe_period)
+ assert routine_detailed_words(safe_period)==words(safe_period)+" Expect west winds at 5 miles per hour."
+ assert routine_detailed_words(dict(safe_period,wind="NW 5 to 10 mph"))==words(safe_period)+" Expect northwest winds at 5 to 10 miles per hour."
+ assert routine_detailed_words(dict(safe_period,wind="Calm"))==words(safe_period)+" Winds should stay calm."
+ assert routine_detailed_words(dict(safe_period,wind=""))==words(safe_period)
+ assert len(routine_detailed_words(safe_period).split())<len(detailed_words(safe_period).split())
  assert "partly sunny" not in words(safe_period).lower()
  assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
  assert routine_pace_factor("ava-hart",False,60,3)==1
@@ -430,6 +435,15 @@ def detailed_words(p):
   direction,_,speed=p["wind"].partition(" ")
   if direction.lower()=="calm":text+=" The wind should stay calm."
   else:text+=" The wind will be coming from the "+DIRECTIONS.get(direction,direction.lower())+" at "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
+ return text
+def routine_detailed_words(p):
+ # Retain the forecast sentence (also the drama cue anchor), each
+ # wind direction, speed and unit; eliminate connective prose only.
+ text=words(p)
+ if p.get("wind"):
+  direction,_,speed=p["wind"].partition(" ")
+  if direction.lower()=="calm":text+=" Winds should stay calm."
+  else:text+=" Expect "+DIRECTIONS.get(direction,direction.lower())+" winds at "+re.sub(r"\bmph\b","miles per hour",speed,flags=re.I)+"."
  return text
 def short_line(p):
  return f"{p['period']}: {p['temp']} F | {p['conditions']}"
@@ -817,16 +831,16 @@ def capture(root,air,key):
  def report(i,lines,script,src,city=None,periods=None,national=None):
   d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,ET)+" Eastern forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,ET)} Eastern weather update. ")+ " ".join(detailed_words(q) for q in v)+" Keep an eye on the forecast if you have plans later today.","National Weather Service",c,v)
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,ET)+" Eastern forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,ET)} Eastern weather update. ")+ " ".join(routine_detailed_words(q) for q in v)+" Check again before heading out.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
-  closing="Keep that in mind when making your plans over the next few days." if i==1 else "There is still time for that outlook to change, so check back as we get closer."
-  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],"Let's head to "+c["city"]+". "+ " ".join(detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
+  closing="Check again before making plans." if i==1 else "Check back as the outlook changes."
+  report(i,[c["city"]]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],"Let's head to "+c["city"]+". "+ " ".join(routine_detailed_words(q) for q in v)+" "+closing,"National Weather Service",c,v)
  chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
  assert len(chosen)>=3
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
- comparison=f"Quite a contrast between {warm['city']}, where we're looking at {warm['periods'][0]['temp']} degrees, and {cold['city']}, with {cold['periods'][0]['temp']} degrees in the forecast."
+ comparison=f"Quite a contrast: {warm['city']} at {warm['periods'][0]['temp']} degrees, versus {cold['city']} at {cold['periods'][0]['temp']}."
  report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join("In "+c["city"]+", "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
  report(4,[f"{x['city']}: {x['temp']} F | {local_stamp(stamp(x['valid']),x['city'])}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
