@@ -63,6 +63,24 @@ def active_preair_runs(rows, air):
             and r.get("status") != "completed"
             and start <= stamp(r["created_at"]) < end]
 
+
+def wait_for_preair_clear(fetch_rows, air, now, sleep, monotonic, max_wait=90, poll=10):
+    """Give transient plan-only/maintenance owners a bounded chance to finish.
+    Never disregard an active producer, extend the capture window, or cache its status.
+    The caller must refresh the immutable slot ledgers after this returns.
+    """
+    started = monotonic()
+    deadline = air + dt.timedelta(minutes=19, seconds=30)
+    while True:
+        owners = active_preair_runs(fetch_rows(), air)
+        if not owners:
+            return []
+        remaining = min(max_wait - (monotonic() - started),
+                        (deadline - now()).total_seconds())
+        if remaining <= 0:
+            return owners
+        sleep(min(poll, remaining))
+
 class TriggerTests(unittest.TestCase):
     def setUp(self):
         self.air = stamp("2026-12-16T13:00:00Z")
@@ -80,6 +98,31 @@ class TriggerTests(unittest.TestCase):
                 dict(row,id=4,head_branch="feature"),
                 dict(row,id=5,created_at="2026-12-16T13:34:00Z")]
         self.assertEqual(active_preair_runs(rows,self.air),[1])
+    def test_transient_preair_owner_clears_without_ignoring_active(self):
+        row = {"id": 77, "head_branch": "main", "event": "push",
+               "status": "in_progress", "created_at": "2026-12-16T13:03:00Z"}
+        elapsed = [0]
+        def sleep(seconds):
+            elapsed[0] += seconds
+        def now():
+            return self.air + dt.timedelta(minutes=4, seconds=elapsed[0])
+        def fetch():
+            return [row if elapsed[0] < 20 else dict(row,status="completed")]
+        self.assertEqual(wait_for_preair_clear(fetch,self.air,now,sleep,lambda:elapsed[0]),[])
+        self.assertEqual(elapsed[0],20)
+        elapsed[0]=0
+        self.assertEqual(wait_for_preair_clear(lambda:[row],self.air,now,sleep,lambda:elapsed[0]),[77])
+        self.assertEqual(elapsed[0],90)
+    def test_owner_wait_stops_before_capture_deadline(self):
+        row = {"id": 78, "head_branch": "main", "event": "schedule",
+               "status": "in_progress", "created_at": "2026-12-16T13:03:00Z"}
+        elapsed=[0]
+        def sleep(seconds):
+            elapsed[0]+=seconds
+        def now():
+            return self.air + dt.timedelta(minutes=19, seconds=25+elapsed[0])
+        self.assertEqual(wait_for_preair_clear(lambda:[row],self.air,now,sleep,lambda:elapsed[0]),[78])
+        self.assertEqual(elapsed[0],5)
     def test_actual_failure_window(self):
         self.assertEqual(failure_air(self.event,self.capture,self.now),self.air)
         self.assertEqual(delay_for(self.air,self.now),692)
