@@ -1027,7 +1027,7 @@ def render(root,index,out,models):
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
  rawvid=out/"avatar.mp4"
  look=studio_cast.animate(d["id"],production,framing,portrait,rawvid,
-    lambda:Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=12))
+    lambda:Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=int(hashlib.sha256((d['id']+'|'+j['airAt']).encode()).hexdigest()[:8],16)&0x7fffffff))
  cap=cv2.VideoCapture(str(rawvid));n=changes=0;prev=None
  while True:
   ok,frame=cap.read()
