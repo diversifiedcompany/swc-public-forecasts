@@ -32,7 +32,7 @@ def speak(e):
  sf.write('dialog.wav',np.concatenate(waves),24000)
  del engine
  for i in range(2):
-  sf.write(f'host{i}.wav',np.concatenate(waves[i::2]),24000)
+  sf.write(f'host{i}.wav',np.concatenate(waves[i::2]+[np.zeros(6*24000,dtype=np.float32)]),24000)
  # Keep a bounded window for the pilot model, leaving time for the newsroom renderer.
  motion='SadTalker'
  result=sp.run(['timeout','-k','20s','32m','bash','sad.sh','0','1'])
@@ -58,9 +58,12 @@ def speak(e):
    n+=1;prev=thumb
   cap.release()
   assert changed>n//8 and n>500
-  sp.run(['ffmpeg','-loglevel','error','-i',f'raw{i}.mp4','-vf','fps=25,scale=384:324:force_original_aspect_ratio=increase,crop=384:324','-an','-preset','veryfast',f'{i}.mp4'],check=True)
+  sp.run(['ffmpeg','-loglevel','error','-i',f'raw{i}.mp4','-vf','fps=25,scale=418:640:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=418:640:(ow-iw)/2:(oh-ih)/2:color=0x091733,setsar=1','-an','-preset','veryfast',f'{i}.mp4'],check=True)
   frames=int(sp.check_output(['ffprobe','-v','error','-select_streams','v','-show_entries','stream=nb_frames','-of','csv=p=0',f'{i}.mp4']))
-  assert abs(frames-sum(lengths[i::2]))<=12
+  end=sum(lengths[i::2])
+  assert abs(frames-end-150)<=12
+  # Neutral reactions generated with this episode's same outfit and model.
+  sp.run(['ffmpeg','-loglevel','error','-y','-i',f'{i}.mp4','-vf',f'trim=start_frame={end+15}:end_frame={end+130},setpts=PTS-STARTPTS','-an','-preset','veryfast',f'listen{i}.mp4'],check=True)
 def encode(e):
  n=sum(json.loads(Path('lens').read_text()))
  rate=min(1.14,max(.90,n/4300))
@@ -82,7 +85,12 @@ def encode(e):
  Path('receipt.json').write_text(json.dumps(dict(id=e['id'],wardrobe=outfits,motion=Path('motion.txt').read_text(),title=e['topic'],urls=e['urls'],duration=duration,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),bytes=f.stat().st_size)))
 if __name__=='__main__':
  e=json.loads(Path('episode.json').read_text());validate(e)
- import release_wardrobe as wardrobe
- outfits=wardrobe.prepare(e['id'])
+ import studio_cast
+ outfits=[]
+ for name in ('ava-hart','elena-frost'):
+  data,rec=studio_cast.shot(name,e['id'],'half')
+  Path(name+'-selected.png').write_bytes(data)
+  outfits.append(rec)
+ print('SWC wardrobe',json.dumps(outfits),flush=True)
  speak(e)
  encode(e)

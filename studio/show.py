@@ -28,6 +28,8 @@ d=ImageDraw.Draw(bg)
 for k in range(8):d.arc(hd(470-39*k,130-k*35,1420+39*k,970+k*35),160,350,fill='#18436a',width=1)
 mark=Image.open('mark.png').convert('RGB').resize((96,96))
 pics=[Image.open(n+'-selected.png') for n in ('ava-hart','elena-frost')]
+import studio_cast,io
+wide=[Image.open(io.BytesIO(studio_cast.shot(n,episode['id'],'full')[0])).resize(hd(175,525),Image.Resampling.LANCZOS) for n in ('ava-hart','elena-frost')]
 names=['Ava Hart','Elena Frost']
 def graphic(i,t):
  k=min(2,max(0,int((i-3)*3/(len(lines)-6))))
@@ -49,8 +51,7 @@ def render(f,i,pic,offset):
  box(0,0,1280,86,navy);im.paste(mark,hd(39,11))
  txt(118,43,'STEVENS WEATHER CENTER',26,white,2);txt(630,43,'WEATHER  /  UNFILTERED',24,mint,2,'mm')
  if i<0:
-  for j in range(4):d.ellipse(hd(884+j*32,202+j*32,1160-j*32,478-j*32),outline=mint,width=3)
-  ang=t*1.5;d.line(hd(1022,340,1022+138*math.cos(ang),340+138*math.sin(ang)),gold,5)
+  for n,photo in enumerate(wide):im.paste(photo,hd(884+177*n,115))
   txt(73,180,'AVA HART    +    ELENA FROST',28,mint)
   txt(70,278,'WEATHER',108,white,2);txt(70,392,'UNFILTERED',122,white,2)
   txt(76,507,episode['topic'],42,gold)
@@ -59,7 +60,13 @@ def render(f,i,pic,offset):
  dual=i<4 or i>=len(lines)-4 or i%5 in (1,2)
  for a in ([0,1] if dual else [i%2]):
   x=68+629*a if dual else 57;w=511;h=431
-  im.paste((pic if a==i%2 else pics[a]).resize(hd(w,h),Image.Resampling.BICUBIC),hd(x,110))
+  source=pic if a==i%2 else pics[a]
+  # Switch only between turns, keeping shoulder/waist shots in natural proportion.
+  tight=(i//2)%2==1
+  if tight:source=source.crop((0,0,418,340))
+  width=round(389*source.width/source.height)
+  box(x,110,w,389,'#091733')
+  im.paste(source.resize(hd(width,389),Image.Resampling.BICUBIC),hd(x+(w-width)//2,110))
   box(x,499,w,50,navy);box(x,499,6,50,mint if a==i%2 else '#48668a')
   txt(x+19,523,names[a],29)
   if a==i%2:
@@ -73,13 +80,12 @@ def render(f,i,pic,offset):
  return im
 def frames(n):
  p=sp.Popen(['ffmpeg','-v','error','-i',n+'.mp4','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
- while data:=p.stdout.read(384*324*3):yield Image.frombytes('RGB',(384,324),data)
+ while data:=p.stdout.read(418*640*3):yield Image.frombytes('RGB',(418,640),data)
  assert p.wait()==0
 if __name__=='__main__':
  clips=[frames(str(a)) for a in range(2)]
- import wardrobe
- outfits=json.load(open('wardrobe.json'))
- listen=[[wardrobe.dress(frame,rec['host'],rec,rec['asset']) for frame in frames('l'+str(a))] for a,rec in enumerate(outfits)]
+ listen=[list(frames('listen'+str(a))) for a in range(2)]
+ assert all(len(seq)>=100 for seq in listen)
  prev=-1
  for f in range(total):
   z=(f-85)*starts[-1]/(total-185);k=int(z);i=int(np.searchsorted(starts,k,'right')-1)
@@ -88,7 +94,9 @@ if __name__=='__main__':
    while prev<k:
     prev+=1
     a=(int(np.searchsorted(starts,prev,'right'))-1)%2
-    pic=next(clips[a],pics[a])
+    pic=next(clips[a])
    a=1-i%2;pics[a]=listen[a][(f+30*a)%len(listen[a])]
    im=render(f,i,pic,z-starts[i])
   sys.stdout.buffer.write(im.tobytes())
+ for clip in clips:
+  for unused in clip:pass
