@@ -207,7 +207,7 @@ def check_plan():
  assert "local time" in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
  assert "indicated valid time" not in world_words(dict(city="Tokyo",temp=50,valid="2026-12-12T11:00:00Z"))
  assert drama(dict(comedyClear=False),[dict(temp=25,conditions="Sunny")],dt.datetime(2026,12,12,tzinfo=U),0) is None
- assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"]=="snow"
+ assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Sunny",day=True,wind="N 5 mph")],dt.datetime(2026,12,12,tzinfo=U),0)["asset"] is None
  assert drama(dict(comedyClear=True),[dict(temp=25,conditions="Heavy Snow",day=True)],dt.datetime(2026,12,12,tzinfo=U),0) is None
  air=dt.datetime(2026,12,12,13,tzinfo=U)
  safe_period=dict(period="Sunday",temp=42,conditions="Partly Sunny",day=True,wind="W 5 mph")
@@ -218,7 +218,7 @@ def check_plan():
  assert editorial_drama(0,air,clear_city,[dict(safe_period,conditions="Smoke")]) is None
  assert editorial_drama(0,air,dict(clear_city,comedyClear=False),[safe_period]) is None
  assert editorial_drama(5,air,clear_city,[safe_period]) is None
- assert editorial_drama(4,air)["anchor"]=="Let's see what the forecast looks like around the world."
+ assert editorial_drama(4,air) is None
  assert editorial_drama(3,air,national=[dict(clear_city,periods=[safe_period])])["anchor"]=="In Chicago, "+words(safe_period)
  assert editorial_drama(6,air) is None
  assert len(editorial_dramas(0,air,clear_city,[safe_period,dict(safe_period,period="Tonight")]))==2
@@ -240,7 +240,7 @@ def check_plan():
  finalize_eotw_narration(reports,air)
  assert sum("End of the World" in b["text"] for b in snowbits)==1
  snowbit=snowbits[0]
- assert drama_caption(snowbit)==("HUNKER DOWN | SNOW DEVIL ATTACK PLANNED","EOTW = END OF THE WORLD | SWC HUMOR",True)
+ assert drama_caption(snowbit)==("HUNKER DOWN | SNOW DEVIL: POSSIBLE FLAKES","EOTW = END OF THE WORLD | SWC HUMOR",True)
  assert drama_caption(dict(name="Lady Sunshine",headline="LADY SUNSHINE TRIUMPHS"))==("LADY SUNSHINE TRIUMPHS","",False)
  assert drama_caption(dict(name="Lady Sunshine"))==("LADY SUNSHINE","",False)
  # Exact observed Dec 16 benign Chicago snow suppression regression.
@@ -252,6 +252,13 @@ def check_plan():
  assert not editorial_dramas(5,air,clear_city,[low_snow])
  rain=dict(safe_period,conditions="Chance Light Rain",chance=50)
  assert "50% CHANCE" in editorial_dramas(0,air,clear_city,[rain])[0]["headline"]
+ for cond,temp,day,kind in [("Sunny",55,True,"mild"),("Cloudy",53,True,"mild"),("Light Snow",55,True,None),("Chance Light Snow",52,True,None),("Sunny",25,True,"cold"),("Light Snow",28,True,"snow"),("Rain and Snow",32,True,None),("Clear",65,False,"night"),("Thunderstorms",55,True,None)]:
+  q=dict(safe_period,conditions=cond,temp=temp,day=day)
+  bit=editorial_drama(0,air,clear_city,[q])
+  assert (bit["kind"] if bit else None)==kind,(cond,temp,bit)
+  if bit and kind not in ("snow","snow_chance"):
+   assert bit["asset"]!="snow" and "Snow Devil" not in bit["text"]
+ assert len(editorial_dramas(0,air,clear_city,[safe_period]*5))==2
  assert not editorial_dramas(5,air,clear_city,[snow,rain])
  assert condition_copy("Partly Sunny")=="we'll see some sunshine between the clouds"
  assert condition_copy("Chance Light Rain")=="there's a chance of light rain"
@@ -525,237 +532,281 @@ def spoken_geo(s):
  s=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*NM\b",r"\1 nautical miles",s)
  return re.sub(r",\s*([A-Z]{2})(?=\s*(?:[;,]|$))",lambda m:", "+states.get(m[1],m[1]),s)
 # Weather-specific physical props for factual-weather comedy.
-DRAMA={
- "snow":("Snow Devil","snow",(
- "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to her winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
- "Winter's grand villain has put {p} on the negotiating table", "The Snow Devil is auditioning {p} for a winter blockbuster", "The Snow Devil has challenged {p} to a duel of dramatic proportions", "The Snow Devil has reserved the royal throne for {p}",
- "The Snow Devil has declared {p} the crown jewel of her empire", "The Snow Devil is holding a press conference about {p}", "The Snow Devil has written a ridiculous manifesto about {p}", "The Snow Devil wants a monument built to {p}",
- "Our frosty antagonist is plotting to confiscate {p}", "The Snow Devil is attempting to nationalize {p}", "The Snow Devil has nominated {p} for a lifetime achievement award", "The Snow Devil has opened a fictional court case over {p}"),
- ("the cocoa cabinet","the living room sofa","the last clean mitten","the heated car seat","the flannel pajamas","the fuzzy slippers","the wool scarf","the electric blanket","the radiator","the thermos","the laundry basket","the spare duvet","the fireplace","the penguin's hat","the winter coat","the sock drawer"),
- ("The blanket committee is outraged.","The mittens demand a recount.","The cocoa union is unimpressed.","The couch has hired a lawyer.","The thermostat refuses to comment.","The penguins want royalties.","The sock drawer calls this absurd.","The flannel industry is taking notes.")),
- "rain":("Rain Duchess","rain",(
- "The Rain Duchess is drawing up a fictional treaty with {p}","Her royal dampness has summoned {p} to the palace","The Rain Duchess has declared {p} part of her kingdom","The Rain Duchess wants naming rights to {p}",
- "The Rain Duchess is recruiting {p} for her royal parade","The umbrella empress has presented {p} with a ceremonial crown","The Rain Duchess has put {p} in charge of her puddle parliament","The Rain Duchess is auditioning {p} for her latest soap opera",
- "The Rain Duchess is trying to take over {p}","The Rain Duchess has written an operatic tribute to {p}","The queen of drizzle has requested an audience with {p}","The Rain Duchess is demanding an international summit about {p}",
- "The Rain Duchess has filed a ridiculous patent for {p}","The Rain Duchess is insisting on a portrait of {p}","The Rain Duchess has nominated {p} for a royal medal","The Rain Duchess has invited {p} to a fictional banquet"),
- ("the umbrella stand","the windshield wipers","the rain boots","the garden hose","the patio cushions","the duck pond","the trench coat","the paper bag","the puddle","the frog's beach towel","the car wash","the wet sneaker","the porch awning","the rubber duck","the doormat","the laundry line"),
- ("The dry socks formally object.","The umbrellas want overtime.","The ducks are quite impressed.","The windshield wipers demand a raise.","The shoes are negotiating separately.","The patio furniture has no comment.","The raincoat union is skeptical.","The frogs insist on front row seats.")),
- "sun":("Lady Sunshine","sun",(
- "Lady Sunshine is staging a victory parade for {p}","Our radiant heroine is presenting a golden trophy to {p}","Lady Sunshine has declared a fictional holiday honoring {p}","Sunshine's leading lady has booked a spotlight for {p}",
- "Lady Sunshine has nominated {p} for a starring role","Lady Sunshine is throwing a gala in honor of {p}","The queen of brightness has commissioned a portrait of {p}","Lady Sunshine has drafted a victory speech about {p}",
- "Lady Sunshine is offering a royal invitation to {p}","The clouds have lost their theatrical battle for {p}","Lady Sunshine is celebrating her fictional conquest of {p}","Our sunny champion has declared {p} a national treasure",
- "Lady Sunshine has ordered a red carpet for {p}","Lady Sunshine is producing a spectacular musical about {p}","Lady Sunshine has turned her attention to {p}","The sunshine delegation has unveiled a ceremonial statue of {p}"),
- ("the picnic blanket","the lawn chair","the sunglasses","the porch swing","the solar panel","the garden bench","the window box","the beach towel","the open curtains","the patio table","the houseplant","the camera lens","the convertible","the sun visor","the flowerpot","the hammock"),
- ("The clouds are demanding a recount.","The sunglasses committee is delighted.","The lawn chairs are applauding.","The houseplants want tickets.","The clouds are rehearsing their concession speech.","The patio has issued a standing ovation.","The garden gnomes want a sequel.","The shadows have requested a meeting.")),
- "gray":("Lady Sunshine","sun",(
- "The cloud parliament has laid fictional claim to {p}","Lady Sunshine is filing an appeal over {p}","The gray empire is holding negotiations about {p}","The clouds have written a dramatic screenplay about {p}",
- "Lady Sunshine's fictional resistance is rallying around {p}","The clouds are staging an elaborate takeover of {p}","Lady Sunshine has requested a dramatic spotlight for {p}","The gray delegation has nominated {p} for a supporting role",
- "The clouds are demanding naming rights to {p}","Lady Sunshine has promised a theatrical comeback featuring {p}","The cloud parliament has commissioned a portrait of {p}","The gray brigade is auditioning {p} for a mystery movie",
- "Lady Sunshine is negotiating the release of {p}","The clouds have organized a fictional referendum on {p}","The cloud council has claimed a starring role for {p}","Lady Sunshine is writing her comeback speech about {p}"),
- ("the window","the gray blanket","the camera","the porch","the garden bench","the skylight","the paint swatch","the office lamp","the coffee mug","the window shade","the theater curtain","the photograph","the silver lining","the lampshade","the sofa","the ceiling"),
- ("The shadows have filed a complaint.","The sunshine lobby is taking notes.","The cloud delegates demand applause.","The theater curtains want royalties.","The paint store is bewildered.","The lamps want a bigger role.","The windows are requesting mediation.","The studio lighting crew is skeptical.")),
- "night":("Lady Sunshine","sun",(
- "The moon has booked a starring role for {p}","The stars have demanded a theatrical tribute to {p}","The night shift has nominated {p} for an award","The moon is hosting a fictional gala for {p}",
- "Lady Sunshine has left the evening stage to {p}","The constellation committee has commissioned a portrait of {p}","The midnight theater is auditioning {p} for its next show","The moon has invited {p} onto its red carpet",
- "The celestial cast is holding a press conference about {p}","The moon wants a Hollywood production budget for {p}","The stars have offered a ceremonial trophy to {p}","The night crew has written a ridiculous musical about {p}",
- "The moon has opened a fictional talent contest starring {p}","The evening orchestra is dedicating its performance to {p}","The night sky has reserved a front row seat for {p}","The stars have submitted a dramatic petition on behalf of {p}"),
- ("the telescope","the porch light","the owl","the star chart","the bedroom curtains","the streetlamp","the nightstand","the sleepy cat","the moonlit garden","the binoculars","the cricket","the constellation map","the moth","the camera tripod","the planetarium","the raccoon"),
- ("The stars have requested royalties.","The owl wants a solo.","The moths are lining up for tickets.","The crickets demand an encore.","The night crew is taking bows.","The telescope has no comment.","The moon's agent is delighted.","The constellations demand equal billing.")),
- "heat":("Heat Tyrant","heat",(
- "The Heat Tyrant is drawing up a fictional decree about {p}","The Heat Tyrant is trying to annex {p}","The king of warm afternoons has demanded custody of {p}","The Heat Tyrant has nominated {p} for his royal cabinet",
- "The Heat Tyrant has challenged {p} to a theatrical showdown","The Heat Tyrant wants naming rights to {p}","Our overheated antagonist has commissioned a statue of {p}","The Heat Tyrant is holding a fictional auction for {p}",
- "The Heat Tyrant has declared {p} the pinnacle of his empire","The Heat Tyrant is auditioning {p} for his summer blockbuster","The Heat Tyrant has written a manifesto about {p}","The Heat Tyrant has claimed the royal throne for {p}",
- "The Heat Tyrant has demanded a dramatic tribute to {p}","The Heat Tyrant is campaigning for control of {p}","The Heat Tyrant has opened fictional negotiations over {p}","The Heat Tyrant is recruiting {p} for a lavish parade"),
- ("the ice cube tray","the popsicle","the electric fan","the lemonade stand","the shady bench","the freezer","the sun umbrella","the cold soda","the swimming float","the ceiling fan","the chilled watermelon","the picnic cooler","the ice cream cone","the cotton shirt","the window blinds","the chocolate bar"),
- ("The popsicles demand a recount.","The ice cubes are unimpressed.","The lemonade committee objects.","The fans want overtime.","The freezer refuses to comment.","The ice cream lobby is taking notes.","The patio umbrella wants diplomatic immunity.","The shade delegation is skeptical.")),
- "studio":("Lady Sunshine","sun",(
- "Lady Sunshine has proposed a fictional studio takeover featuring {p}","The Snow Devil has written a comedy sketch about {p}","The weather cast is holding auditions for {p}","The weather villains are fighting for billing alongside {p}",
- "Lady Sunshine has commissioned a theatrical portrait of {p}","The Snow Devil has demanded a starring role for {p}","Our studio characters have reserved the red carpet for {p}","The weather cast has nominated {p} for a fictional award",
- "Lady Sunshine is rehearsing a victory speech about {p}","The Snow Devil has opened negotiations over {p}","The weather cast is producing a ridiculous musical starring {p}","The studio characters have scheduled a fictional summit about {p}",
- "Lady Sunshine has invited {p} to the studio gala","The Snow Devil has requested a ceremonial tribute to {p}","The weather cast is debating naming rights to {p}","Our fictional studio crew has declared a holiday for {p}"),
- ("the world map","the globe","the geography textbook","the studio desk","the pointer","the atlas","the teleprompter","the studio microphone","the camera","the map legend","the compass","the map stand","the swivel chair","the green screen","the studio clock","the chart"),
- ("The geography department formally objects.","The camera crew is asking for overtime.","The map department wants royalties.","The studio furniture is unimpressed.","The globe is requesting a lawyer.","The producers demand a rehearsal.","The control room has no comment.","The teleprompter calls this a plot twist."))
+DRAMA = {
+  "snow": [
+    "The Snow Devil has put the sky through a paper shredder, and your windshield is apparently the filing cabinet.",
+    "The Snow Devil is redecorating again; naturally, her entire color palette is white.",
+    "The Snow Devil has opened a confetti factory, but apparently nobody told her the party was indoors.",
+    "The Snow Devil is sprinkling her signature topping over town as if the neighborhood ordered a gigantic powdered doughnut.",
+    "The Snow Devil has turned the clouds into a snow globe and refuses to return the globe to the shelf.",
+    "The Snow Devil has sent the sky a memo marked white only, and this time the clouds actually read the memo.",
+    "The Snow Devil has declared herself chairwoman of the flurry committee, and she is taking the word flurry very literally.",
+    "The Snow Devil has hired the clouds as a feather pillow factory, and one of the pillows has sprung a leak.",
+    "The Snow Devil apparently believes every rooftop needs a winter filter; the rest of us did not approve her decorating budget.",
+    "The Snow Devil's idea of a light dusting would make a baker question her measuring spoons.",
+    "The Snow Devil has turned the atmosphere into her personal snow-making machine, and the off switch is not accepting complaints.",
+    "The Snow Devil has brought her own special effects to today's forecast, with absolutely no need for a Hollywood snow machine.",
+    "The Snow Devil has issued a very elaborate invitation to her flurry festival, and the clouds have RSVP'd.",
+    "The Snow Devil put the clouds in charge of the snow machine; apparently her production company has an unlimited special-effects budget.",
+    "The Snow Devil has hired an army of tiny flakes, and not one tiny recruit knows how to form a straight line.",
+    "The Snow Devil has put the sky in festive mode, despite the neighborhood's failure to request decorations.",
+    "The Snow Devil seems to believe the entire sky is a snow globe that she can shake whenever she likes.",
+    "The Snow Devil is hosting a cloud-based craft fair, and every craft is a rather tiny snowflake."
+  ],
+  "rain": [
+    "The Rain Duchess has mistaken the atmosphere for a shower stall, and the ceiling is doing all the work.",
+    "The Rain Duchess is apparently paying the clouds by the drop, because nobody seems interested in closing the faucet.",
+    "The umbrellas have finally found employment in the Rain Duchess's outdoor office.",
+    "The Rain Duchess has booked a drum solo on the rooftops, with windshield wipers on percussion.",
+    "The Rain Duchess has turned the sky into a sprinkler system with a remarkably ambitious service area.",
+    "The Rain Duchess has given the clouds one job: see how many umbrellas they can open.",
+    "The ducks are reviewing the Rain Duchess's performance, and their assessment is considerably more positive than ours.",
+    "The Rain Duchess apparently thought the entire neighborhood needed a complimentary rinse.",
+    "The Rain Duchess has opened a much larger water park than anybody requested, and admission is regrettably automatic.",
+    "The Rain Duchess has given windshield wipers a comeback tour; at least someone benefits from this weather.",
+    "The clouds have apparently forgotten that a watering can is supposed to have a handle and an off switch.",
+    "The Rain Duchess is in charge of today's sky soundtrack, and every drop is auditioning for the percussion section.",
+    "The Rain Duchess is apparently conducting an orchestra composed exclusively of raindrops.",
+    "The Rain Duchess has promoted the umbrella from closet resident to field correspondent.",
+    "The Rain Duchess has put the sky on rinse mode, bypassing the dry cycle entirely.",
+    "The Rain Duchess apparently ordered a water feature and forgot to specify that it should be confined to a fountain.",
+    "The Rain Duchess is hosting a very wet garden party that has no indoor venue.",
+    "The raincoat has never felt more professionally relevant, thanks to the Rain Duchess."
+  ],
+  "sun": [
+    "Lady Sunshine has acquired the entire lighting budget, and the clouds have been left with the receipt.",
+    "Lady Sunshine is running the outdoor lighting department today, and she certainly did not spring for a dimmer switch.",
+    "Lady Sunshine has confiscated the clouds' backstage passes and the sky looks rather pleased with the decision.",
+    "Lady Sunshine's publicity department calls this a bright idea; for once, the name actually fits.",
+    "Lady Sunshine has given every shadow in town a very demanding assignment.",
+    "The solar panels are beside themselves with excitement; Lady Sunshine is their favorite colleague.",
+    "Lady Sunshine has turned the sky into a giant spotlight, and the rest of us have become the set.",
+    "Lady Sunshine is apparently auditioning for the job of world's largest desk lamp.",
+    "Lady Sunshine has taken the sky off its gray setting and given the windows their favorite view.",
+    "Lady Sunshine has made the clouds submit a very short resignation letter.",
+    "The sky has gone from weather studio to photography studio, courtesy of Lady Sunshine.",
+    "Lady Sunshine has commandeered the biggest lightbulb in the solar system, and no one is offering to change it.",
+    "Lady Sunshine has run the clouds out of the lighting booth and is managing the show personally.",
+    "Lady Sunshine has opened the curtains on the biggest theater imaginable.",
+    "The sun is making the studio lighting budget look extraordinarily modest.",
+    "Lady Sunshine's lighting demonstration has a viewing area measured in miles.",
+    "Lady Sunshine has announced a remarkably successful audition for the role of sky illuminator.",
+    "Lady Sunshine has put the blue sky on display like a very expensive backdrop."
+  ],
+  "cloud": [
+    "The sky's interior decorator has selected gray, gray, and what appears to be a slightly more expensive gray.",
+    "The clouds have pulled the world's largest window shade down over town.",
+    "The sky is dressed like an office printer that ran out of colored ink.",
+    "The cloud cover looks as if someone wrapped the entire sky in a gigantic gray blanket.",
+    "The clouds have scheduled a staff meeting, and apparently the sunlight was not invited.",
+    "The sky has adopted the aesthetic of an unfinished pencil sketch.",
+    "Lady Sunshine was supposed to handle lighting today, but the clouds have commandeered the switchboard.",
+    "The clouds are doing their best impression of a ceiling, an impressively unnecessary ceiling.",
+    "The sky has gone with the minimalist gray collection; apparently the designer was afraid of color.",
+    "Lady Sunshine's lighting crew is working behind a very large curtain today.",
+    "The clouds have installed the world's least exciting skylight.",
+    "The sky looks like it ordered a monochrome paint job and accidentally selected every shade of gray.",
+    "The clouds have covered the sky with a ceiling apparently designed by a committee of gray paint enthusiasts.",
+    "The sky has a serious case of office-ceiling chic.",
+    "The clouds are presenting their enormously ambitious interpretation of a window blind.",
+    "The cloud cover is the meteorological equivalent of switching a television to grayscale.",
+    "The sky's color department is apparently out of every paint but gray.",
+    "The clouds have hired a designer who thinks a gray duvet is a universal decorating solution."
+  ],
+  "mixed": [
+    "Lady Sunshine and the clouds are sharing custody of the sky, and neither side seems ready to sign the final paperwork.",
+    "Lady Sunshine is taking the stage between cloud appearances like a weather variety show.",
+    "The sky has settled on a patchwork design; apparently neither the blue nor the gray department could win the argument.",
+    "Lady Sunshine is getting intermittent screen time while the clouds negotiate their contract.",
+    "The sky is having an identity crisis: half lighting studio, half blanket fort.",
+    "Lady Sunshine and the clouds are taking turns at the switch, without consulting the rest of us.",
+    "The sky keeps auditioning for two different movie genres, sunny comedy and cloudy drama.",
+    "The clouds keep strolling across Lady Sunshine's spotlight like extras who missed the rehearsal.",
+    "Lady Sunshine has been assigned a shared office today, and the clouds keep occupying her window.",
+    "The sky's lighting department is operating on a timeshare.",
+    "Lady Sunshine has acquired some airtime, but the clouds are insisting on commercial breaks.",
+    "Somebody set the sky to shuffle mode, and the clouds and sunshine are both on the playlist.",
+    "The clouds are playing peekaboo with Lady Sunshine, at a scale that makes ordinary peekaboo look very low budget.",
+    "The clouds and the sunshine have formed a coalition government, and the sky is their occasionally shared office.",
+    "Lady Sunshine has a starring role with an unreasonable number of scene interruptions.",
+    "The sky is running an alternating program of sunshine and cloud cameos.",
+    "The clouds and Lady Sunshine have agreed to share the spotlight, though the agreement looks somewhat informal.",
+    "The sky is presenting a joint exhibition from the blue-paint and cloud departments."
+  ],
+  "night": [
+    "The sky has switched to the night shift, and the sun has finally stopped clocking overtime.",
+    "The stars get the stage tonight, and the sun has been politely told to wait outside.",
+    "The night sky has opened its own outdoor theater without spending a dollar on electric lights.",
+    "The sky is wearing its nighttime outfit, which is considerably less blinding than its daytime one.",
+    "The moon and stars have the night shift while the sun goes to work on the other side of the planet.",
+    "The atmosphere has switched off the daytime spotlight, and the stars are prepared to take the credit.",
+    "The stars have been given a much larger stage than the weather studio could ever afford.",
+    "The sky has changed from a daylight broadcast to its late-night edition.",
+    "The night sky has no need for an extravagant lighting budget, which is wonderful news for imaginary accountants.",
+    "The sun has clocked out locally; the stars are taking over the night desk.",
+    "The sky has traded the daytime spotlight for its own collection of tiny lights.",
+    "The daytime sky has surrendered the studio keys to the night crew.",
+    "The night sky has switched to a lighting budget consisting largely of distant stars.",
+    "The stars are opening the night shift with a very subtle light show.",
+    "The night crew has taken its positions in a studio with a rather impressive ceiling.",
+    "The clear night sky is showing off its astronomy credentials.",
+    "The sun's workday is taking place elsewhere, leaving the local sky to the stars.",
+    "The night's clear sky gives the stars an unusually large stage to themselves."
+  ],
+  "cold": [
+    "The coat has been promoted from closet decoration to a full-time employee.",
+    "The thermostat and the heating bill are about to have a very uncomfortable performance review.",
+    "The outside air is trying its best to convince everybody that an extra layer is a fabulous investment.",
+    "The temperature is making the wardrobe's sweater department look like the most successful division of the company.",
+    "The couch has launched an aggressive marketing campaign on behalf of blankets.",
+    "The jacket has gone from optional accessory to the most persuasive item in the house.",
+    "The air has the personality of a refrigerator, and it is not even offering free snacks.",
+    "The warm socks would like to remind management that they are currently doing important work.",
+    "The heating system is being asked to justify its existence, and it has a pretty convincing case.",
+    "The extra blanket is suddenly looking less like clutter and more like a brilliant business acquisition.",
+    "The thermostat is giving the sweater industry a very convincing sales pitch.",
+    "The outdoor air has submitted an application to join the refrigeration department.",
+    "The temperature has called in the winter clothing department, and they are thrilled to finally be consulted.",
+    "The thermostat is suddenly the most popular appliance in the building.",
+    "The cold air is staging a promotional campaign for thick sweaters without paying the sweater companies a cent.",
+    "The jacket has renewed its contract, with a very favorable performance bonus.",
+    "The sock drawer is making a compelling case for organizational funding.",
+    "The blanket would like to be recognized for exceptional service during this temperature forecast."
+  ],
+  "mild": [
+    "The thermometer has wandered into the fifties and is acting as if it just received a promotion from the winter department.",
+    "The thermometer is negotiating a compromise between the winter coat and the short-sleeve shirt, and neither is declaring victory yet.",
+    "The jacket is lobbying for part-time status while the shorts department waits for a better offer.",
+    "The weather has turned the closet into a debate stage where the sweaters are still leading the polls.",
+    "The thermometer has reached the stage where deciding what to wear is more complicated than the forecast.",
+    "The heating bill and the jacket are both hoping this little break becomes a permanent arrangement.",
+    "The thermometer has scheduled a meeting between the sweater and the spring jacket, and nobody brought a firm wardrobe decision.",
+    "The temperature has given the heavy-coat department a chance to catch its breath without promising summer.",
+    "The wardrobe committee's recommendation today appears to be a jacket with an exit strategy.",
+    "The thermometer is doing its best Goldilocks impression, without quite handing the victory to summer.",
+    "The heavier coat is checking whether the lighter jacket can handle the assignment.",
+    "The thermostat is enjoying a little less drama, though the closet is still demanding a meeting.",
+    "The thermometer is holding a moderate press conference, which will undoubtedly disappoint the weather villains.",
+    "The jacket is cautiously optimistic about its shift, but the coat refuses to leave the premises.",
+    "The thermostat would like to thank the thermometer for making its job slightly less dramatic.",
+    "The forecast has the wardrobe department negotiating a sensible compromise for once.",
+    "The thermometer is neither auditioning for a freezer nor applying to become an oven; the closet is delighted.",
+    "The temperature is treating the heavier winter wardrobe to an unofficial coffee break."
+  ],
+  "heat": [
+    "The Heat Tyrant has the thermometer auditioning for the role of an oven dial.",
+    "The ice cubes are requesting a shorter commute from the freezer to the glass.",
+    "The Heat Tyrant has made the shade the most valuable piece of real estate in the neighborhood.",
+    "The fan has been promoted to executive management, and nobody is questioning its qualifications.",
+    "The lemonade stand is forecasting a remarkably promising business day.",
+    "The Heat Tyrant has given the popsicles a very strict time limit on their outdoor appearances.",
+    "The air conditioner is receiving a level of appreciation usually reserved for national heroes.",
+    "The thermometer is making the shade look like a luxury resort with absolutely no admission fee.",
+    "The Heat Tyrant has declared the cool side of the pillow an exceptionally desirable vacation destination.",
+    "The ice cream has submitted a very urgent request to stay indoors.",
+    "The shade trees are apparently the neighborhood's most exclusive real-estate agents.",
+    "The electric fan would like its own dressing room after today's performance.",
+    "The Heat Tyrant is making every ice cube's career prospects look alarmingly short.",
+    "The shade is becoming the neighborhood's favorite subscription service, with the welcome benefit that trees do not send invoices.",
+    "The air conditioner is being nominated for employee of the day.",
+    "The forecast has the fan doing its very best impression of an indispensable corporate executive.",
+    "The lemonade industry is taking the thermometer's announcement as excellent news.",
+    "The Heat Tyrant has made the ice cube tray request hazard pay from the freezer."
+  ],
+  "wind": [
+    "The Wind Lord has put the trees through a choreography rehearsal with no music budget.",
+    "The Wind Lord has introduced a free outdoor hairstyle, and unfortunately it comes in only one configuration.",
+    "The flags are giving the Wind Lord a standing ovation; they have been waving for the entire performance.",
+    "The Wind Lord has turned walking into an argument with the atmosphere.",
+    "The trees are trying to conduct an orchestra, but the Wind Lord refuses to let anybody set the tempo.",
+    "The Wind Lord has given every loose strand of hair its own direction and apparently no manager.",
+    "The outdoor flags are acting like they just received a standing assignment from the Wind Lord.",
+    "The Wind Lord has scheduled an audition for every jacket zipper in the neighborhood.",
+    "The trees are practicing a rather enthusiastic dance routine, compliments of the Wind Lord.",
+    "The Wind Lord is apparently testing whether everybody remembered to secure their hats.",
+    "The breeze is running the neighborhood's hair salon, and the Wind Lord takes absolutely no appointments.",
+    "The Wind Lord has turned the flags into an extraordinarily enthusiastic cheering section.",
+    "The Wind Lord has designed an outdoor hair dryer with an exceptionally large power source.",
+    "The flags have become the Wind Lord's unofficial weather-reporting team.",
+    "The Wind Lord has given the leaves a far more elaborate dance lesson than they signed up for.",
+    "The Wind Lord is running an open-air orchestra and the trees are supplying all of the instruments.",
+    "The trees have scheduled an impromptu performance in the breeze, though the choreography remains a little questionable.",
+    "The Wind Lord has apparently confused the outdoor air with an enthusiastically operated fan."
+  ],
+  "snow_chance": [
+    "The Snow Devil has applied for a flurry permit, but the clouds have not issued final approval.",
+    "The Snow Devil is threatening a cameo, though the sky has not confirmed her booking.",
+    "The Snow Devil has reserved a tentative seat on the weather schedule; the forecast is still deciding whether she gets to use the seat.",
+    "The Snow Devil's flurry factory is on standby, not in guaranteed production.",
+    "The Snow Devil is lobbying for a sprinkle of flakes, but her proposal is still awaiting a decision from the atmosphere.",
+    "The Snow Devil's invitation to the clouds comes with a rather important word: maybe.",
+    "The Snow Devil has put a possible flurry on her agenda; the sky has not signed off on the plan.",
+    "The Snow Devil may be trying out her snow machine, but nobody has promised a full performance.",
+    "The Snow Devil is advertising a potential guest appearance, subject to the clouds actually cooperating.",
+    "The Snow Devil has requested a small winter cameo, and her request is marked pending.",
+    "The Snow Devil's snowflake delivery has a tentative tracking number rather than a guaranteed arrival.",
+    "The Snow Devil has entered a possible snow scene in her production schedule, but the director is still waiting on the weather."
+  ],
+  "rain_chance": [
+    "The Rain Duchess has placed a rain shower on her tentative calendar; the umbrella may or may not get an assignment.",
+    "The Rain Duchess is negotiating with the clouds, but no one has signed a contract guaranteeing rain.",
+    "The umbrella is standing by for a possible call from the Rain Duchess.",
+    "The Rain Duchess has penciled in a possible performance on the rooftops; the pencil is an important detail.",
+    "The windshield wipers are on call rather than officially working a shift.",
+    "The Rain Duchess is trying to book a guest appearance, but the forecast has not confirmed the reservation.",
+    "The raincoat is rehearsing for a possible supporting role, pending an actual shower.",
+    "The ducks are hoping the rain chance pans out, though their lobbying does not influence the atmosphere.",
+    "The Rain Duchess has proposed a possible rooftop drum solo, with no guarantee of a curtain call.",
+    "The Rain Duchess is threatening to interrupt the dry weather, but the show has not been confirmed.",
+    "The sky has made a tentative sprinkler reservation, with the outcome still up to the clouds.",
+    "The Rain Duchess has a possible shower in her plans, and the umbrellas are awaiting the official forecast."
+  ]
 }
-DRAMA_SLOTS_PER_HOUR=32
-DRAMA_VARIANTS_PER_KIND=8192
-# Two independent, weather-specific prop banks and 32 complete one-sentence
-# comic structures: 8,192 complete jokes per category. No detachable stock
-# punchline can recur from one edition to the next.
-DRAMA_SECOND_PROPS={
- "snow":("a penguin in earmuffs","a shivering garden gnome","a cocoa salesman","a talking snowman","a mitten merchant","a flannel tailor","a blanket inspector","a woolly mammoth","a bespectacled reindeer","a hibernating bear","a sweater salesman","a scarf collector","a snowflake accountant","a slipper detective","a disgruntled polar bear","a retired sled dog"),
- "rain":("a frog in a raincoat","a duck with a briefcase","a puddle inspector","a soggy mailman","a rubber boot salesman","a drenched garden gnome","an umbrella repairman","a paper boat captain","a theatrical raindrop","a disgruntled earthworm","a wiper mechanic","a rain barrel collector","a duckling with a clipboard","a soggy scarecrow","a raincoat tailor","a moody goldfish"),
- "sun":("a sunbathing garden gnome","a sunflower with sunglasses","a solar panel salesman","a patio furniture dealer","a suntan lotion salesman","a flower cart driver","a lawn chair inspector","a butterfly in a tuxedo","a lizard with a beach umbrella","a picnic basket salesman","a sun visor designer","a gardener with a megaphone","a sunglasses collector","a rooster with a sunhat","a hummingbird in a bow tie","a hammock salesman"),
- "gray":("a cloud in a trench coat","a gloomy houseplant","a gray paint salesman","a disgruntled window washer","a curtain inspector","a shadow detective","a puzzled photographer","a lampshade salesman","a silver lining merchant","a suspicious weather vane","a fog-free cloud sculptor","a sleepy office plant","a moody landscape painter","a gray sweater designer","a theater lighting technician","a cloudy-day poet"),
- "night":("a moonwalking owl","a sleepy astronomer","a cricket in a tuxedo","a raccoon with a flashlight","a telescope salesman","a moth in sunglasses","a star chart collector","a night shift gardener","a constellation artist","a drowsy moon poet","a nighttime camera operator","a midnight radio host","a sleepy planetarium guide","a nocturnal violinist","a nightstand inspector","a yawning stargazer"),
- "heat":("a melting ice cream mascot","a popsicle salesman","a disgruntled ice vendor","a lemonade entrepreneur","a lizard in a sunhat","a sweating garden gnome","a freezer repairman","a fan salesman","a watermelon merchant","a picnic cooler inspector","a chocolate sculptor","a shade-tree broker","a sun umbrella salesman","a pool float designer","a thermos collector","a sunburnt cartoon cactus"),
- "studio":("a globe salesman","a confused cartographer","a geography teacher","a map collector","a weather studio intern","a compass repairman","a tropical postcard artist","a geography quiz champion","a world atlas editor","a map pointer salesman","a studio floor manager","a globe-polishing robot","a camera operator in slippers","a travel brochure designer","a studio mascot","a confused mapmaker")
-}
-DRAMA_HERO={
- "snow":"The Snow Devil","rain":"The Rain Duchess","sun":"Lady Sunshine",
- "gray":"The cloud parliament","night":"The moon","heat":"The Heat Tyrant","studio":"The weather cast"
-}
-DRAMA_STRUCTURES=(
- "{h} has hired {q} to negotiate exclusive rights to {p}.",
- "Imagine {q} trying to persuade {h} to surrender {p}.",
- "{h} just offered {q} a lifetime membership in the fan club for {p}.",
- "Somewhere {q} is demanding that {h} return {p}.",
- "{q} has opened a museum dedicated entirely to {p}, with {h} as curator.",
- "In our imaginary universe, {h} and {q} are battling over {p}.",
- "{h} has entered {p} in a talent contest judged by {q}.",
- "{q} just challenged {h} to a staring contest for ownership of {p}.",
- "The fictional headline tonight involves {p}, {q}, and a very dramatic appearance by {h}.",
- "{h} is auditioning {q} for the starring role in a musical about {p}.",
- "{q} is offering guided tours of {p}, which {h} has declared a monument.",
- "{h} has commissioned {q} to design a ridiculously elaborate throne for {p}.",
- "In the weather theater, {p} has been put under the supervision of {q} by {h}.",
- "{q} deserves an award for surviving the elaborate spectacle {h} planned around {p}.",
- "{h} wants {q} to build an entire theme park around {p}.",
- "{q} has sent {h} a bill for the ceremonial unveiling of {p}.",
- "{p} is the subject of an outrageous fictional documentary narrated by {q}.",
- "You could probably sell tickets to watch {q} attempt to carry off {p}.",
- "Apparently {q} is conducting top-secret rehearsals for a parade featuring {p}.",
- "The imaginary auction for {p} has one very determined bidder: {q}.",
- "{q} is plotting to make {p} the centerpiece of a spectacular stage show.",
- "Today's ridiculous subplot features {q} trying to get an autograph from {p}.",
- "If this were an awards show, {q} would present the grand prize to {p}.",
- "{q} is demanding a standing ovation before the curtain rises on {p}.",
- "The grand fictional adventure of {q} has been interrupted by a dispute over {p}.",
- "In a completely absurd plot twist, {q} is the self-appointed guardian of {p}.",
- "{q} is trying to launch a luxury brand inspired entirely by {p}.",
- "Somebody should tell {q} that {p} is not an appropriate presidential campaign manager.",
- "The imaginary opera about {p} has a surprise lead performer: {q}.",
- "{q} has requested a red carpet and a brass band for the arrival of {p}.",
- "The fictional morning paper is running a front-page interview with {q} about {p}.",
- "Nobody expected {q} to become the world's foremost authority on {p}."
-)
-DRAMA_KIND_STRUCTURES={
- "snow":(
- "{h} has cornered the market on {p}, but {q} is organizing a winter resistance.",
- "The Snow Devil's latest empire has one weakness: {p}, defended by {q}.",
- "{q} has proposed a treaty exchanging {p} for a little peace from {h}.",
- "{h} is holding {p} hostage in a cartoon castle until {q} pays up in cocoa.",
- "{p} has become priceless after {q} announced a fictional bidding war on winter comforts.",
- "{q} has commissioned a heated fortress around {p} to foil the Snow Devil.",
- "The Snow Devil thinks she owns winter, until {q} shows up with {p}.",
- "The battle for warm toes has reached absurd proportions, with {q} guarding {p}.",
- "{h} is offering a royal bounty on {p}, and {q} intends to collect.",
- "{q} has founded a rival kingdom where {p} is the crown jewel.",
- "{p} is apparently the only thing standing between the Snow Devil and a victory parade led by {q}.",
- "{q} has hired a team of cartoon penguins to defend {p} from the Snow Devil.",
- "The Snow Devil's grand plan fell apart when {q} arrived carrying {p}.",
- "{q} is making a fortune selling imaginary insurance against the Snow Devil stealing {p}.",
- "The blanket economy has gone completely berserk because {q} bought {p}.",
- "{h} has demanded a winter coronation, but {q} insists the crown belongs to {p}."
- ),
- "rain":(
- "{h} is plotting to turn {p} into a royal yacht, with {q} at the helm.",
- "{q} is building a puddle empire on the back of {p}.",
- "{h} has launched a nationwide fictional umbrella convention starring {q} and {p}.",
- "{q} has entered {p} in a windscreen-wiper beauty pageant.",
- "The raincoat industry may never recover from {q} trying to sell {p} as couture.",
- "{h} has decreed that {p} deserves a moat designed by {q}.",
- "{q} just offered waterproofing lessons to {p} at the Rain Duchess's palace.",
- "The Rain Duchess's royal navy has one new flagship: {p}, captained by {q}.",
- "{q} is trying to convert {p} into a luxury floating resort.",
- "{h} would like to appoint {q} ambassador to the sovereign nation of {p}.",
- "The puddle parliament has unanimously nominated {q} to protect {p}.",
- "{q} is writing a tragic opera about {p} and the tyranny of damp socks.",
- "{h} has opened a cartoon car wash where {q} polishes {p}.",
- "{q} has challenged the Rain Duchess to a splashing contest for {p}.",
- "The umbrella empire has announced a takeover of {p}, with {q} handling negotiations.",
- "{q} thinks every royal rain parade ought to feature {p} on a silver float."
- ),
- "sun":(
- "{h} is planning a glorious comeback tour with {q} carrying {p}.",
- "{q} has challenged {h} to a contest for the best seat beside {p}.",
- "The sunglasses economy is celebrating after {q} discovered the radiant glory of {p}.",
- "{h} has ordered a sparkling crown for {p}, designed by {q}.",
- "{q} wants to make {p} the official mascot of the sunshine revolution.",
- "The clouds have surrendered to a spectacular victory parade starring {q} and {p}.",
- "{h} is dedicating her next sunny-day anthem to {q} and {p}.",
- "{q} has proclaimed {p} a landmark in the grand history of sunshine.",
- "The lawn chair lobby has thrown its support behind {q} and {p}.",
- "{h} has built a fictional palace out of sunbeams for {q} and {p}.",
- "{q} is petitioning the sun to give {p} its own star on the walk of fame.",
- "Lady Sunshine's fan club has elected {q} to lead a parade honoring {p}.",
- "{q} just challenged the cloud parliament to explain why {p} deserves no sunlight.",
- "{h} is presenting an imaginary sunshine scholarship to {q} for outstanding work with {p}.",
- "{q} has invested the entire fictional sunglasses fortune in {p}.",
- "{h} is staging an unprecedented triumph for {p}, with {q} playing the trumpet."
- ),
- "gray":(
- "The cloud parliament has seized the theatrical spotlight, leaving {q} to negotiate for {p}.",
- "{q} is searching for Lady Sunshine behind {p} in a very low-budget detective movie.",
- "The clouds have launched a fictional gray empire, with {q} in charge of {p}.",
- "{q} is trying to sell {p} as a revolutionary new shade of gray.",
- "Lady Sunshine has filed a dramatic appeal on behalf of {q} and {p}.",
- "{q} is demanding a silver lining on the warranty for {p}.",
- "The cloud brigade has nominated {q} to draw a curtain across {p}.",
- "{q} suspects that the clouds have hidden the sunshine inside {p}.",
- "Lady Sunshine's understudy is {q}, who arrived carrying {p}.",
- "The gray kingdom has announced a bizarre fashion week starring {q} and {p}.",
- "{q} has promised a spectacular return of color to {p} in a fictional campaign.",
- "The clouds are staging a melodrama starring {p}, directed by {q}.",
- "{q} just sent the cloud parliament a formal request for better lighting on {p}.",
- "The gloomy theater has booked {q} for a solo performance beside {p}.",
- "Lady Sunshine's fictional rescue mission begins with {q} and {p}.",
- "{q} has made a fortune selling imaginary sunshine subscriptions through {p}."
- ),
- "night":(
- "The moon has promoted {q} to chief lighting officer in charge of {p}.",
- "{q} is mounting an expedition across the imaginary lunar surface with {p}.",
- "The stars have reserved an exclusive backstage pass for {q} and {p}.",
- "{q} is trying to spot a constellation that looks exactly like {p}.",
- "The moon's fictional Hollywood premiere features {q} emerging from behind {p}.",
- "{q} just asked the stars to switch on a spotlight for {p}.",
- "The midnight orchestra has hired {q} to perform a concerto for {p}.",
- "{q} is negotiating a movie deal about the secret nightlife of {p}.",
- "The moon is presenting a lifetime achievement award to {q} for services to {p}.",
- "{q} claims to have discovered a new imaginary planet entirely made of {p}.",
- "The stars have nominated {q} to guard {p} until sunrise.",
- "{q} is starting a midnight fan club dedicated to {p}.",
- "The celestial lighting department has misplaced its spotlight, and {q} is investigating {p}.",
- "{q} has booked the entire fictional Milky Way for a party honoring {p}.",
- "The moon has reserved a seat beside {p} for the night shift's celebrity, {q}.",
- "{q} is trying to convince the night sky that {p} is the next big star."
- ),
- "heat":(
- "The Heat Tyrant has challenged {q} to a duel over {p} in a cartoon palace.",
- "{q} is building a fictional refrigerator empire around {p}.",
- "The ice cube economy has rallied behind {q} and {p}.",
- "{h} has declared {p} the crown jewel of summer and {q} its guardian.",
- "{q} is negotiating with the Heat Tyrant for diplomatic immunity for {p}.",
- "The popsicle rebellion has nominated {q} to defend {p}.",
- "{h} is attempting a spectacular takeover of {p}, but {q} has other plans.",
- "{q} is launching an imaginary cooling-off resort centered on {p}.",
- "The Heat Tyrant's throne has been challenged by {q} wielding {p}.",
- "{q} is demanding a national monument to the inventor of {p}.",
- "The shade kingdom has appointed {q} to lead a parade celebrating {p}.",
- "{q} is applying for a fictional patent on an invention inspired by {p}.",
- "The Heat Tyrant has booked {q} for a show called Revenge of {p}.",
- "{q} has promised to build a palace for {p} entirely out of imaginary ice.",
- "The lemonade market has gone wild after {q} demanded ownership of {p}.",
- "{q} has nominated {p} for a summer hero award, much to the Heat Tyrant's dismay."
- ),
- "studio":(
- "{q} has submitted a fictional map amendment demanding a continent named after {p}.",
- "The world desk is preparing a ludicrous expedition led by {q} and financed with {p}.",
- "{q} is trying to convince the studio cast that {p} deserves its own time zone.",
- "A fictional international summit stars {q}, who arrived carrying {p}.",
- "{q} has proposed a grand world tour for {p}, with all the characters as tour guides.",
- "The studio's imaginary geography award goes to {q} for a documentary about {p}.",
- "{q} is trying to fit an entire imaginary planet into {p}.",
- "The world map has been nominated for a starring role alongside {q} and {p}.",
- "{q} has volunteered to navigate a fictional round-the-world voyage using {p}.",
- "The weather characters are debating a world tour designed by {q} around {p}.",
- "{q} insists the international weather desk needs a monument to {p}.",
- "The globe's fictional tourism campaign features {q} advertising {p}.",
- "{q} has announced a ridiculous world record involving {p}.",
- "The cartography department is filming a comedy with {q} as the explorer of {p}.",
- "The studio's fictional travel agency is promoting a journey to meet {q} and admire {p}.",
- "{q} has declared the world's most spectacular souvenir to be {p}."
- )
-}
+def weather_kind(p):
+    """Return only a category substantiated by this exact period.
+    Mixed precipitation, conditional forecasts and ambiguous text get no joke.
+    Temperatures are Fahrenheit. A cold period is not a snow forecast.
+    """
+    condition = " ".join(str(p.get("conditions", "")).lower().split())
+    temp = p.get("temp", p.get("temperature"))
+    day = p.get("day")
+    raw_wind = str(p.get("wind", ""))
+    if not isinstance(temp, (int, float)) or not 15 <= temp <= 90 or not isinstance(day, bool):
+        return None
+    if not re.fullmatch(r"(?:calm|(?:(?:[NSEW]{1,3}|variable) )?\d+(?: to \d+)? mph)", raw_wind, re.I):
+        return None
+    speed = max([int(n) for n in re.findall(r"\d+", raw_wind)] or [0])
+    if speed >= 20 or re.search(r"heavy|thunder|storm|freez|ice|fog|sleet|blizzard|flood|hail|smoke|dust|haze|frost|squall|danger|severe|gust|blowing|windy|chance|likely|possible|then|mixed|wintry", condition):
+        return None
+    if re.search(r"accumulat|warning|advisory|watch|gust|hazard|heavy|thunder|ice|freez|frost|flood|danger|wind chill|blizzard", str(p.get("detail", "")), re.I):
+        return None
+    if condition in ("snow", "light snow", "flurries", "snow showers", "light snow showers"):
+        return "snow" if temp <= 36 and speed < 20 else None
+    if condition in ("rain", "light rain", "rain showers", "light rain showers", "showers", "drizzle", "light drizzle"):
+        return "rain" if temp > 36 and speed < 20 else None
+    clear = condition in ("sunny", "mostly sunny", "clear", "mostly clear")
+    mixed = condition in ("partly sunny", "partly cloudy")
+    cloudy = condition in ("cloudy", "mostly cloudy", "overcast")
+    if not (clear or mixed or cloudy):
+        return None
+    if speed >= 15:
+        return "wind"
+    if temp <= 34:
+        return "cold"
+    if day and temp >= 85:
+        return "heat"
+    if 50 <= temp <= 59:
+        return "mild"
+    if cloudy:
+        return "cloud"
+    if mixed:
+        return "mixed" if day else None
+    if day and clear:
+        return "sun"
+    if not day and condition == "clear":
+        return "night"
+    return None
+
 # Canonical character identity: the Snow Devil is female (she/her/hers).
 # In Snow Devil copy, avoid ambiguous masculine or non-person pronouns:
 # rewrite with an explicit noun if referring to someone/something else.
@@ -782,130 +833,124 @@ def test_snow_identity():
   else:raise AssertionError("Accepted misgendering: "+sample)
  validate_snow_text("Grant Mercer said he expects sunshine.")
 
+def period_kind(q):
+    """Only explicit conditions for the attached forecast period can select a character."""
+    condition = " ".join(str(q.get("conditions", "")).lower().split())
+    detail = str(q.get("detail", ""))
+    temp = q.get("temp")
+    wind = str(q.get("wind", ""))
+    # Preserve the narrowly audited ordinary low-snow case, not warnings or dangerous accumulation.
+    if re.search(r"\bsnow\b|\bflurries\b", condition):
+        detail = re.sub(r"\b(?:new )?snow accumulation of less than (?:half an|a half) inch possible\b\.?|\blittle or no snow accumulation expected\b\.?", "", detail, flags=re.I)
+    if not isinstance(temp, (int,float)) or not 15 <= temp <= 90 or not isinstance(q.get("day"),bool):
+        return None
+    if not re.fullmatch(r"(?:calm|(?:(?:[NSEW]{1,3}|variable) )?\d+(?: to \d+)? mph)", wind, re.I):
+        return None
+    if max([int(x) for x in re.findall(r"\d+", wind)] or [0]) >= 20:
+        return None
+    if re.search(r"heavy|thunder|storm|freez|ice|fog|sleet|blizzard|flood|hail|smoke|dust|haze|frost|squall|danger|severe|gust|blowing|windy|accumulat|advisory|warning|watch|wind chill", condition+" "+detail, re.I):
+        return None
+    # A chance of snow can only use explicitly conditional jokes, at a plausible temperature.
+    snow_chance = re.fullmatch(r"(?:(?:mostly cloudy|partly cloudy|cloudy|mostly sunny|partly sunny|sunny|clear) then )?(?:(?:slight chance|chance) (?:of )?(?:light )?(?:snow(?: showers)?|flurries)|(?:light )?(?:snow(?: showers)?|flurries) likely)", condition)
+    if snow_chance:
+        return "snow_chance" if temp <= 36 else None
+    rain_chance = re.fullmatch(r"(?:(?:slight chance|chance) (?:of )?(?:light )?(?:rain(?: showers)?|showers|drizzle)|(?:light )?(?:rain(?: showers)?|showers|drizzle) likely)", condition)
+    if rain_chance:
+        return "rain_chance" if temp > 36 else None
+    return weather_kind(dict(q,detail=detail))
+
+NAMES = {"snow":"Snow Devil", "snow_chance":"Snow Devil", "rain":"Rain Duchess", "rain_chance":"Rain Duchess", "sun":"Lady Sunshine", "cloud":"Cloud cover", "mixed":"Sun and clouds", "night":"Clear night", "cold":"Cold air", "mild":"Mild temperatures", "heat":"Heat Tyrant", "wind":"Wind Lord"}
+ART = {"snow":"snow", "snow_chance":"snow", "rain":"rain", "rain_chance":"rain", "sun":"sun", "heat":"heat", "wind":"wind"}
+HEADLINES = {"snow":"SNOW DEVIL ATTACK PLANNED", "snow_chance":"SNOW DEVIL: POSSIBLE FLAKES", "rain":"RAIN DUCHESS MAKES HER MOVE", "rain_chance":"RAIN DUCHESS: POSSIBLE SHOWERS", "sun":"LADY SUNSHINE TRIUMPHS", "cloud":"CLOUDS TAKE OVER THE SKY", "mixed":"SUN AND CLOUDS SHARE THE SKY", "night":"CLEAR SKIES TONIGHT", "cold":"COLD AIR TAKES THE STAGE", "mild":"TEMPERATURES IN THE FIFTIES", "heat":"THE HEAT TYRANT TAKES THE STAGE", "wind":"THE WIND LORD MAKES HIS MOVE"}
+DRAMA_SLOTS_PER_HOUR=32
+
 def drama_line(kind,air,cue):
- # Bijection on (hour mod 256,cue mod 32): end=(11h+c) mod 32,
- # key=(109h+14c) mod 256. For a given end, 109-154=-45 is
- # odd, so h mod 32 is recoverable and then the whole hour is unique.
- assert 0<=cue<DRAMA_SLOTS_PER_HOUR
- _,_,_,props,_=DRAMA[kind]
- others=DRAMA_SECOND_PROPS[kind]
- assert len(props)==len(others)==16 and len(DRAMA_STRUCTURES)==32
- hour=int(air.timestamp()//3600)
- end=(hour*11+cue)%32
- key=(hour*109+cue*14)%256
- k=key+256*end
- structure=DRAMA_KIND_STRUCTURES[kind][end] if end<16 else DRAMA_STRUCTURES[end]
- text=structure.format(h=DRAMA_HERO[kind],p=props[key//16],q=others[key%16])
- validate_snow_text(text,kind=="snow")
- return text[0].upper()+text[1:],f"v2:{kind}:{k}"
+    bank=DRAMA[kind]
+    hour=int(air.timestamp()//3600)
+    index=(hour*5+hour//24+cue)%len(bank)
+    text=bank[index]
+    validate_snow_text(text,kind in ("snow","snow_chance"))
+    return text,f"v3:{kind}:{index}"
+
 def drama(city,periods,air,desk,turn=0):
- if desk==5 or not city.get("comedyClear") or not periods:return None
- for q in periods:
-  if not 15<=q["temp"]<=90:return None
-  detail=q.get("detail","")
-  # An explicit low-accumulation sentence is ordinary snow, not itself
-  # an official hazard. Preserve every other safety exclusion.
-  if re.search(r"snow|flurr",q["conditions"],re.I):
-   detail=re.sub(r"\b(?:new )?snow accumulation of less than (?:half an|a half) inch possible\b\.?|\blittle or no snow accumulation expected\b\.?","",detail,flags=re.I)
-  if re.search(r"heavy|thunder|severe|freez|ice|blizzard|fog|flood|sleet|hurricane|tornado|windy|danger|gust|accumulat|squall|hail|frost|blowing|advisory|warning|watch",q["conditions"]+" "+detail,re.I):return None
-  if max([int(x) for x in re.findall(r"\d+",q.get("wind",""))] or [0])>=20:return None
- q=periods[-1];c=q["conditions"].lower()
- kind="snow" if "snow" in c or "flurr" in c or q["temp"]<=32 else "rain" if "rain" in c or "shower" in c else "heat" if q["temp"]>=80 else "gray" if "cloudy" in c and "sunny" not in c else "sun" if "sunny" in c or "clear" in c and q["day"] else "night" if "clear" in c and not q["day"] else None
- if kind is None:return None
- name,asset,*_=DRAMA[kind]
- actual_snow=bool(re.search(r"snow|flurr",c))
- headlines={"snow":"SNOW DEVIL ON THE PROWL","rain":"RAIN DUCHESS MAKES HER MOVE","sun":"LADY SUNSHINE TRIUMPHS","gray":"THE CLOUD PARLIAMENT TAKES OVER","night":"THE MOON TAKES THE SPOTLIGHT","heat":"THE HEAT TYRANT TAKES THE STAGE"}
- headline=headlines[kind]
- text,_=drama_line(kind,air,turn)
- chance=None
- if actual_snow:
-  headline="SNOW DEVIL ATTACK PLANNED"
- elif kind=="rain" and type(q.get("chance")) in (int,float) and 0<=q["chance"]<=100:
-  chance=round(q["chance"])
-  headline=f"RAIN DUCHESS SAYS {chance}% CHANCE"
- return dict(name=name,asset=asset,text=text,headline=headline,eotw=actual_snow,kind=kind,chance=chance)
+    if desk==5 or not city.get("comedyClear") or not periods:
+        return None
+    q=periods[-1]
+    kind=period_kind(q)
+    if not kind:
+        return None
+    text,_=drama_line(kind,air,turn)
+    chance=q.get("chance")
+    chance=round(chance) if kind in ("snow_chance","rain_chance") and type(chance) in (int,float) and 0<=chance<=100 else None
+    headline=HEADLINES[kind]
+    if chance is not None:
+        headline=("SNOW DEVIL" if kind=="snow_chance" else "RAIN DUCHESS")+f": {chance}% CHANCE"
+    return dict(name=NAMES[kind],asset=ART.get(kind),text=text,headline=headline,eotw=kind in ("snow","snow_chance"),kind=kind,chance=chance)
+
 def drama_caption(art):
- if art.get("eotw") is True:
-  return "HUNKER DOWN | "+art["headline"],"EOTW = END OF THE WORLD | SWC HUMOR",True
- return art.get("headline",art["name"].upper()),"",False
+    if art.get("eotw") is True:
+        return "HUNKER DOWN | "+art["headline"],"EOTW = END OF THE WORLD | SWC HUMOR",True
+    return art.get("headline",art["name"].upper()),"",False
 
 def editorial_dramas(index,air,city=None,periods=None,national=None):
- # Humor belongs beside the verified benign period, not beside a hazard.
- # A local alert or unknown local alert state still excludes weather jokes.
- if index==5:return []
- if index==4:
-  # Only studio-cast humor here: international model temperatures do not
-  # establish the absence of local warnings or dangerous conditions.
-  text,_=drama_line("studio",air,0)
-  return [dict(name="Snow Devil" if text.startswith("The Snow Devil") else "Lady Sunshine",asset="snow" if text.startswith("The Snow Devil") else "sun",kind="studio",text=text,anchor="Let's see what the forecast looks like around the world.")]
- choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
- bits=[]
- for s,ps in choices:
-  for q in ps:
-   bit=drama(s,[q],air,index,len(bits))
-   if bit:
-    bits.append(dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q)))
- return bits
+    # International model points do not establish local warning status.
+    if index in (4,5):
+        return []
+    choices=[(s,s["periods"][:1]) for s in national] if national is not None else [(city,periods or [])] if city else []
+    bits=[]
+    for s,ps in choices:
+        for q in ps:
+            bit=drama(s,[q],air,index,len(bits))
+            if bit:
+                bits.append(dict(bit,anchor=("In "+s["city"]+", " if national is not None else "")+words(q)))
+            if len(bits)>=2:
+                return bits
+    return bits
+
 def editorial_drama(index,air,city=None,periods=None,national=None):
- bits=editorial_dramas(index,air,city,periods,national)
- return bits[0] if bits else None
+    bits=editorial_dramas(index,air,city,periods,national)
+    return bits[0] if bits else None
 
 def finalize_eotw_narration(reports,air):
- # One edition-wide cue sequence; deterministic retries keep the same lines.
- # The first actual snow cue gets the single spoken EOTW definition.
- cue=0
- snow_count=0
- used=set()
- for report in reports:
-  for bit in report.get("dramas",[]):
-   kind=bit["kind"]
-   text,key=drama_line(kind,air,cue)
-   assert key not in used
-   used.add(key)
-   bit["dramaId"]=key
-   if kind=="studio":
-    bit["name"]="Snow Devil" if text.startswith("The Snow Devil") else "Lady Sunshine"
-    bit["asset"]="snow" if bit["name"]=="Snow Devil" else "sun"
-   if bit.get("eotw") is True:
-    if snow_count==0:
-     text+=" E O T W means End of the World. That's SWC weather humor, not an official alert."
-    snow_count+=1
-   if kind=="rain" and bit.get("chance") is not None:
-    text+=f" The official precipitation chance is {bit['chance']} percent."
-   bit["text"]=text
-   cue+=1
-  if report.get("dramas"):report["drama"]=report["dramas"][0]
+    # Category-local counters prevent repetition within a single edition.
+    counters={}
+    snow_count=0
+    used=set()
+    for report in reports:
+        for bit in report.get("dramas",[]):
+            kind=bit["kind"]
+            cue=counters.get(kind,0)
+            counters[kind]=cue+1
+            text,key=drama_line(kind,air,cue)
+            assert key not in used,(kind,key)
+            used.add(key)
+            bit["dramaId"]=key
+            if bit.get("eotw") is True:
+                if snow_count==0:
+                    text+=" E O T W means End of the World. That's SWC weather humor, not an official alert."
+                snow_count+=1
+            if bit.get("chance") is not None:
+                text+=f" The official precipitation chance is {bit['chance']} percent."
+            bit["text"]=text
+        if report.get("dramas"):
+            report["drama"]=report["dramas"][0]
 
 def test_drama_deck(air):
- # Enumerate actual complete strings, not hypothetical permutations.
- catalog=set()
- for kind in DRAMA:
-  lines=set()
-  for hour in range(256):
-   t=air+dt.timedelta(hours=hour)
-   for cue in range(DRAMA_SLOTS_PER_HOUR):
-    text,key=drama_line(kind,t,cue)
-    assert text not in lines,(kind,key)
-    lines.add(text)
-  assert len(lines)==DRAMA_VARIANTS_PER_KIND
-  assert not (catalog & lines)
-  catalog.update(lines)
- assert len(catalog)==57344
- # Simulate the maximum cue load with each category for 48 hours;
- # the deck enumeration above also covers any mixed category assignment.
- for kind in DRAMA:
-  reports=[dict(dramas=[dict(kind=kind,eotw=kind=="snow") for _ in range(4)]) for _ in range(7)]
-  finalize_eotw_narration(reports,air)
-  bits=[b for r in reports for b in r["dramas"]]
-  assert len({b["text"] for b in bits})==28
-  assert len({b["dramaId"] for b in bits})==28
-  assert all(drama_line(kind,air,i)[0].count(".")==1 for i in range(28))
-  # Prohibit detachable stock sentences and verify uniqueness across 48 hours.
-  recent=[drama_line(kind,air+dt.timedelta(hours=h),c)[0] for h in range(48) for c in range(32)]
-  assert len(set(recent))==48*32
-  assert all(line.count(".")==1 for line in recent)
-  assert sum("End of the World" in b["text"] for b in bits)==(1 if kind=="snow" else 0)
- print("Verified 57,344 unique complete lines; 256-hour collision-free deck per category")
+    lines=[line for bank in DRAMA.values() for line in bank]
+    assert len(lines)>=204 and len(set(lines))==len(lines)
+    for kind,bank in DRAMA.items():
+        assert len({drama_line(kind,air,c)[0] for c in range(len(bank))})==len(bank)
+        if kind not in ("snow","snow_chance"):
+            assert all("Snow Devil" not in line for line in bank)
+        else:
+            for line in bank:
+                validate_snow_text(line,True)
+        reports=[dict(dramas=[dict(kind=kind,eotw=kind in ("snow","snow_chance")) for _ in range(2)]) for _ in range(6)]
+        finalize_eotw_narration(reports,air)
+        bits=[b for report in reports for b in report["dramas"]]
+        assert len({b["dramaId"] for b in bits})==12
+        assert sum("End of the World" in b["text"] for b in bits)==(1 if kind in ("snow","snow_chance") else 0)
+    print("Verified 204 distinct authored weather-specific lines and edition-wide uniqueness")
 
 def approved_logo_bytes():
  import base64
@@ -1114,11 +1159,14 @@ def render(root,index,out,models):
    art=bits[idx]
    try:
     asset=art["asset"]
-    if asset not in art_cache:
-     raw=get("https://stevensweathercenter.com/characters/"+asset+".webp",3000000,86400,True)
-     with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),box((490,390)))
-    picture=art_cache[asset]
-    im.paste(picture,(device_px(23)+(device_px(500)-picture.width)//2,device_px(125)+(device_px(410)-picture.height)//2),picture)
+    if not asset:
+     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
+    else:
+     if asset not in art_cache:
+      raw=get("https://stevensweathercenter.com/characters/"+asset+".webp",3000000,86400,True)
+      with Image.open(io.BytesIO(raw)) as original:art_cache[asset]=ImageOps.contain(original.convert("RGBA"),box((490,390)))
+     picture=art_cache[asset]
+     im.paste(picture,(device_px(23)+(device_px(500)-picture.width)//2,device_px(125)+(device_px(410)-picture.height)//2),picture)
    except Exception as exc:
     print("Optional character artwork unavailable:",type(exc).__name__)
     fit(dr,(40,260),art["name"],465,30,"#ffcf98",True)
