@@ -1,5 +1,6 @@
 """Pure slot selection for guarded recovery; all event data is treated as data."""
 import datetime as dt
+import hashlib,json,re
 import unittest
 from zoneinfo import ZoneInfo
 
@@ -80,6 +81,71 @@ def wait_for_preair_clear(fetch_rows, air, now, sleep, monotonic, max_wait=90, p
         if remaining <= 0:
             return owners
         sleep(min(poll, remaining))
+
+RECOVERY_MARKER="recovery-tools/fresh-recovery-request.json"
+WEATHER_REASONS=("Material warning identities changed","Narrated warnings changed","Tropical status changed","Forecast period expired")
+PUBLIC_WEATHER_REJECTIONS=("Material severe hazard change; hold","Narrated warnings changed; hold","Tropical status change; hold")
+
+def replacement_marker(marker,original,air,t,admission=False):
+    """Exact private rejection authorizes replacement preparation, not publication."""
+    keys={"schema","airAt","slot","originalId","originalSha256","captureSha256","originalCommit","checkedAt","reason"}
+    if not isinstance(marker,dict) or set(marker)!=keys or type(marker["schema"]) is not int or marker["schema"]!=1:
+        return False
+    if marker["slot"]!=slot(air) or stamp(marker["airAt"])!=air:
+        return False
+    checked=stamp(marker["checkedAt"])
+    if air.astimezone(CT).hour in (6,12,18) or not -240<=(checked-air).total_seconds()<1200 or not 0<=(t-air).total_seconds()<(2100 if admission else 1200) or checked>t:
+        return False
+    return (marker["reason"] in WEATHER_REASONS
+        and re.fullmatch(r"swc-\d{8}T\d{6}Z",marker["originalId"]) is not None
+        and re.fullmatch(r"[a-f0-9]{40}",marker["originalCommit"]) is not None
+        and all(re.fullmatch(r"[a-f0-9]{64}",marker[k]) is not None for k in ("originalSha256","captureSha256"))
+        and original.get("liveApproved") is True
+        and original.get("slot")==slot(air)
+        and stamp(original["airAt"])==air
+        and original.get("id")==marker["originalId"]
+        and original.get("sha256")==marker["originalSha256"]
+        and original.get("captureSha256")==marker["captureSha256"]
+        and stamp(original["recordedAt"])<=stamp(original["approvedAt"])<=checked)
+
+def recovery_allowed(read,air,t,warning_check):
+    """Allow ordinary missing-slot recovery or an exact proven stale original.
+    read(path) returns immutable main bytes, or None only for confirmed absence.
+    Network, parsing or identity errors must never become a recovery permit.
+    """
+    key=slot(air)
+    public=json.loads(read("approved-media.json"))
+    if any(x.get("slot")==key or (x.get("airAt") and stamp(x["airAt"])==air) for x in public):
+        return False
+    if read("recovery/"+key+"/youtube-receipt.json") is not None:
+        return False
+    originals=[x for x in json.loads(read("live-approved-media.json")) if x["slot"]==key]
+    if not originals:return True
+    if len(originals)!=1:raise ValueError("Ambiguous existing live slot")
+    marker_bytes=read(RECOVERY_MARKER)
+    if marker_bytes is None:return False
+    original=originals[0]
+    marker=json.loads(marker_bytes)
+    if not replacement_marker(marker,original,air,t):return False
+    raw=read("recovery/"+key+"/edition.json")
+    if raw is None or hashlib.sha256(raw).hexdigest()!=marker["captureSha256"]:
+        raise ValueError("Original capture digest mismatch")
+    snapshot=json.loads(raw)
+    if snapshot.get("slot")!=key or snapshot.get("id")!=original["id"] or snapshot.get("late") is True or stamp(snapshot["airAt"])!=air or stamp(snapshot["capturedAt"])!=stamp(original["recordedAt"]):
+        raise ValueError("Original capture identity mismatch")
+    forecasts=snapshot.get("forecasts")
+    if not isinstance(forecasts,dict) or len(forecasts)<5:
+        raise ValueError("Original forecast inventory incomplete")
+    if any(stamp(x["periods"][0]["end"])<=max(t,air) for x in forecasts.values()):
+        return True
+    try:
+        warning_check(snapshot)
+    except ValueError as exc:
+        if str(exc) in PUBLIC_WEATHER_REJECTIONS:return True
+        raise
+    # The old candidate may once again be valid. Do not render a competing
+    # update merely because an earlier weather check was negative.
+    return False
 
 class TriggerTests(unittest.TestCase):
     def setUp(self):
