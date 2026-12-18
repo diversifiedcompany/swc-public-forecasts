@@ -16,15 +16,11 @@ class Daily(TestCase):
   ix['batches'].append({'episodes':[dict(batch[0],series=batch[0]['key'])]})
   with self.assertRaises(RuntimeError):r.preflight(batch,ix,day)
  def test_dates(self):
-  from unittest.mock import patch
-  gate=patch.object(r.release_wardrobe,"FIRST_SHARED_DAY",date(2026,12,14))
-  gate.start()
-  self.addCleanup(gate.stop)
   self.addCleanup(r.portrait.cache_clear)
   for e in r.DATA:
    for seg in e['segments']:
     a=r.frame(dict(e,id='20310505'+e['id'][8:]),seg,0)
     b=r.frame(dict(e,id='20310506'+e['id'][8:]),seg,0)
-    crop=(43,151,358,532)
+    crop=(64,226,536,798)
     self.assertNotEqual(a.crop(crop).tobytes(),b.crop(crop).tobytes())
 if __name__=='__main__': main()
