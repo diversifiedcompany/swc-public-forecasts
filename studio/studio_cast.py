@@ -50,7 +50,10 @@ def animate(host,when,framing,portrait,video,render):
     from PIL import Image
     for crop in (framing,"close"):
         try:
-            data,record=shot(host,when,crop)
+            if crop in ('wall','desk'):
+                import studio_scene
+                data,record=studio_scene.shot(host,when,crop)
+            else:data,record=shot(host,when,crop)
             portrait.write_bytes(data)
             with Image.open(io.BytesIO(data)) as source:w,h=source.size
             video.unlink(missing_ok=True)
@@ -64,7 +67,7 @@ def animate(host,when,framing,portrait,video,render):
                     if not ok:break
                     height,width=b.shape[:2]
                     if abs(width/height-w/h)>.03:raise ValueError("camera framing")
-                    upper=b[:int(height*{"full":.21,"half":.41,"close":.74}[crop]),width//4:width*3//4]
+                    upper=b[:int(height*{"wall":.20,"desk":.40,"full":.21,"half":.41,"close":.74}[crop]),width//4:width*3//4]
                     face=cv2.resize(cv2.cvtColor(upper,cv2.COLOR_BGR2GRAY),(96,96)).astype(np.float32)
                     if prev is not None and np.mean(np.abs(face-prev))>.15:changes+=1
                     n+=1;prev=face

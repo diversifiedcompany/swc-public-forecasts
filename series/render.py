@@ -85,14 +85,20 @@ def main():
  check(len(DATA)==5 and set(e['key'] for e in DATA)==set(NAMES),'series coverage')
  inventory=json.loads(sp.check_output(['git','show','HEAD:series-output/playout.json']))
  preflight(DATA,inventory,datetime.now(wardrobe.CT).date())
+ index=int(os.environ['SERIES_INDEX'])
+ check(0<=index<len(DATA),"series index")
+ import torch
+ from ampixa_talkinghead import Avatar,renderers
+ check(torch.version.cuda is None and renderers.torch_device()=='cpu','CPU only')
+ torch.set_num_threads(2);torch.set_num_interop_threads(1)
  from kokoro_onnx import Kokoro
  import soundfile as sf
  engine=Kokoro(str(pathlib.Path(os.environ['MODELS'])/'kokoro-v1.0.onnx'),str(pathlib.Path(os.environ['MODELS'])/'voices-v1.0.bin'))
  rows=[]
- for e in DATA:
+ for e in DATA[index:index+1]:
   check(4<=len(e['segments'])<=6 and all(u.startswith('https://') for u in e['urls']),'script metadata')
   temp=OUT/(e['id']+'-work');temp.mkdir()
-  pieces=[]
+  pieces=[];shots=[]
   for i,seg in enumerate(e['segments']):
    voice,_,_,speech=seg
    check(15<=len(speech.split())<=65,'segment word count')
@@ -103,7 +109,18 @@ def main():
    check(4<sec<40,'narration duration')
    png=temp/f'{i}.png';wav=temp/f'{i}.wav';mp4=temp/f'{i}.mp4'
    frame(e,seg,i).save(png);sf.write(wav,wave,sr)
-   cmd('ffmpeg','-v','error','-y','-loop','1','-framerate','25','-i',str(png),'-i',str(wav),'-af','highpass=f=75,loudnorm=I=-17:TP=-2:LRA=9','-c:v','libx264','-threads','2','-preset','veryfast','-tune','stillimage','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','128k','-t',f'{sec:.3f}',str(mp4))
+   host={'ava':'ava-hart','elena':'elena-frost'}[voice]
+   src=temp/'turn.png'; raw=temp/'speaking.mp4'
+   # Host-specific turns. Keep science graphics and dates legible throughout.
+   framing='desk' if e['key']=='meteorologist-discussions' else 'full' if i%4 in (0,1) else 'half'
+   look=studio_cast.animate(host,e['id'],framing,src,raw,
+       lambda: Avatar(str(src),renderer='realtime',network_backend='onnx').speak(
+            str(wav),str(raw),emotion='neutral',head_motion=.72,gestures='auto',seed=51+i))
+   check(abs(float(probe(raw)['format']['duration'])-sec)<.26,'neural speech timing')
+   shots.append(look)
+   # The very same waveform drives voice and face. Never reuse a speaking loop.
+   window='[2:v]fps=25,scale=472:572:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=472:572:(ow-iw)/2:(oh-ih)/2:color=0x091733,setsar=1[face];[0:v][face]overlay=64:226:repeatlast=1,format=yuv420p[scene]'
+   cmd('ffmpeg','-nostdin','-v','error','-y','-loop','1','-framerate','25','-i',str(png),'-i',str(wav),'-i',str(raw),'-filter_complex_threads','1','-filter_complex',window,'-map','[scene]','-map','1:a:0','-af','highpass=f=75,loudnorm=I=-17:TP=-2:LRA=9','-c:v','libx264','-threads','2','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','128k','-t',f'{sec:.3f}',str(mp4))
    pieces.append(mp4)
   concat=temp/'concat.txt';concat.write_text(''.join("file '"+p.name+"'\n" for p in pieces))
   dest=OUT/(e['id']+'.mp4')
@@ -112,8 +129,8 @@ def main():
   data=probe(dest);streams=data['streams'];duration=float(data['format']['duration'])
   check(len(streams)==2 and any(s['codec_type']=='video' and s['codec_name']=='h264' and s['width']==1920 and s['height']==1080 for s in streams) and any(s['codec_type']=='audio' and s['codec_name']=='aac' for s in streams),'format')
   check(35<duration<180 and 100000<dest.stat().st_size<15000000,'length or size')
-  rows.append(dict(id=e['id'],wardrobe=[portrait(v,e['id'][:8])[1] for v in sorted({seg[0] for seg in e['segments']})],series=e['key'],title=e['title'],urls=e['urls'],source=e['source'],duration=duration,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),format='H264/AAC 1920x1080',motion='narrated editorial cards',synthetic=True))
+  rows.append(dict(id=e['id'],wardrobe=shots,series=e['key'],title=e['title'],urls=e['urls'],source=e['source'],duration=duration,bytes=dest.stat().st_size,sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),format='H264/AAC 1920x1080',motion='speech-driven neural face and head per turn',synthetic=True))
   import shutil;shutil.rmtree(temp)
   print('VERIFIED_MEDIA',json.dumps(rows[-1]),flush=True)
- (OUT/'receipt.json').write_text(json.dumps({'format':'SWC original series admission v1','source_commit':os.environ['GITHUB_SHA'],'scripts_sha256':hashlib.sha256((ROOT/'series/episodes.json').read_bytes()).hexdigest(),'episodes':rows},indent=2)+'\n')
+ (OUT/f'receipt-{index}.json').write_text(json.dumps({'format':'SWC original series admission v1' ,'source_commit':os.environ['GITHUB_SHA'],'scripts_sha256':hashlib.sha256((ROOT/'series/episodes.json').read_bytes()).hexdigest(),'episodes':rows},indent=2)+'\n')
 if __name__=='__main__':main()
