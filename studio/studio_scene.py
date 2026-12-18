@@ -7,7 +7,7 @@ HOSTS=("ava-hart","elena-frost")
 SETS={"desk":("anchor-desk.jpg","f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a")}
 def shot(host,when,kind):
  from PIL import Image
- _,base=studio_cast.shot(host,when,'full')
+ _,base=studio_cast.shot(host,when,'close')
  slot={'a0':0,'a1':1}[base['asset']]
  filename,pin=SETS[kind]
  data=Path(__file__).with_name(filename).read_bytes()

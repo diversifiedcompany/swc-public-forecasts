@@ -17,6 +17,27 @@ class StudioTests(unittest.TestCase):
                 self.assertEqual(len(set(values[:6])),1)
                 self.assertEqual(len(set(values[6:])),1)
                 self.assertNotEqual(values[0],values[6])
+    def test_distinct_standing_pose_references(self):
+        for slot in (0,1):
+            poses=set()
+            hashes=set()
+            for host in POSE_HOSTS:
+                date="202612"+str(18+slot)+"-12"
+                full, f=shot(host,date,"full")
+                half, h=shot(host,date,"half")
+                close, c=shot(host,date,"close")
+                self.assertEqual(f["poseSha256"],POSE_PIN)
+                self.assertEqual(f["poseVariant"],slot+1)
+                self.assertEqual(f["outfit"],h["outfit"])
+                self.assertEqual(f["outfit"],c["outfit"])
+                self.assertEqual(f["pose"],h["pose"])
+                self.assertNotIn("pose",c)
+                self.assertNotEqual(f["portraitSha256"],h["portraitSha256"])
+                self.assertIn("not evidence",f["poseType"])
+                poses.add(f["pose"])
+                hashes.add(f["portraitSha256"])
+            self.assertEqual(len(poses),7)
+            self.assertEqual(len(hashes),7)
     def test_local_midnight(self):
         self.assertEqual(day("2027-07-01T04:59:00Z"),date(2027,6,30))
         self.assertRaises(ValueError,day,datetime(2026,12,18))
