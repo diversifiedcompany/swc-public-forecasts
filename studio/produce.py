@@ -88,7 +88,8 @@ if __name__=='__main__':
  import studio_cast
  outfits=[]
  for name in ('ava-hart','elena-frost'):
-  data,rec=studio_cast.shot(name,e['id'],'half')
+  import studio_scene
+  data,rec=studio_scene.discussion(name,e['id'])
   Path(name+'-selected.png').write_bytes(data)
   outfits.append(rec)
  print('SWC wardrobe',json.dumps(outfits),flush=True)
