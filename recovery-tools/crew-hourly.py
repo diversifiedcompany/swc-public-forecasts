@@ -526,9 +526,9 @@ def spoken_geo(s):
 # Weather-specific physical props for factual-weather comedy.
 DRAMA={
  "snow":("Snow Devil","snow",(
- "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to his winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
+ "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to her winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
  "Winter's grand villain has put {p} on the negotiating table", "The Snow Devil is auditioning {p} for a winter blockbuster", "The Snow Devil has challenged {p} to a duel of dramatic proportions", "The Snow Devil has reserved the royal throne for {p}",
- "The Snow Devil has declared {p} the crown jewel of his empire", "The Snow Devil is holding a press conference about {p}", "The Snow Devil has written a ridiculous manifesto about {p}", "The Snow Devil wants a monument built to {p}",
+ "The Snow Devil has declared {p} the crown jewel of her empire", "The Snow Devil is holding a press conference about {p}", "The Snow Devil has written a ridiculous manifesto about {p}", "The Snow Devil wants a monument built to {p}",
  "Our frosty antagonist is plotting to confiscate {p}", "The Snow Devil is attempting to nationalize {p}", "The Snow Devil has nominated {p} for a lifetime achievement award", "The Snow Devil has opened a fictional court case over {p}"),
  ("the cocoa cabinet","the living room sofa","the last clean mitten","the heated car seat","the flannel pajamas","the fuzzy slippers","the wool scarf","the electric blanket","the radiator","the thermos","the laundry basket","the spare duvet","the fireplace","the penguin's hat","the winter coat","the sock drawer"),
  ("The blanket committee is outraged.","The mittens demand a recount.","The cocoa union is unimpressed.","The couch has hired a lawyer.","The thermostat refuses to comment.","The penguins want royalties.","The sock drawer calls this absurd.","The flannel industry is taking notes.")),
@@ -635,7 +635,7 @@ DRAMA_KIND_STRUCTURES={
  "{h} is holding {p} hostage in a cartoon castle until {q} pays up in cocoa.",
  "{p} has become priceless after {q} announced a fictional bidding war on winter comforts.",
  "{q} has commissioned a heated fortress around {p} to foil the Snow Devil.",
- "The Snow Devil thinks he owns winter, until {q} shows up with {p}.",
+ "The Snow Devil thinks she owns winter, until {q} shows up with {p}.",
  "The battle for warm toes has reached absurd proportions, with {q} guarding {p}.",
  "{h} is offering a royal bounty on {p}, and {q} intends to collect.",
  "{q} has founded a rival kingdom where {p} is the crown jewel.",
@@ -755,6 +755,14 @@ DRAMA_KIND_STRUCTURES={
  "{q} has declared the world's most spectacular souvenir to be {p}."
  )
 }
+def verify_snow_devil_copy(kind,text):
+ # Canon: the Snow Devil is a woman. A generated single-villain snow cue
+ # (or a shared cue naming her) must not contain ambiguous masculine
+ # pronouns or characterize her as male. Reject, never globally rewrite:
+ # other characters, forecast facts and recorded editions remain untouched.
+ if kind=="snow" or re.search(r"\bsnow devil\b",text,re.I):
+  if re.search(r"\b(?:he|him|his|himself)\b",text,re.I) or re.search(r"\bsnow devil\s+(?:is|was|remains|became)\s+(?:(?:a|an|the)\s+)?(?:man|male|boy|king|prince)\b",text,re.I):
+   raise ValueError("Snow Devil continuity: use she/her/hers or her name; avoid ambiguous masculine pronouns")
 def drama_line(kind,air,cue):
  # Bijection on (hour mod 256,cue mod 32): end=(11h+c) mod 32,
  # key=(109h+14c) mod 256. For a given end, 109-154=-45 is
@@ -769,6 +777,7 @@ def drama_line(kind,air,cue):
  k=key+256*end
  structure=DRAMA_KIND_STRUCTURES[kind][end] if end<16 else DRAMA_STRUCTURES[end]
  text=structure.format(h=DRAMA_HERO[kind],p=props[key//16],q=others[key%16])
+ verify_snow_devil_copy(kind,text)
  return text[0].upper()+text[1:],f"v2:{kind}:{k}"
 def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
@@ -849,6 +858,23 @@ def finalize_eotw_narration(reports,air):
   if report.get("dramas"):report["drama"]=report["dramas"][0]
 
 def test_drama_deck(air):
+ # The actual Dec 18 1 PM Central cue was found in the admitted edition.
+ # Preserve its wording, slot and ID apart from the erroneous pronoun.
+ exact_air=stamp("2026-12-18T19:00:00Z")
+ assert drama_line("snow",exact_air,13)==("The Snow Devil thinks she owns winter, until a flannel tailor shows up with the winter coat.","v2:snow:1765")
+ for kind,text in (("snow","The Snow Devil thinks he owns winter."),("snow","The Snow Devil appointed him to his cabinet."),("snow","The Snow Devil is a man."),("studio","The Snow Devil has invited him."),("studio","The Snow Devil is a prince."),("snow","Our frosty antagonist crowned himself.")):
+  try:verify_snow_devil_copy(kind,text)
+  except ValueError:pass
+  else:raise AssertionError((kind,text))
+ for text in ("The Snow Devil thinks she owns winter.","The Snow Devil is protecting her cabinet.","The crown is hers.","The Snow Devil has hired a cocoa salesman."):
+  verify_snow_devil_copy("snow",text)
+ verify_snow_devil_copy("heat","The Heat Tyrant has nominated the fan for his royal cabinet.")
+ # Also protect the retained legacy templates, including the two bad
+ # possessive pronouns, in addition to every fully generated deck entry.
+ for text in DRAMA["snow"][2]:
+  verify_snow_devil_copy("snow",text)
+ for text in DRAMA["studio"][2]:
+  verify_snow_devil_copy("studio",text)
  # Enumerate actual complete strings, not hypothetical permutations.
  catalog=set()
  for kind in DRAMA:
