@@ -22,18 +22,23 @@ jobs:
             gpu
       - run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1)
+            sudo timeout 90 apt-get "${opts[@]}" update -qq
+            sudo timeout 120 apt-get "${opts[@]}" install -y -qq --no-install-recommends ffmpeg
+          fi
           mkdir output
           cat gpu/part* >output/episode.mp4
           cp gpu/receipt.json output/
           ffmpeg -v error -xerror -i output/episode.mp4 -f null -
           python3 - <<'PY'
-          import json,subprocess
+          import json,subprocess,hashlib
           r=json.load(open('output/receipt.json'))
+          data=open('output/episode.mp4','rb').read()
+          assert 500000<len(data)==r['bytes']<=30000000 and hashlib.sha256(data).hexdigest()==r['sha256']
           streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json','output/episode.mp4']))['streams']
           assert r['motion']=='SadTalker' and len(streams)==2 and all(abs(float(s['duration'])-r['duration'])<.16 for s in streams)
-          assert streams[0]['codec_name']=='h264' and streams[1]['codec_name']=='aac' and streams[0]['width']==1280 and streams[0]['height']==720
+          assert streams[0]['codec_name']=='h264' and streams[1]['codec_name']=='aac' and streams[0]['width']==1920 and streams[0]['height']==1080
           PY
       - uses: actions/upload-artifact@v4
         with:
