@@ -943,7 +943,10 @@ def render(root,index,out,models):
  # Only the identical publicly displayed, owner-approved portrait is accepted.
  raw=get("https://stevensweathercenter.com/weather-team/"+d["id"]+".jpg",200000,86400,True)
  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==d["portrait"],"Approved portrait hash mismatch"
- portrait=out/"portrait.jpg";portrait.write_bytes(raw)
+ import studio_cast
+ portrait=out/"portrait.png"
+ production=stamp(j["airAt"])
+ framing="full" if (production.astimezone(CT).hour+index)%2==0 else "half"
  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
  speed=delivery_speed(d["id"])
  intro,rate=tts.create(pronunciation(d["intro"]),voice=d["voice"],lang=d["lang"],speed=speed)
@@ -987,7 +990,9 @@ def render(root,index,out,models):
  speech=out/"speech.wav";sf.write(speech,intro,rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
- rawvid=out/"avatar.mp4";Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=12)
+ rawvid=out/"avatar.mp4"
+ look=studio_cast.animate(d["id"],production,framing,portrait,rawvid,
+    lambda:Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=12))
  cap=cv2.VideoCapture(str(rawvid));n=changes=0;prev=None
  while True:
   ok,frame=cap.read()
@@ -1124,9 +1129,9 @@ def render(root,index,out,models):
  bg=out/"plates.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i",listing,"-vf","fps=25,format=yuv420p","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast",bg])
  final=out/"segment.mp4"
- call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x1c405f,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
+ call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
