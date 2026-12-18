@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('swc-preair-apt-test-{0}', github.event.pull_request.number) || 'swc-recurring-hourly-preair' }}
+  group: ${{ github.event_name == 'pull_request' && format('swc-preair-apt-test-{0}', github.event.pull_request.number) || 'swc-recurring-hourly-preair-v2' }}
   cancel-in-progress: false
 jobs:
   signed-ubuntu-source-test:
@@ -103,6 +103,13 @@ jobs:
               plan["eligible"]=(air.minute==air.second==air.microsecond==0
 
                   and not (root/"recovery"/plan["slot"]).exists())
+          # An exact retry may prepare software while the capture window is closed.
+          # Capture itself must wait until the late window and pass every existing guard.
+          if explicit and 0<remaining<300:
+              request=json.loads((root/"recovery-tools/hourly-request.json").read_text())
+              if request.get("waitForFreshCapture") is True:
+                  plan["eligible"]=(air.minute==air.second==air.microsecond==0 and
+                                    not (root/"recovery"/plan["slot"]).exists())
           if not explicit and plan["late"]:plan["eligible"]=False
           print(json.dumps(plan))
           PY
@@ -138,7 +145,12 @@ jobs:
           import datetime as dt,sys,time
           remaining=(dt.datetime.fromisoformat(sys.argv[1])-dt.datetime.now(dt.timezone.utc)).total_seconds()
           assert remaining<=1200
-          time.sleep(max(0,remaining-895))
+          # If checkout missed the five-minute cutoff, take the first new
+          # official snapshot after airtime. Never use a rejected snapshot.
+          if 0 < remaining < 315:
+              time.sleep(remaining+1)
+          else:
+              time.sleep(max(0,remaining-895))
           PY
           test ! -e "recovery/${{ needs.plan.outputs.slot }}"
           git fetch --no-tags --depth=1 origin main
