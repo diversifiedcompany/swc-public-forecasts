@@ -16,7 +16,7 @@ def camera(host,when):
  return ('desk','wall')[(HOSTS.index(host)+hour+studio_cast.day(when).toordinal())%2]
 def shot(host,when,kind):
  from PIL import Image
- _,base=studio_cast.shot(host,when,'full')
+ _,base=studio_cast.shot(host,when,'close')
  slot={'a0':0,'a1':1}[base['asset']]
  filename,pin=SETS[kind]
  data=Path(__file__).with_name(filename).read_bytes()
