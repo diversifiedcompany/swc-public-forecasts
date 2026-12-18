@@ -115,7 +115,7 @@ def main():
    framing='desk' if e['key']=='meteorologist-discussions' else 'full' if i%4 in (0,1) else 'half'
    look=studio_cast.animate(host,e['id'],framing,src,raw,
        lambda: Avatar(str(src),renderer='realtime',network_backend='onnx').speak(
-            str(wav),str(raw),emotion='neutral',head_motion=.72,gestures='auto',seed=51+i))
+            str(wav),str(raw),emotion='neutral',head_motion=.72,gestures='auto',seed=int(hashlib.sha256((host+'|'+e['id']+'|'+str(i)).encode()).hexdigest()[:8],16)&0x7fffffff))
    check(abs(float(probe(raw)['format']['duration'])-sec)<.26,'neural speech timing')
    shots.append(look)
    # The very same waveform drives voice and face. Never reuse a speaking loop.
