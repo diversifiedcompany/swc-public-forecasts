@@ -46,7 +46,7 @@ def layout(kind,seconds):
   return ("[1:v]fps=25,scale=736:736,setsar=1[host];"
         f"[0:v][host]overlay=40:180:repeatlast=0:eof_action=pass:enable='lt(t,{seconds:.6f})',format=yuv420p[v]")
  raise ValueError(kind)
-def board(image,kind,name,city,items,map_png,xy):
+def board(image,kind,name,city,items,map_png,xy,active=None):
  """1920x1080 scene, retaining existing program header and source attribution."""
  from PIL import Image,ImageDraw,ImageFont
  im=image.copy()
@@ -84,11 +84,13 @@ def board(image,kind,name,city,items,map_png,xy):
  label(left+22,226,'AT THE WEATHER DESK' if kind=='desk' else 'LOCAL OUTLOOK',w-38,26,'#78dce8')
  label(left+22,294,city,w-44,55)
  if kind=='desk':label(1285,296,name,w-522,33,'#a9d7ed')
- for i,(period,temp,condition) in enumerate(items[:3]):
-  y=353+i*191
-  d.rounded_rectangle((left,y,1887,y+177),17,fill='#193e5e' if i==0 else '#112f4c')
-  d.rectangle((left,y,left+6,y+176),fill='#67d3db' if i==0 else '#34668c')
-  label(left+28,y+49,period,w-200,35,'#c5e3f4')
-  label(1723,y+49,str(temp)+'°F',154,46,'#ffda89')
-  label(left+28,y+123,condition,w-53,36)
+ assert len(items)<=4
+ step=143 if len(items)==4 else 191
+ for i,(period,temp,condition) in enumerate(items):
+  y=353+i*step
+  d.rounded_rectangle((left,y,1887,y+step-14),17,fill='#235c80' if i==active else '#112f4c')
+  d.rectangle((left,y,left+6,y+step-15),fill='#67d3db' if i==active else '#34668c')
+  label(left+28,y+39,period,w-200,35,'#c5e3f4')
+  label(1723,y+39,str(temp)+'°F',154,46,'#ffda89')
+  label(left+28,y+step-50,condition,w-53,36)
  return im

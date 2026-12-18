@@ -1035,6 +1035,74 @@ def capture(root,air,key):
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def forecast_highlights(edition,index):
+ """Map speech sentences to exact source rows, never guessed label matches."""
+ d=edition["reports"][index];script=d["script"];lines=d["lines"]
+ spans=[];cursor=0
+ def add(row,text):
+  nonlocal cursor
+  if not 0<=row<len(lines):raise ValueError("Forecast highlight row out of range")
+  start=script.find(text,cursor)
+  if start<0:raise ValueError("Forecast highlight narration mismatch: "+d["id"]+" row "+str(row))
+  cursor=start+len(text);spans.append((start,cursor,row))
+ if index in (0,1,2,6):
+  city=edition["forecasts"][lines[0] if index<3 else "Boston"]
+  offset,count={0:(0,3),1:(1,4),2:(3,4),6:(0,3)}[index]
+  first=1 if index<3 else 2
+  if index==6:
+   tropical=edition["tropical"]
+   nhc=("The National Hurricane Center reports active systems: "+", ".join(safe(x["name"]) for x in tropical[:4])+". See the latest official advisories." if tropical else "The National Hurricane Center is not reporting any active tropical storms in its latest update.")
+   add(0,nhc);add(1,"Boston coastal land forecast.")
+  for row,p in enumerate(city["periods"][offset:offset+count],first):
+   if lines[row]!=short_line(p):raise ValueError("Forecast period row mismatch")
+   add(row,(detailed_words if index==6 else routine_detailed_words)(p))
+ elif index==3:
+  for row,line in enumerate(lines):
+   city=edition["forecasts"][line.split(":")[0]]
+   add(row,"In "+city["city"]+", "+words(city["periods"][0]))
+ elif index==4:
+  for row,x in enumerate(edition["world"]):add(row,world_words(x))
+ elif index==5:
+  for i,x in enumerate(edition["alerts"][:3]):
+   add(2*i,f"A {x['event'].lower()} is in effect for areas including {spoken_geo(x['area'].split(';')[0].strip())}.")
+   add(2*i+1,f"It is scheduled to expire {warning_expiry(x)}.")
+ else:raise ValueError("Unknown desk")
+ sentences=[];rows=[];start=0
+ for m in list(re.finditer(r"(?<=[.!?])\s+(?=[A-Z])",script))+[None]:
+  end=m.start() if m else len(script)
+  sentences.append(script[start:end])
+  matches={row for lo,hi,row in spans if start<hi and end>lo}
+  if len(matches)>1:raise ValueError("Ambiguous spoken forecast row")
+  rows.append(next(iter(matches),None))
+  if m:start=m.end()
+ if set(rows)-{None}!={row for _,_,row in spans}:raise ValueError("Missing spoken forecast row")
+ return sentences,rows
+
+def test_forecast_highlights():
+ p1=dict(period="Saturday",temp=40,conditions="Partly Sunny",day=True,wind="W 5 mph")
+ p2=dict(period="Saturday Night",temp=27,conditions="Partly Cloudy",day=False,wind="NW 6 mph")
+ p3=dict(period="Sunday",temp=48,conditions="Sunny",day=True,wind="calm")
+ periods=[p1,p2,p3];city=dict(city="Boston",periods=periods)
+ d=dict(id="marina-cross",lines=["NHC feed: no active storms reported","Boston coastal land forecast"]+[short_line(p) for p in periods],script="The National Hurricane Center is not reporting any active tropical storms in its latest update. Boston coastal land forecast. "+" ".join(detailed_words(p) for p in periods)+" This is a land forecast, not a marine advisory.")
+ j=dict(reports=[None]*6+[d],forecasts={"Boston":city},tropical=[])
+ sentences,rows=forecast_highlights(j,6)
+ assert rows==[0,1,2,2,3,3,4,4,None],(sentences,rows)
+ d=dict(id="ava-hart",lines=["Boston"]+[short_line(p) for p in periods]+["NWS issued"],script="Let's start in Boston. "+" ".join(routine_detailed_words(p) for p in periods)+" Check again.")
+ j["reports"][0]=d
+ assert forecast_highlights(j,0)[1]==[None,1,1,2,2,3,3,None]
+ x=dict(event="Storm Warning",area="Adak, AK",end="2026-12-19T11:30:00Z",zones=["America/Anchorage"])
+ y=dict(x,area="Kiska, AK")
+ j["alerts"]=[x,y]
+ j["reports"][5]=dict(id="tyler-gale",lines=["Storm Warning | "+x["area"],"Until "+warning_label(x),"Storm Warning | "+y["area"],"Until "+warning_label(y),"Selected active alerts"],script=alert_words([x,y]))
+ assert forecast_highlights(j,5)[1]==[None,0,1,2,3,None,None]
+ j["forecasts"]["Chicago"]=dict(city="Chicago",periods=periods)
+ j["reports"][3]=dict(id="noah-skye",lines=["Chicago: 40 F | Partly Sunny","Boston: 40 F | Partly Sunny"],script="Across the country, In Chicago, "+words(p1)+" In Boston, "+words(p1)+" Quite a contrast: Chicago versus Boston.")
+ assert forecast_highlights(j,3)[1]==[0,1,None]
+ j["world"]=[dict(city=c,temp=48,valid="2026-12-18T23:00:00Z") for c in ("London","Tokyo","Sydney")]
+ j["reports"][4]=dict(id="lila-stone",lines=[c["city"]+": 48 F" for c in j["world"]],script="Let's look worldwide. "+" ".join(world_words(c) for c in j["world"])+" Check your local forecast.")
+ assert forecast_highlights(j,4)[1]==[None,0,1,2,None]
+ print("Verified highlight transitions, wind details, overlapping period labels, world and national cities, and repeated warning expiry.")
+
 def narration_bed_target(voice_rms):
  # Keep the established chord arrangement audible, well below active speech.
  # Target roughly 18 dB below speech; at most 15 dB below quiet narration.
@@ -1061,17 +1129,17 @@ def render(root,index,out,models):
  intro=np.asarray(intro,dtype=np.float32)
  assert len(intro)>2*rate and np.max(np.abs(intro))>.02
  # Separate complete sentences into actual speech cues, never arbitrary visual timers.
- sentences=re.split(r"(?<=[.!?])\s+(?=[A-Z])",d["script"])
+ sentences,forecast_rows=forecast_highlights(j,index)
  chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
  bits=d.get("dramas",[]) or ([d["drama"]] if d.get("drama") else [])
  assert not (d["serious"] and bits),"No comedy in serious coverage"
- after={}
+ after={};drama_rows={}
  for k,bit in enumerate(bits):
   anchor=bit.get("anchor")
   pos=next((i for i,s in enumerate(sentences) if anchor and anchor in s),len(sentences)-1 if not anchor else None)
   if pos is None:continue
   if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith(("The wind ","Expect ","Winds should stay calm.")):pos+=1
-  after.setdefault(pos,[]).append(k)
+  after.setdefault(pos,[]).append(k);drama_rows[k]=forecast_rows[pos]
  for i,phrase in enumerate(sentences):
   body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=speed)
   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
@@ -1087,13 +1155,16 @@ def render(root,index,out,models):
  duration=len(audio)/rate;assert 8<duration<150
  pace=routine_pace_factor(d["id"],d["serious"],duration,len(intro)/rate)
  if pace>1:
-  body=audio[len(intro):]
-  paced=np.frombuffer(paced_body_bytes(body.astype("<f4").tobytes(),rate,pace),dtype="<f4")
-  assert len(paced)>0 and np.isfinite(paced).all() and np.max(np.abs(paced))>.02
-  assert abs(len(paced)/rate-len(body)/rate/pace)<.25
-  ratio=len(paced)/len(body)
-  cues=[cues[0]]+[(kind,k,seconds*ratio) for kind,k,seconds in cues[1:]]
-  audio=np.concatenate([intro,paced]);duration=len(audio)/rate
+  # Pace each speech cue independently and use its measured sample count.
+  paced_chunks=[intro];paced_cues=[cues[0]]
+  for n,(kind,k,seconds) in enumerate(cues[1:]):
+   body=np.concatenate(chunks[1+2*n:3+2*n])
+   paced=np.frombuffer(paced_body_bytes(body.astype("<f4").tobytes(),rate,pace),dtype="<f4")
+   assert len(paced)>0 and np.isfinite(paced).all() and np.max(np.abs(paced))>.02
+   assert abs(len(paced)/rate-len(body)/rate/pace)<.25
+   paced_chunks.append(paced);paced_cues.append((kind,k,len(paced)/rate))
+  cues=paced_cues
+  audio=np.concatenate(paced_chunks);duration=len(audio)/rate
  import studio_scene
  chosen=studio_scene.camera(d['id'],production)
  on_camera=len(intro)/rate
@@ -1181,7 +1252,17 @@ def render(root,index,out,models):
  logo.thumbnail(box((174,96)),Image.Resampling.LANCZOS)
  assert logo.width>100 and logo.height>50
  art_cache={}
- def plate(kind,idx,path):
+ camera=look["framing"]
+ show=min(on_camera,n/25)
+ studio_rows=None
+ if camera in ("desk","wall"):
+  city,lat,lon=points[0]
+  periods=j["forecasts"][city]["periods"]
+  studio_rows=periods[3:7] if index==2 else periods[:3]
+  assert all(short_line(p) in d["lines"] for p in studio_rows)
+  wall=cairosvg.svg2png(url=str(mapfile),output_width=1000,output_height=656)
+  look.update(cameraSeconds=round(show,3),city=city)
+ def plate(kind,idx,path,elapsed):
   im=Image.new("RGB",(1920,1080),"#102b46");dr=ImageDraw.Draw(im)
   dr.rectangle(box((0,0,1280,105)),fill="#081a2c")
   im.paste(logo,(device_px(22),(device_px(105)-logo.height)//2),logo)
@@ -1221,50 +1302,37 @@ def render(root,index,out,models):
    fit(dr,(40,265),"National Weather Service" if index==5 else d["title"],465,22)
   dr.rectangle(box((20,575,526,625)),fill="#081a2c");fit(dr,(35,585),d["name"],470,29,bold=True)
   lines=d["lines"];y=135
-  active=None
-  # Highlight the row corresponding to the spoken forecast when its text is present.
-  if kind=="forecast":
-   phrase=sentences[idx].lower()
-   for k,line in enumerate(lines):
-    label=line.split(":")[0].split(" | ")[0].lower()
-    if len(label)>2 and re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",phrase):active=k;break
+  active=forecast_rows[idx] if kind=="forecast" else drama_rows.get(idx) if kind=="drama" else None
   for k,line in enumerate(lines):
-   dr.rounded_rectangle(box((540,y,1255,y+61)),radius=12,fill="#235c80" if kind=="forecast" and k==active else "#122b43")
+   dr.rounded_rectangle(box((540,y,1255,y+61)),radius=12,fill="#235c80" if k==active else "#122b43")
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
   dr.rectangle(box((0,640,1280,720)),fill="#081a2c")
   fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(CT).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
   fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
+  if studio_rows is not None and elapsed<show:
+   im=studio_scene.board(im,camera,d["name"],city,
+       [(p["period"],p["temp"],p["conditions"]) for p in studio_rows],wall,project(lon,lat,False),
+       active=active-1 if active is not None and 1<=active<=len(studio_rows) else None)
   im.save(path)
   return path
- listing=out/"plates.txt";entries=[]
+ listing=out/"plates.txt";entries=[];elapsed=0
  for i,(kind,idx,seconds) in enumerate(cues):
-  frame=plate(kind,idx,out/f"plate-{i:03}.png")
+  frame=plate(kind,idx,out/f"plate-{i:03}.png",elapsed)
+  elapsed+=seconds
   entries.extend([f"file '{frame.resolve()}'",f"duration {seconds:.6f}"])
  entries.append(f"file '{frame.resolve()}'");listing.write_text("\n".join(entries)+"\n")
  bg=out/"plates.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i",listing,"-vf","fps=25,format=yuv420p","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast",bg])
  final=out/"segment.mp4"
  command=["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav"]
- camera=look['framing']
  if camera in ('desk','wall'):
-  city,lat,lon=points[0]
-  periods=j['forecasts'][city]['periods']
-  rows=periods[3:7] if index==2 else periods[:3]
-  assert all(short_line(p) in d['lines'] for p in rows)
-  wall=cairosvg.svg2png(url=str(mapfile),output_width=1000,output_height=656)
-  image=studio_scene.board(Image.open(out/'plate-000.png'),camera,d['name'],city,
-          [(p['period'],p['temp'],p['conditions']) for p in rows],wall,project(lon,lat,False))
-  path=out/'studio.png';image.save(path)
-  command.extend(['-i',path])
-  show=min(on_camera,n/25)
-  look.update(cameraSeconds=round(show,3),city=city)
-  filters=f"[0:v][3:v]overlay=0:0:enable='lt(t,{show:.6f})'[base];"+studio_scene.layout(camera,show).replace('[0:v]','[base]')
+  filters=studio_scene.layout(camera,show)
  else:
   filters=f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{min(on_camera,n/25):.6f})',format=yuv420p[v]"
  call(command+["-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
@@ -1347,7 +1415,7 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan()
+ elif mode=="test":check_plan();test_forecast_highlights()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:

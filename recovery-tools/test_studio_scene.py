@@ -28,6 +28,15 @@ class SceneTests(unittest.TestCase):
   self.assertEqual(s.take([intro,('drama',0,1)]),2.4)
   for k in s.SETS:
    self.assertIn('repeatlast=0',s.layout(k,6))
+ def test_each_spoken_row_and_neutral_intro(self):
+  rows=[('Saturday',40,'Partly Sunny'),('Saturday Night',27,'Partly Cloudy'),('Sunday',48,'Sunny'),('Sunday Night',32,'Clear')]
+  buf=io.BytesIO()
+  Image.new('RGB',(1000,656),'#334455').save(buf,format='PNG')
+  for kind,left in [('desk',800),('wall',1372)]:
+   for active in [None,0,1,2,3]:
+    im=s.board(Image.new('RGB',(1920,1080)),kind,'Ava Hart','Boston',rows,buf.getvalue(),(.5,.5),active=active)
+    observed=[i for i in range(4) if im.getpixel((left+10,353+i*143+72))==(35,92,128)]
+    self.assertEqual(observed,[] if active is None else [active])
  def test_misleading_map_prevented(self):
   with self.assertRaises(AssertionError):
    s.board(Image.new('RGB',(1920,1080)),'wall','Ava','Outside projection',[('Today',32,'Clear')],b'',(-1,0))
