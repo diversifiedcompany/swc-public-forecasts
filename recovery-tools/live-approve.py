@@ -65,6 +65,7 @@ def approve(root,key):
     candidate=root/("fresh-recovery" if m.recovery_mode() else "recovery")/key
     r=json.loads((candidate/"receipt.json").read_text())
     raw=(candidate/"edition.json").read_bytes();j=json.loads(raw)
+    m.validate_snow_edition(j)
     need(re.fullmatch(r"swc-\d{8}T\d{6}Z\.mp4",r["filename"]),"Unsafe media path")
     media=candidate/r["filename"];data=media.read_bytes();air=m.stamp(r["airAt"])
     identity(r,j,raw,data,air,m.now());audio(media,r);warnings(j)

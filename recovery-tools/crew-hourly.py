@@ -229,6 +229,7 @@ def check_plan():
  finalize_eotw_narration(reports,air)
  snowbits=[b for d in reports for b in d["dramas"]]
  assert len(snowbits)==8 and all(b["eotw"] for b in snowbits)
+ test_snow_identity()
  test_drama_deck(air)
  assert sum("End of the World" in b["text"] for b in snowbits)==1
  assert sum("E O T W" in b["text"] for b in snowbits)==1
@@ -526,9 +527,9 @@ def spoken_geo(s):
 # Weather-specific physical props for factual-weather comedy.
 DRAMA={
  "snow":("Snow Devil","snow",(
- "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to his winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
+ "The Snow Devil is demanding custody of {p}", "The Snow Devil has appointed {p} to her winter cabinet", "The Snow Devil has filed a fictional claim on {p}", "The Snow Devil plans to seize {p} in a theatrical coup",
  "Winter's grand villain has put {p} on the negotiating table", "The Snow Devil is auditioning {p} for a winter blockbuster", "The Snow Devil has challenged {p} to a duel of dramatic proportions", "The Snow Devil has reserved the royal throne for {p}",
- "The Snow Devil has declared {p} the crown jewel of his empire", "The Snow Devil is holding a press conference about {p}", "The Snow Devil has written a ridiculous manifesto about {p}", "The Snow Devil wants a monument built to {p}",
+ "The Snow Devil has declared {p} the crown jewel of her empire", "The Snow Devil is holding a press conference about {p}", "The Snow Devil has written a ridiculous manifesto about {p}", "The Snow Devil wants a monument built to {p}",
  "Our frosty antagonist is plotting to confiscate {p}", "The Snow Devil is attempting to nationalize {p}", "The Snow Devil has nominated {p} for a lifetime achievement award", "The Snow Devil has opened a fictional court case over {p}"),
  ("the cocoa cabinet","the living room sofa","the last clean mitten","the heated car seat","the flannel pajamas","the fuzzy slippers","the wool scarf","the electric blanket","the radiator","the thermos","the laundry basket","the spare duvet","the fireplace","the penguin's hat","the winter coat","the sock drawer"),
  ("The blanket committee is outraged.","The mittens demand a recount.","The cocoa union is unimpressed.","The couch has hired a lawyer.","The thermostat refuses to comment.","The penguins want royalties.","The sock drawer calls this absurd.","The flannel industry is taking notes.")),
@@ -635,7 +636,7 @@ DRAMA_KIND_STRUCTURES={
  "{h} is holding {p} hostage in a cartoon castle until {q} pays up in cocoa.",
  "{p} has become priceless after {q} announced a fictional bidding war on winter comforts.",
  "{q} has commissioned a heated fortress around {p} to foil the Snow Devil.",
- "The Snow Devil thinks he owns winter, until {q} shows up with {p}.",
+ "The Snow Devil thinks she owns winter, until {q} shows up with {p}.",
  "The battle for warm toes has reached absurd proportions, with {q} guarding {p}.",
  "{h} is offering a royal bounty on {p}, and {q} intends to collect.",
  "{q} has founded a rival kingdom where {p} is the crown jewel.",
@@ -755,6 +756,32 @@ DRAMA_KIND_STRUCTURES={
  "{q} has declared the world's most spectacular souvenir to be {p}."
  )
 }
+# Canonical character identity: the Snow Devil is female (she/her/hers).
+# In Snow Devil copy, avoid ambiguous masculine or non-person pronouns:
+# rewrite with an explicit noun if referring to someone/something else.
+_SNOW_NAME=re.compile(r"\bsnow[\s-]+devil\b",re.I)
+_SNOW_WRONG=re.compile(r"\b(?:he|him|his|himself|it|its|itself|they|them|their|theirs|themselves|male|man|boy)\b",re.I)
+def validate_snow_text(text,context=False):
+ if (context or _SNOW_NAME.search(text)) and _SNOW_WRONG.search(text):
+  raise ValueError("Snow Devil editorial identity violation: "+text)
+def validate_snow_edition(edition):
+ for report in edition["reports"]:
+  for field in ("intro","script","title"):
+   if report.get(field):validate_snow_text(report[field])
+  for line in report.get("lines",[]):validate_snow_text(line)
+  for bit in [*report.get("dramas",[]),report.get("drama")]:
+   if bit:
+    context=bit.get("name")=="Snow Devil" or bit.get("asset")=="snow"
+    for field in ("text","headline","anchor"):
+     if bit.get(field):validate_snow_text(bit[field],context and field=="text")
+def test_snow_identity():
+ validate_snow_text("The Snow Devil thinks she owns winter; her crown is hers.")
+ for sample in ("The Snow Devil thinks he owns winter.","The Snow Devil has a claim on his empire.","The Snow Devil calls himself king.","The Snow Devil is a man.","The Snow Devil says it owns winter.","He owns winter."):
+  try:validate_snow_text(sample,True)
+  except ValueError:pass
+  else:raise AssertionError("Accepted misgendering: "+sample)
+ validate_snow_text("Grant Mercer said he expects sunshine.")
+
 def drama_line(kind,air,cue):
  # Bijection on (hour mod 256,cue mod 32): end=(11h+c) mod 32,
  # key=(109h+14c) mod 256. For a given end, 109-154=-45 is
@@ -769,6 +796,7 @@ def drama_line(kind,air,cue):
  k=key+256*end
  structure=DRAMA_KIND_STRUCTURES[kind][end] if end<16 else DRAMA_STRUCTURES[end]
  text=structure.format(h=DRAMA_HERO[kind],p=props[key//16],q=others[key%16])
+ validate_snow_text(text,kind=="snow")
  return text[0].upper()+text[1:],f"v2:{kind}:{k}"
 def drama(city,periods,air,desk,turn=0):
  if desk==5 or not city.get("comedyClear") or not periods:return None
@@ -925,6 +953,7 @@ def capture(root,air,key):
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  finalize_eotw_narration(data,air)
  j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
+ validate_snow_edition(j)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -938,7 +967,7 @@ def render(root,index,out,models):
  from PIL import Image,ImageDraw,ImageFont
  from kokoro_onnx import Kokoro
  from ampixa_talkinghead import Avatar,renderers
- j=json.loads((root/"edition.json").read_text());d=j["reports"][index];out.mkdir(exist_ok=False)
+ j=json.loads((root/"edition.json").read_text());validate_snow_edition(j);d=j["reports"][index];out.mkdir(exist_ok=False)
  assert d["id"]==DESKS[index][0] and d["portrait"]==DESKS[index][5]
  # Only the identical publicly displayed, owner-approved portrait is accepted.
  raw=get("https://stevensweathercenter.com/weather-team/"+d["id"]+".jpg",200000,86400,True)
@@ -1192,7 +1221,7 @@ def hourly_opening(out):
  logo.unlink();sound.unlink()
  return v,receipt
 def assemble(root,segments,out):
- j=json.loads((root/"edition.json").read_text());air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
+ j=json.loads((root/"edition.json").read_text());validate_snow_edition(j);air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
  for d in j["reports"]:
   p=segments/d["id"];r=json.loads((p/"receipt.json").read_text());v=p/"segment.mp4"
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
