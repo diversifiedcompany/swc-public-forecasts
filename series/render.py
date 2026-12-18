@@ -30,11 +30,11 @@ def lines(draw,text,w,size,bold=False):
  return f,out
 sys.path.insert(0,str(ROOT/'studio'))
 import wardrobe
-import release_wardrobe
+import studio_cast
 @functools.lru_cache(maxsize=6)
-def portrait(voice,production):
+def portrait(voice,production,framing="half"):
  host={'ava':'ava-hart','elena':'elena-frost'}[voice]
- return release_wardrobe.portrait((ROOT/'studio'/(host+'.jpeg')).read_bytes(),host,production,True)
+ return studio_cast.shot(host,production,framing)
 
 def preflight(data,index,day):
  keys=dict(zip(NAMES,['university','history','villain','drama','discussion']))
@@ -65,8 +65,8 @@ def frame(e,seg,i):
  d.text((212,36),'STEVENS WEATHER CENTER',font=font(20,True),fill='#e7eef9')
  d.text((212,78),NAMES[e['key']].upper(),font=fit(d,NAMES[e['key']].upper(),1050,29,True),fill=a)
  d.rectangle((0,158,1920,165),fill=a)
- img=Image.open(io.BytesIO(portrait(voice,e['id'][:8])[0])).convert('RGB')
- pic=ImageOps.fit(img,(472,630),method=Image.Resampling.LANCZOS)
+ img=Image.open(io.BytesIO(portrait(voice,e['id'][:8],'full' if i%4 in (0,1) else 'half')[0])).convert('RGB')
+ pic=ImageOps.pad(img,(472,572),method=Image.Resampling.LANCZOS,color="#091733")
  im.paste(pic,(64,226))
  d.rectangle((64,798,537,868),fill='#11243b')
  d.text((87,814),'Ava Hart' if voice=='ava' else 'Elena Frost',font=font(23,True),fill='white')
