@@ -2,7 +2,7 @@ name: SWC fresh hourly TV recovery
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/swc-fresh-tv.yml']
+    paths: ['.github/workflows/swc-fresh-tv.yml', 'recovery-tools/fresh-recovery-request.json']
   schedule:
     - cron: '3,11 * * * *'
   workflow_dispatch:
@@ -14,6 +14,7 @@ on:
     paths:
       - '.github/workflows/swc-fresh-tv.yml'
       - 'recovery-tools/fresh_trigger.py'
+      - 'recovery-tools/live-approve.py'
 permissions:
   contents: read
   actions: read
@@ -121,13 +122,14 @@ jobs:
                   raise SystemExit(0)
           elif event_name=="push":
               message=(event.get("head_commit") or {}).get("message","")
-              if "[swc-recover-exact-hour]" in message:
+              if "[swc-recover-exact-hour]" in message or "[swc-recover-rejected-hour]" in message:
                   # Pin the marker to the triggering commit even when main advances.
                   ref=os.environ["GITHUB_SHA"]
                   if not re.fullmatch(r"[0-9a-f]{40}",ref):
                       raise SystemExit("Invalid exact request commit")
                   subprocess.run(["git","fetch","--no-tags","--depth=1","origin",ref],check=True)
-                  marker=json.loads(subprocess.check_output(["git","show",ref+":recovery-tools/hourly-request.json"]))
+                  path=trigger.RECOVERY_MARKER if "[swc-recover-rejected-hour]" in message else "recovery-tools/hourly-request.json"
+                  marker=json.loads(subprocess.check_output(["git","show",ref+":"+path]))
                   air=trigger.exact_push_air(marker,t)
           if event_name in ("push","workflow_run"):
               try:delay=trigger.delay_for(air,t)
@@ -138,8 +140,10 @@ jobs:
               t=m.now()
           # Refresh the authoritative ledger after waiting for the exact boundary.
           subprocess.run(["git","fetch","--no-tags","--depth=1","origin","main"],check=True)
-          def latest(path):
-              return json.loads(subprocess.check_output(["git","show","FETCH_HEAD:"+path]))
+          def latest_bytes(path):
+              spec="FETCH_HEAD:"+path
+              if subprocess.run(["git","cat-file","-e",spec],capture_output=True).returncode!=0:return None
+              return subprocess.check_output(["git","show",spec])
           endpoint="repos/"+trigger.REPO+"/actions/workflows/swc-hourly-preair.yml/runs?branch=main&per_page=100"
           def fetch_rows():
               return json.loads(subprocess.check_output(["gh","api",endpoint],timeout=30))["workflow_runs"]
@@ -150,13 +154,10 @@ jobs:
           subprocess.run(["git","fetch","--no-tags","--depth=1","origin","main"],check=True)
           t=m.now()
           p=m.requested_plan(pathlib.Path('.'),air,t)
-          approved=latest('live-approved-media.json')
-          public=latest('approved-media.json')
-          published=any(r.get('airAt') and m.stamp(r['airAt'])==air for r in public)
           staged=subprocess.run(["git","cat-file","-e","FETCH_HEAD:fresh-recovery/"+p["slot"]],capture_output=True).returncode==0
-          ok=(not published and not staged and p['eligible'] and 2<=t.minute<20
+          ok=(not staged and p['eligible'] and 2<=t.minute<20
               and air==t.replace(minute=0,second=0,microsecond=0)
-              and not any(r['slot']==p['slot'] for r in approved))
+              and trigger.recovery_allowed(latest_bytes,air,t,importlib.import_module("live-approve").warnings))
           print(p, 'Fresh recovery required',ok)
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               print('eligible='+str(ok).lower(),file=f)
@@ -198,10 +199,14 @@ jobs:
               raise SystemExit("Current main already has immutable slot; no competing render")
           if not m.requested_plan(pathlib.Path("."),air,m.now())["eligible"]:
               raise SystemExit("Recovery capture window closed")
-          for path in ("live-approved-media.json","approved-media.json"):
-              rows=json.loads(subprocess.check_output(["git","show","FETCH_HEAD:"+path]))
-              if any(r.get("slot")==slot or (r.get("airAt") and m.stamp(r["airAt"])==air) for r in rows):
-                  raise SystemExit("Exact slot already admitted or published; no competing render")
+          def latest_bytes(path):
+              spec="FETCH_HEAD:"+path
+              if subprocess.run(["git","cat-file","-e",spec],capture_output=True).returncode!=0:return None
+              return subprocess.check_output(["git","show",spec])
+          if not trigger.recovery_allowed(latest_bytes,air,m.now(),importlib.import_module("live-approve").warnings):
+              raise SystemExit("Exact slot already published or admitted without authorized stale-original proof")
+          if not m.requested_plan(pathlib.Path("."),air,m.now())["eligible"]:
+              raise SystemExit("Recovery capture window closed after recheck")
           PY
           python3 recovery-tools/crew-hourly.py capture "$RUNNER_TEMP/edition" "${{ needs.plan.outputs.air_at }}" "${{ needs.plan.outputs.slot }}"
       - uses: actions/upload-artifact@v4
