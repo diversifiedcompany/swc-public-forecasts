@@ -156,6 +156,40 @@ class TriggerTests(unittest.TestCase):
             "name":PRODUCER,"conclusion":"failure","event":"push"}}
         self.capture = {"airAt":"2026-12-16T13:00:00Z","capturedAt":"2026-12-16T12:45:05Z",
                         "slot":"2026-12-16-07","id":"swc-20261216T124505Z","late":False}
+    def test_rejected_original_requires_exact_authorization_and_new_weather(self):
+        from unittest.mock import Mock
+        t=self.air+dt.timedelta(minutes=5)
+        key=slot(self.air)
+        snapshot=dict(self.capture,forecasts={str(i):{"periods":[{"end":"2026-12-16T14:00:00Z"}]} for i in range(5)})
+        raw=json.dumps(snapshot).encode()
+        original=dict(slot=key,id=self.capture["id"],airAt=self.capture["airAt"],recordedAt=self.capture["capturedAt"],approvedAt="2026-12-16T12:54:00Z",sha256="a"*64,captureSha256=hashlib.sha256(raw).hexdigest(),liveApproved=True)
+        marker=dict(schema=1,airAt=self.capture["airAt"],slot=key,originalId=original["id"],originalSha256=original["sha256"],captureSha256=original["captureSha256"],originalCommit="b"*40,checkedAt="2026-12-16T12:57:00Z",reason="Material warning identities changed")
+        files={"approved-media.json":b"[]","live-approved-media.json":json.dumps([original]).encode(),"recovery/"+key+"/edition.json":raw}
+        check=Mock(side_effect=ValueError("Material severe hazard change; hold"))
+        self.assertFalse(recovery_allowed(files.get,self.air,t,check))
+        check.assert_not_called()
+        files[RECOVERY_MARKER]=json.dumps(marker).encode()
+        self.assertTrue(recovery_allowed(files.get,self.air,t,check))
+        check.assert_called_once_with(snapshot)
+        self.assertTrue(replacement_marker(marker,original,self.air,self.air+dt.timedelta(minutes=30),admission=True))
+        self.assertFalse(replacement_marker(marker,original,self.air,self.air+dt.timedelta(minutes=30)))
+        self.assertFalse(recovery_allowed(files.get,self.air,t,Mock()))
+        for field,value in (("originalSha256","c"*64),("slot","other"),("checkedAt","2026-12-16T12:20:00Z"),("reason","network timeout"),("schema",True)):
+            files[RECOVERY_MARKER]=json.dumps(dict(marker,**{field:value})).encode()
+            self.assertFalse(recovery_allowed(files.get,self.air,t,check))
+        files[RECOVERY_MARKER]=json.dumps(marker).encode()
+        with self.assertRaises(TimeoutError):recovery_allowed(files.get,self.air,t,Mock(side_effect=TimeoutError))
+        files["approved-media.json"]=json.dumps([{"airAt":self.capture["airAt"]}]).encode()
+        self.assertFalse(recovery_allowed(files.get,self.air,t,check))
+        files["approved-media.json"]=b"[]"
+        files["recovery/"+key+"/youtube-receipt.json"]=b"{}"
+        self.assertFalse(recovery_allowed(files.get,self.air,t,check))
+        del files["recovery/"+key+"/youtube-receipt.json"]
+        files["recovery/"+key+"/edition.json"]=b"tampered"
+        with self.assertRaisesRegex(ValueError,"digest"):recovery_allowed(files.get,self.air,t,check)
+        files["live-approved-media.json"]=b"[]"
+        self.assertTrue(recovery_allowed(files.get,self.air,t,check))
+
     def test_active_preair_owner_excludes_unrelated_and_completed(self):
         row = {"id": 1, "head_branch": "main", "event": "push",
                "status": "in_progress", "created_at": "2026-12-16T12:36:46Z"}
