@@ -28,7 +28,8 @@ d=ImageDraw.Draw(bg)
 for k in range(8):d.arc(hd(470-39*k,130-k*35,1420+39*k,970+k*35),160,350,fill='#18436a',width=1)
 mark=Image.open('mark.png').convert('RGB').resize((96,96))
 pics=[Image.open(n+'-selected.png') for n in ('ava-hart','elena-frost')]
-import studio_cast,io
+import studio_cast,io,studio_scene
+seated=studio_scene.seated(episode["id"])
 wide=[Image.open(io.BytesIO(studio_cast.shot(n,episode['id'],'full')[0])).resize(hd(175,525),Image.Resampling.LANCZOS) for n in ('ava-hart','elena-frost')]
 names=['Ava Hart','Elena Frost']
 def graphic(i,t):
@@ -63,7 +64,13 @@ def render(f,i,pic,offset):
   source=pic if a==i%2 else pics[a]
   # Switch only between turns, keeping shoulder/waist shots in natural proportion.
   tight=(i//2)%2==1
-  if tight:source=source.crop((0,0,418,340))
+  if seated:
+   # The source desk is square. Undo the exact encoder letterbox.
+   if source.size==(418,640):source=source.crop((0,111,418,529))
+   if tight:
+    q=source.width
+    source=source.crop((q//16,q//64,q-q//16,q*7//8))
+  elif tight:source=source.crop((0,0,418,340))
   width=round(389*source.width/source.height)
   box(x,110,w,389,'#091733')
   im.paste(source.resize(hd(width,389),Image.Resampling.BICUBIC),hd(x+(w-width)//2,110))
