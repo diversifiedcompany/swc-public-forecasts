@@ -57,7 +57,7 @@ def spoken_time(t,zone=CT):
  return hour+minute_text+(" in the morning" if local.hour<12 else " in the afternoon" if local.hour<18 else " in the evening")
 
 # Keep the existing Central slot keys for admission and deduplication.
-# Broadcast labels use Eastern. Source observations use the location clock.
+# Station edition labels use Central. Source observations use the location clock.
 ET=ZoneInfo("America/New_York")
 CITY_ZONE={"Chicago":CT,"Dallas":CT,"Denver":ZoneInfo("America/Denver"),
            "New York":ET,"Boston":ET,"Miami":ET,"Seattle":ZoneInfo("America/Los_Angeles"),
@@ -103,7 +103,7 @@ def warning_expiry(row):
   name=names[tag]+" Time" if tag in names else tag.replace("UTC","U T C").replace("-"," minus ").replace("+"," plus ")
   parts.append(t.strftime("%A")+" at "+spoken_time(t,t.tzinfo)+", "+name)
  return ", or ".join(parts)
-def p_label(air):return air.astimezone(ET).strftime("%I %p %Z").lstrip("0")
+def p_label(air):return air.astimezone(CT).strftime("%I %p %Z").lstrip("0")
 def target(t):
  # UTC arithmetic distinguishes repeated hours at the fall daylight-saving transition.
  air=t.astimezone(U).replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
@@ -308,7 +308,7 @@ def check_plan():
  assert narration_bed_target(.25)>=.025
  assert approved_logo_bytes().startswith(b"RIFF"),"Missing original SWC branding"
  instant=stamp("2026-12-16T18:00:00Z")
- assert p_label(instant)=="1 PM EST" and p_label(stamp("2026-07-01T18:00:00Z"))=="2 PM EDT"
+ assert p_label(instant)=="12 PM CST" and p_label(stamp("2026-07-01T18:00:00Z"))=="1 PM CDT"
  assert set(CITIES)<=CITY_ZONE.keys()
  for city,tag in [("Chicago","CST"),("Denver","MST"),("New York","EST"),("Seattle","PST"),("Tokyo","JST"),("London","GMT"),("Sydney","AEDT")]:
   assert local_stamp(instant,city).endswith(tag)
@@ -896,7 +896,7 @@ def capture(root,air,key):
  def report(i,lines,script,src,city=None,periods=None,national=None):
   d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
- report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,ET)+" Eastern forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,ET)} Eastern weather update. ")+ " ".join(routine_detailed_words(q) for q in v)+" Check again before heading out.","National Weather Service",c,v)
+ report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,CT)+" Central forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,CT)} Central weather update. ")+ " ".join(routine_detailed_words(q) for q in v)+" Check again before heading out.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
   c=p.get(city) or next(x for x in p.values() if x["city"]!="Chicago");v=c["periods"][ind:ind+count]
   assert len(v)>=3
@@ -1105,7 +1105,7 @@ def render(root,index,out,models):
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
   dr.rectangle(box((0,640,1280,720)),fill="#081a2c")
-  fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(ET).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
+  fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(CT).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
   fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
   im.save(path)
   return path
