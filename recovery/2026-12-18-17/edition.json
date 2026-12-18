@@ -1,0 +1,3973 @@
+{
+  "editorialVersion": "condition-matched-v3",
+  "capturedAt": "2026-12-18T22:45:05+00:00",
+  "id": "swc-20261218T224505Z",
+  "slot": "2026-12-18-17",
+  "airAt": "2026-12-18T23:00:00+00:00",
+  "label": "5 PM CST",
+  "late": false,
+  "reports": [
+    {
+      "id": "ava-hart",
+      "name": "Ava Hart",
+      "voice": "af_heart",
+      "lang": "en-us",
+      "title": "Current forecast",
+      "portrait": "876ab9ff9e37092bc18f7c0ddf0e6c30c3756928",
+      "lines": [
+        "Chicago",
+        "This Afternoon: 35 F | Mostly Sunny",
+        "Tonight: 25 F | Partly Cloudy",
+        "Saturday: 40 F | Partly Sunny",
+        "NWS issued Dec 18 01:56 PM CST"
+      ],
+      "intro": "I'm Ava Hart with Stevens Weather Center.",
+      "script": "Let's start in Chicago with your five o'clock in the afternoon Central weather update. This afternoon, we'll see plenty of sunshine, and temperatures should reach about 35 degrees. Expect north northwest winds at 5 miles per hour. Tonight, we'll have a mix of clouds and clear skies, and temperatures should drop to around 25 degrees. Expect west winds at 5 miles per hour. On Saturday, we'll see some sunshine between the clouds, and temperatures should reach about 40 degrees. Expect south southwest winds at 10 to 15 miles per hour. Check again before heading out.",
+      "source": "National Weather Service",
+      "serious": false,
+      "drama": {
+        "name": "Lady Sunshine",
+        "asset": "sun",
+        "text": "Lady Sunshine has given every shadow in town a very demanding assignment.",
+        "headline": "LADY SUNSHINE TRIUMPHS",
+        "eotw": false,
+        "kind": "sun",
+        "chance": null,
+        "anchor": "This afternoon, we'll see plenty of sunshine, and temperatures should reach about 35 degrees.",
+        "dramaId": "v3:sun:4"
+      },
+      "dramas": [
+        {
+          "name": "Lady Sunshine",
+          "asset": "sun",
+          "text": "Lady Sunshine has given every shadow in town a very demanding assignment.",
+          "headline": "LADY SUNSHINE TRIUMPHS",
+          "eotw": false,
+          "kind": "sun",
+          "chance": null,
+          "anchor": "This afternoon, we'll see plenty of sunshine, and temperatures should reach about 35 degrees.",
+          "dramaId": "v3:sun:4"
+        },
+        {
+          "name": "Cold air",
+          "asset": null,
+          "text": "The couch has launched an aggressive marketing campaign on behalf of blankets.",
+          "headline": "COLD AIR TAKES THE STAGE",
+          "eotw": false,
+          "kind": "cold",
+          "chance": null,
+          "anchor": "Tonight, we'll have a mix of clouds and clear skies, and temperatures should drop to around 25 degrees.",
+          "dramaId": "v3:cold:4"
+        }
+      ]
+    },
+    {
+      "id": "grant-mercer",
+      "name": "Grant Mercer",
+      "voice": "am_michael",
+      "lang": "en-us",
+      "title": "Upcoming forecast",
+      "portrait": "0b58a6fa69b3dae718dd565dd7fd8a4003ad4fda",
+      "lines": [
+        "New York",
+        "Saturday: 41 F | Partly Sunny",
+        "Saturday Night: 32 F | Mostly Clear",
+        "Sunday: 47 F | Sunny",
+        "Sunday Night: 42 F | Partly Cloudy",
+        "NWS issued Dec 18 01:21 PM EST"
+      ],
+      "intro": "I'm Grant Mercer with Stevens Weather Center.",
+      "script": "Let's head to New York. On Saturday, we'll see some sunshine between the clouds, and temperatures should reach about 41 degrees. Expect northwest winds at 9 miles per hour. On Saturday Night, the skies should be mostly clear, and temperatures should drop to around 32 degrees. Expect northwest winds at 6 to 9 miles per hour. On Sunday, the sun will be out, and temperatures should reach about 47 degrees. Expect west winds at 5 to 10 miles per hour. On Sunday Night, we'll have a mix of clouds and clear skies, and temperatures should drop to around 42 degrees. Expect southwest winds at 12 to 15 miles per hour. Check again before making plans.",
+      "source": "National Weather Service",
+      "serious": false,
+      "drama": {
+        "name": "Sun and clouds",
+        "asset": null,
+        "text": "The sky is having an identity crisis: half lighting studio, half blanket fort.",
+        "headline": "SUN AND CLOUDS SHARE THE SKY",
+        "eotw": false,
+        "kind": "mixed",
+        "chance": null,
+        "anchor": "On Saturday, we'll see some sunshine between the clouds, and temperatures should reach about 41 degrees.",
+        "dramaId": "v3:mixed:4"
+      },
+      "dramas": [
+        {
+          "name": "Sun and clouds",
+          "asset": null,
+          "text": "The sky is having an identity crisis: half lighting studio, half blanket fort.",
+          "headline": "SUN AND CLOUDS SHARE THE SKY",
+          "eotw": false,
+          "kind": "mixed",
+          "chance": null,
+          "anchor": "On Saturday, we'll see some sunshine between the clouds, and temperatures should reach about 41 degrees.",
+          "dramaId": "v3:mixed:4"
+        },
+        {
+          "name": "Cold air",
+          "asset": null,
+          "text": "The jacket has gone from optional accessory to the most persuasive item in the house.",
+          "headline": "COLD AIR TAKES THE STAGE",
+          "eotw": false,
+          "kind": "cold",
+          "chance": null,
+          "anchor": "On Saturday Night, the skies should be mostly clear, and temperatures should drop to around 32 degrees.",
+          "dramaId": "v3:cold:5"
+        }
+      ]
+    },
+    {
+      "id": "elena-frost",
+      "name": "Elena Frost",
+      "voice": "af_bella",
+      "lang": "en-us",
+      "title": "Extended outlook",
+      "portrait": "2d950417260750df95ef6b69d4b20b9202b367c4",
+      "lines": [
+        "Denver",
+        "Saturday Night: 34 F | Mostly Cloudy",
+        "Sunday: 62 F | Partly Sunny",
+        "Sunday Night: 36 F | Partly Cloudy",
+        "Monday: 62 F | Mostly Sunny",
+        "NWS issued Dec 18 11:45 AM MST"
+      ],
+      "intro": "I'm Elena Frost with Stevens Weather Center.",
+      "script": "Let's head to Denver. On Saturday Night, clouds will cover most of the sky, and temperatures should drop to around 34 degrees. Expect south southwest winds at 9 miles per hour. On Sunday, we'll see some sunshine between the clouds, and temperatures should reach about 62 degrees. Expect south southwest winds at 12 miles per hour. On Sunday Night, we'll have a mix of clouds and clear skies, and temperatures should drop to around 36 degrees. Expect south southwest winds at 9 to 15 miles per hour. On Monday, we'll see plenty of sunshine, and temperatures should reach about 62 degrees. Expect south southwest winds at 10 to 28 miles per hour. Check back as the outlook changes.",
+      "source": "National Weather Service",
+      "serious": false,
+      "drama": {
+        "name": "Cold air",
+        "asset": null,
+        "text": "The air has the personality of a refrigerator, and it is not even offering free snacks.",
+        "headline": "COLD AIR TAKES THE STAGE",
+        "eotw": false,
+        "kind": "cold",
+        "chance": null,
+        "anchor": "On Saturday Night, clouds will cover most of the sky, and temperatures should drop to around 34 degrees.",
+        "dramaId": "v3:cold:6"
+      },
+      "dramas": [
+        {
+          "name": "Cold air",
+          "asset": null,
+          "text": "The air has the personality of a refrigerator, and it is not even offering free snacks.",
+          "headline": "COLD AIR TAKES THE STAGE",
+          "eotw": false,
+          "kind": "cold",
+          "chance": null,
+          "anchor": "On Saturday Night, clouds will cover most of the sky, and temperatures should drop to around 34 degrees.",
+          "dramaId": "v3:cold:6"
+        },
+        {
+          "name": "Wind Lord",
+          "asset": "wind",
+          "text": "The trees are trying to conduct an orchestra, but the Wind Lord refuses to let anybody set the tempo.",
+          "headline": "THE WIND LORD MAKES HIS MOVE",
+          "eotw": false,
+          "kind": "wind",
+          "chance": null,
+          "anchor": "On Sunday Night, we'll have a mix of clouds and clear skies, and temperatures should drop to around 36 degrees.",
+          "dramaId": "v3:wind:4"
+        }
+      ]
+    },
+    {
+      "id": "noah-skye",
+      "name": "Noah Skye",
+      "voice": "bm_george",
+      "lang": "en-gb",
+      "title": "National weather",
+      "portrait": "c05bb358c58c04758286c40a64487ff7692dc527",
+      "lines": [
+        "Dallas: 62 F | Sunny",
+        "Seattle: 50 F | Light Rain Likely",
+        "Miami: 66 F | Chance Rain Showers",
+        "Denver: 51 F | Mostly Sunny",
+        "New York: 38 F | Mostly Cloudy",
+        "Boston: 31 F | Partly Cloudy"
+      ],
+      "intro": "I'm Noah Skye with Stevens Weather Center.",
+      "script": "Across the country, In Dallas, This afternoon, the sun will be out, and temperatures should reach about 62 degrees. In Seattle, Today, light rain is likely, and temperatures should reach about 50 degrees. In Miami, Tonight, there's a chance of rain showers, and temperatures should drop to around 66 degrees. In Denver, This afternoon, we'll see plenty of sunshine, and temperatures should reach about 51 degrees. In New York, Tonight, clouds will cover most of the sky, and temperatures should drop to around 38 degrees. In Boston, Tonight, we'll have a mix of clouds and clear skies, and temperatures should drop to around 31 degrees. Quite a contrast: Miami at 66 degrees, versus Boston at 31. These are selected cities, and local conditions will vary.",
+      "source": "National Weather Service; selected forecast points",
+      "serious": false,
+      "drama": {
+        "name": "Lady Sunshine",
+        "asset": "sun",
+        "text": "The solar panels are beside themselves with excitement; Lady Sunshine is their favorite colleague.",
+        "headline": "LADY SUNSHINE TRIUMPHS",
+        "eotw": false,
+        "kind": "sun",
+        "chance": null,
+        "anchor": "In Dallas, This afternoon, the sun will be out, and temperatures should reach about 62 degrees.",
+        "dramaId": "v3:sun:5"
+      },
+      "dramas": [
+        {
+          "name": "Lady Sunshine",
+          "asset": "sun",
+          "text": "The solar panels are beside themselves with excitement; Lady Sunshine is their favorite colleague.",
+          "headline": "LADY SUNSHINE TRIUMPHS",
+          "eotw": false,
+          "kind": "sun",
+          "chance": null,
+          "anchor": "In Dallas, This afternoon, the sun will be out, and temperatures should reach about 62 degrees.",
+          "dramaId": "v3:sun:5"
+        },
+        {
+          "name": "Mild temperatures",
+          "asset": null,
+          "text": "The thermometer has reached the stage where deciding what to wear is more complicated than the forecast.",
+          "headline": "TEMPERATURES IN THE FIFTIES",
+          "eotw": false,
+          "kind": "mild",
+          "chance": null,
+          "anchor": "In Denver, This afternoon, we'll see plenty of sunshine, and temperatures should reach about 51 degrees.",
+          "dramaId": "v3:mild:4"
+        }
+      ]
+    },
+    {
+      "id": "lila-stone",
+      "name": "Lila Stone",
+      "voice": "bf_emma",
+      "lang": "en-gb",
+      "title": "World weather",
+      "portrait": "d79d052af0fb32f4d06bf24c7f0d631ec25fd9a4",
+      "lines": [
+        "London: 47 F | Dec 18 11:00 PM GMT",
+        "Tokyo: 46 F | Dec 19 08:00 AM JST",
+        "Sydney: 69 F | Dec 19 10:00 AM AEDT"
+      ],
+      "intro": "I'm Lila Stone with Stevens Weather Center.",
+      "script": "Let's see what the forecast looks like around the world. In London, we're expecting about 47 degrees Fahrenheit around eleven o'clock in the evening local time. In Tokyo, we're expecting about 46 degrees Fahrenheit around eight o'clock in the morning local time. In Sydney, we're expecting about 69 degrees Fahrenheit around ten o'clock in the morning local time. For the latest local conditions and warnings, check your local weather service.",
+      "source": "MET Norway via SWC (CC BY 4.0)",
+      "serious": false,
+      "drama": null,
+      "dramas": []
+    },
+    {
+      "id": "tyler-gale",
+      "name": "Tyler Gale",
+      "voice": "am_fenrir",
+      "lang": "en-us",
+      "title": "Official weather alerts",
+      "portrait": "124b8fe4e5b8eabb876c30e89cc804d289f6ba6c",
+      "lines": [
+        "Storm Warning | Seguam to Adak Pacific Side from 15 to 75 NM",
+        "Until Dec 19 2:30 AM AKST",
+        "Storm Warning | Adak to Kiska Bering Side",
+        "Until Dec 19 2:30 AM AKST",
+        "Storm Warning | Adak to Kiska Pacific Side",
+        "Until Dec 19 2:30 AM AKST",
+        "Selected active alerts; full instructions at weather.gov"
+      ],
+      "intro": "I'm Tyler Gale with Stevens Weather Center.",
+      "script": "Here are some of the weather alerts we're watching across the country. A storm warning is in effect for areas including Seguam to Adak Pacific Side from 15 to 75 nautical miles. It is scheduled to expire Saturday at two thirty in the morning, Alaska Standard Time. A storm warning is in effect for areas including Adak to Kiska Bering Side. It is scheduled to expire Saturday at two thirty in the morning, Alaska Standard Time. A storm warning is in effect for areas including Adak to Kiska Pacific Side. It is scheduled to expire Saturday at two thirty in the morning, Alaska Standard Time. If you're in an affected area, check the latest instructions from your local weather office at weather dot gov. Other warnings, watches and advisories may also be in effect.",
+      "source": "National Weather Service active alerts",
+      "serious": true,
+      "drama": null,
+      "dramas": []
+    },
+    {
+      "id": "marina-cross",
+      "name": "Marina Cross",
+      "voice": "af_kore",
+      "lang": "en-us",
+      "title": "Tropical and coastal weather",
+      "portrait": "e7a47fc422563729bf8bd9f5c03bafa5d0cc1f75",
+      "lines": [
+        "NHC feed: no active storms reported",
+        "Boston coastal land forecast",
+        "Tonight: 31 F | Partly Cloudy",
+        "Saturday: 40 F | Partly Sunny",
+        "Saturday Night: 27 F | Partly Cloudy"
+      ],
+      "intro": "I'm Marina Cross with Stevens Weather Center.",
+      "script": "The National Hurricane Center is not reporting any active tropical storms in its latest update. Boston coastal land forecast. Tonight, we'll have a mix of clouds and clear skies, and temperatures should drop to around 31 degrees. The wind will be coming from the southwest at 5 to 9 miles per hour. On Saturday, we'll see some sunshine between the clouds, and temperatures should reach about 40 degrees. The wind will be coming from the west at 5 to 9 miles per hour. On Saturday Night, we'll have a mix of clouds and clear skies, and temperatures should drop to around 27 degrees. The wind will be coming from the northwest at 6 miles per hour. This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.",
+      "source": "National Hurricane Center / National Weather Service",
+      "serious": false,
+      "drama": {
+        "name": "Cold air",
+        "asset": null,
+        "text": "The warm socks would like to remind management that they are currently doing important work.",
+        "headline": "COLD AIR TAKES THE STAGE",
+        "eotw": false,
+        "kind": "cold",
+        "chance": null,
+        "anchor": "Tonight, we'll have a mix of clouds and clear skies, and temperatures should drop to around 31 degrees.",
+        "dramaId": "v3:cold:7"
+      },
+      "dramas": [
+        {
+          "name": "Cold air",
+          "asset": null,
+          "text": "The warm socks would like to remind management that they are currently doing important work.",
+          "headline": "COLD AIR TAKES THE STAGE",
+          "eotw": false,
+          "kind": "cold",
+          "chance": null,
+          "anchor": "Tonight, we'll have a mix of clouds and clear skies, and temperatures should drop to around 31 degrees.",
+          "dramaId": "v3:cold:7"
+        },
+        {
+          "name": "Sun and clouds",
+          "asset": null,
+          "text": "Lady Sunshine and the clouds are taking turns at the switch, without consulting the rest of us.",
+          "headline": "SUN AND CLOUDS SHARE THE SKY",
+          "eotw": false,
+          "kind": "mixed",
+          "chance": null,
+          "anchor": "On Saturday, we'll see some sunshine between the clouds, and temperatures should reach about 40 degrees.",
+          "dramaId": "v3:mixed:5"
+        }
+      ]
+    }
+  ],
+  "forecasts": {
+    "New York": {
+      "city": "New York",
+      "issue": "2026-12-18T18:21:19+00:00",
+      "source": "https://api.weather.gov/gridpoints/OKX/33,42/forecast",
+      "periods": [
+        {
+          "chance": 2,
+          "period": "Tonight",
+          "temp": 38,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-18T18:00:00-05:00",
+          "end": "2026-12-19T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly cloudy. Low around 38, with temperatures rising to around 41 overnight. West wind around 12 mph.",
+          "wind": "W 12 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday",
+          "temp": 41,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-19T06:00:00-05:00",
+          "end": "2026-12-19T18:00:00-05:00",
+          "day": true,
+          "detail": "Partly sunny, with a high near 41. Northwest wind around 9 mph.",
+          "wind": "NW 9 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday Night",
+          "temp": 32,
+          "conditions": "Mostly Clear",
+          "start": "2026-12-19T18:00:00-05:00",
+          "end": "2026-12-20T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly clear. Low around 32, with temperatures rising to around 35 overnight. Northwest wind 6 to 9 mph.",
+          "wind": "NW 6 to 9 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday",
+          "temp": 47,
+          "conditions": "Sunny",
+          "start": "2026-12-20T06:00:00-05:00",
+          "end": "2026-12-20T18:00:00-05:00",
+          "day": true,
+          "detail": "Sunny, with a high near 47. West wind 5 to 10 mph.",
+          "wind": "W 5 to 10 mph"
+        },
+        {
+          "chance": 1,
+          "period": "Sunday Night",
+          "temp": 42,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-20T18:00:00-05:00",
+          "end": "2026-12-21T06:00:00-05:00",
+          "day": false,
+          "detail": "Partly cloudy. Low around 42, with temperatures rising to around 45 overnight.",
+          "wind": "SW 12 to 15 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Monday",
+          "temp": 50,
+          "conditions": "Sunny",
+          "start": "2026-12-21T06:00:00-05:00",
+          "end": "2026-12-21T18:00:00-05:00",
+          "day": true,
+          "detail": "Sunny, with a high near 50.",
+          "wind": "W 10 to 14 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Monday Night",
+          "temp": 37,
+          "conditions": "Mostly Clear",
+          "start": "2026-12-21T18:00:00-05:00",
+          "end": "2026-12-22T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly clear, with a low around 37.",
+          "wind": "W 3 to 10 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Tuesday",
+          "temp": 52,
+          "conditions": "Sunny",
+          "start": "2026-12-22T06:00:00-05:00",
+          "end": "2026-12-22T18:00:00-05:00",
+          "day": true,
+          "detail": "Sunny, with a high near 52.",
+          "wind": "SE 3 to 8 mph"
+        },
+        {
+          "chance": 6,
+          "period": "Tuesday Night",
+          "temp": 46,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-22T18:00:00-05:00",
+          "end": "2026-12-23T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 46.",
+          "wind": "S 7 mph"
+        },
+        {
+          "chance": 48,
+          "period": "Wednesday",
+          "temp": 64,
+          "conditions": "Chance Light Rain",
+          "start": "2026-12-23T06:00:00-05:00",
+          "end": "2026-12-23T18:00:00-05:00",
+          "day": true,
+          "detail": "A chance of rain after 7am. Mostly cloudy, with a high near 64. Chance of precipitation is 50%.",
+          "wind": "SE 5 to 18 mph"
+        },
+        {
+          "chance": 90,
+          "period": "Wednesday Night",
+          "temp": 59,
+          "conditions": "Light Rain",
+          "start": "2026-12-23T18:00:00-05:00",
+          "end": "2026-12-24T06:00:00-05:00",
+          "day": false,
+          "detail": "Rain. Cloudy, with a low around 59. Chance of precipitation is 90%.",
+          "wind": "S 20 to 25 mph"
+        },
+        {
+          "chance": 90,
+          "period": "Thursday",
+          "temp": 68,
+          "conditions": "Light Rain",
+          "start": "2026-12-24T06:00:00-05:00",
+          "end": "2026-12-24T18:00:00-05:00",
+          "day": true,
+          "detail": "Rain. Cloudy, with a high near 68. Chance of precipitation is 90%.",
+          "wind": "S 16 to 26 mph"
+        },
+        {
+          "chance": 67,
+          "period": "Thursday Night",
+          "temp": 42,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-24T18:00:00-05:00",
+          "end": "2026-12-25T06:00:00-05:00",
+          "day": false,
+          "detail": "Rain likely. Cloudy, with a low around 42.",
+          "wind": "SW 15 mph"
+        }
+      ],
+      "comedyClear": true
+    },
+    "Dallas": {
+      "city": "Dallas",
+      "issue": "2026-12-18T22:11:45+00:00",
+      "source": "https://api.weather.gov/gridpoints/FWD/89,104/forecast",
+      "periods": [
+        {
+          "chance": 0,
+          "period": "This Afternoon",
+          "temp": 62,
+          "conditions": "Sunny",
+          "start": "2026-12-18T16:00:00-06:00",
+          "end": "2026-12-18T18:00:00-06:00",
+          "day": true,
+          "detail": "Sunny. High near 62, with temperatures falling to around 57 in the afternoon. Northwest wind around 5 mph.",
+          "wind": "NW 5 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Tonight",
+          "temp": 34,
+          "conditions": "Clear",
+          "start": "2026-12-18T18:00:00-06:00",
+          "end": "2026-12-19T06:00:00-06:00",
+          "day": false,
+          "detail": "Clear, with a low around 34. North northwest wind 0 to 5 mph.",
+          "wind": "NNW 0 to 5 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday",
+          "temp": 60,
+          "conditions": "Sunny",
+          "start": "2026-12-19T06:00:00-06:00",
+          "end": "2026-12-19T18:00:00-06:00",
+          "day": true,
+          "detail": "Sunny. High near 60, with temperatures falling to around 58 in the afternoon. South southwest wind 0 to 10 mph.",
+          "wind": "SSW 0 to 10 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday Night",
+          "temp": 41,
+          "conditions": "Clear",
+          "start": "2026-12-19T18:00:00-06:00",
+          "end": "2026-12-20T06:00:00-06:00",
+          "day": false,
+          "detail": "Clear, with a low around 41. South wind around 5 mph.",
+          "wind": "S 5 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday",
+          "temp": 68,
+          "conditions": "Sunny",
+          "start": "2026-12-20T06:00:00-06:00",
+          "end": "2026-12-20T18:00:00-06:00",
+          "day": true,
+          "detail": "Sunny. High near 68, with temperatures falling to around 65 in the afternoon. South wind 5 to 10 mph, with gusts as high as 20 mph.",
+          "wind": "S 5 to 10 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday Night",
+          "temp": 53,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-20T18:00:00-06:00",
+          "end": "2026-12-21T06:00:00-06:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 53. South wind 5 to 10 mph.",
+          "wind": "S 5 to 10 mph"
+        },
+        {
+          "chance": 1,
+          "period": "Monday",
+          "temp": 70,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-21T06:00:00-06:00",
+          "end": "2026-12-21T18:00:00-06:00",
+          "day": true,
+          "detail": "Mostly cloudy, with a high near 70. South southeast wind 5 to 15 mph, with gusts as high as 30 mph.",
+          "wind": "SSE 5 to 15 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Monday Night",
+          "temp": 58,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-21T18:00:00-06:00",
+          "end": "2026-12-22T06:00:00-06:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 58. South wind 10 to 15 mph, with gusts as high as 25 mph.",
+          "wind": "S 10 to 15 mph"
+        },
+        {
+          "chance": 66,
+          "period": "Tuesday",
+          "temp": 74,
+          "conditions": "Partly Sunny then Showers And Thunderstorms Likely",
+          "start": "2026-12-22T06:00:00-06:00",
+          "end": "2026-12-22T18:00:00-06:00",
+          "day": true,
+          "detail": "Showers and thunderstorms likely after noon. Partly sunny, with a high near 74. South wind 10 to 15 mph, with gusts as high as 30 mph. Chance of precipitation is 70%.",
+          "wind": "S 10 to 15 mph"
+        },
+        {
+          "chance": 46,
+          "period": "Tuesday Night",
+          "temp": 41,
+          "conditions": "Chance Showers And Thunderstorms then Partly Cloudy",
+          "start": "2026-12-22T18:00:00-06:00",
+          "end": "2026-12-23T06:00:00-06:00",
+          "day": false,
+          "detail": "A chance of showers and thunderstorms before midnight. Partly cloudy, with a low around 41. Chance of precipitation is 50%.",
+          "wind": "WSW 15 to 20 mph"
+        },
+        {
+          "chance": 2,
+          "period": "Wednesday",
+          "temp": 50,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-23T06:00:00-06:00",
+          "end": "2026-12-23T18:00:00-06:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 50.",
+          "wind": "NW 15 to 25 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Wednesday Night",
+          "temp": 31,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-23T18:00:00-06:00",
+          "end": "2026-12-24T06:00:00-06:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 31.",
+          "wind": "NNW 5 to 15 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Thursday",
+          "temp": 50,
+          "conditions": "Sunny",
+          "start": "2026-12-24T06:00:00-06:00",
+          "end": "2026-12-24T18:00:00-06:00",
+          "day": true,
+          "detail": "Sunny, with a high near 50.",
+          "wind": "WNW 5 to 10 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Thursday Night",
+          "temp": 32,
+          "conditions": "Clear",
+          "start": "2026-12-24T18:00:00-06:00",
+          "end": "2026-12-25T06:00:00-06:00",
+          "day": false,
+          "detail": "Clear, with a low around 32.",
+          "wind": "SW 5 mph"
+        }
+      ],
+      "comedyClear": true
+    },
+    "Denver": {
+      "city": "Denver",
+      "issue": "2026-12-18T18:45:35+00:00",
+      "source": "https://api.weather.gov/gridpoints/BOU/63,62/forecast",
+      "periods": [
+        {
+          "chance": 0,
+          "period": "This Afternoon",
+          "temp": 51,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-18T13:00:00-07:00",
+          "end": "2026-12-18T18:00:00-07:00",
+          "day": true,
+          "detail": "Mostly sunny. High near 51, with temperatures falling to around 47 in the afternoon. South southwest wind around 6 mph.",
+          "wind": "SSW 6 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Tonight",
+          "temp": 33,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-18T18:00:00-07:00",
+          "end": "2026-12-19T06:00:00-07:00",
+          "day": false,
+          "detail": "Mostly cloudy. Low around 33, with temperatures rising to around 35 overnight. Southwest wind 6 to 9 mph, with gusts as high as 16 mph.",
+          "wind": "SW 6 to 9 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday",
+          "temp": 61,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-19T06:00:00-07:00",
+          "end": "2026-12-19T18:00:00-07:00",
+          "day": true,
+          "detail": "Mostly cloudy. High near 61, with temperatures falling to around 54 in the afternoon. Southwest wind 7 to 12 mph, with gusts as high as 18 mph.",
+          "wind": "SW 7 to 12 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday Night",
+          "temp": 34,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-19T18:00:00-07:00",
+          "end": "2026-12-20T06:00:00-07:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 34. South southwest wind around 9 mph.",
+          "wind": "SSW 9 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday",
+          "temp": 62,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-20T06:00:00-07:00",
+          "end": "2026-12-20T18:00:00-07:00",
+          "day": true,
+          "detail": "Partly sunny, with a high near 62. South southwest wind around 12 mph, with gusts as high as 20 mph.",
+          "wind": "SSW 12 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday Night",
+          "temp": 36,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-20T18:00:00-07:00",
+          "end": "2026-12-21T06:00:00-07:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 36.",
+          "wind": "SSW 9 to 15 mph"
+        },
+        {
+          "chance": 4,
+          "period": "Monday",
+          "temp": 62,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-21T06:00:00-07:00",
+          "end": "2026-12-21T18:00:00-07:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 62.",
+          "wind": "SSW 10 to 28 mph"
+        },
+        {
+          "chance": 78,
+          "period": "Monday Night",
+          "temp": 25,
+          "conditions": "Light Snow",
+          "start": "2026-12-21T18:00:00-07:00",
+          "end": "2026-12-22T06:00:00-07:00",
+          "day": false,
+          "detail": "Snow after 11pm. Mostly cloudy, with a low around 25. New snow accumulation of around one inch possible.",
+          "wind": "WNW 7 to 10 mph"
+        },
+        {
+          "chance": 78,
+          "period": "Tuesday",
+          "temp": 34,
+          "conditions": "Light Snow",
+          "start": "2026-12-22T06:00:00-07:00",
+          "end": "2026-12-22T18:00:00-07:00",
+          "day": true,
+          "detail": "Snow. Mostly cloudy, with a high near 34. New snow accumulation of around one inch possible.",
+          "wind": "N 7 to 10 mph"
+        },
+        {
+          "chance": 27,
+          "period": "Tuesday Night",
+          "temp": 14,
+          "conditions": "Chance Light Snow then Mostly Cloudy",
+          "start": "2026-12-22T18:00:00-07:00",
+          "end": "2026-12-23T06:00:00-07:00",
+          "day": false,
+          "detail": "A chance of snow before 11pm. Mostly cloudy, with a low around 14.",
+          "wind": "NNW 5 to 9 mph"
+        },
+        {
+          "chance": 7,
+          "period": "Wednesday",
+          "temp": 30,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-23T06:00:00-07:00",
+          "end": "2026-12-23T18:00:00-07:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 30.",
+          "wind": "NW 5 to 9 mph"
+        },
+        {
+          "chance": 1,
+          "period": "Wednesday Night",
+          "temp": 13,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-23T18:00:00-07:00",
+          "end": "2026-12-24T06:00:00-07:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 13.",
+          "wind": "W 9 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Thursday",
+          "temp": 41,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-24T06:00:00-07:00",
+          "end": "2026-12-24T18:00:00-07:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 41.",
+          "wind": "W 6 to 10 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Thursday Night",
+          "temp": 23,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-24T18:00:00-07:00",
+          "end": "2026-12-25T06:00:00-07:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 23.",
+          "wind": "SW 8 mph"
+        }
+      ],
+      "comedyClear": true
+    },
+    "Boston": {
+      "city": "Boston",
+      "issue": "2026-12-18T21:13:46+00:00",
+      "source": "https://api.weather.gov/gridpoints/BOX/71,101/forecast",
+      "periods": [
+        {
+          "chance": 3,
+          "period": "Tonight",
+          "temp": 31,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-18T18:00:00-05:00",
+          "end": "2026-12-19T06:00:00-05:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 31. Southwest wind 5 to 9 mph.",
+          "wind": "SW 5 to 9 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday",
+          "temp": 40,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-19T06:00:00-05:00",
+          "end": "2026-12-19T18:00:00-05:00",
+          "day": true,
+          "detail": "Partly sunny, with a high near 40. West wind 5 to 9 mph.",
+          "wind": "W 5 to 9 mph"
+        },
+        {
+          "chance": 2,
+          "period": "Saturday Night",
+          "temp": 27,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-19T18:00:00-05:00",
+          "end": "2026-12-20T06:00:00-05:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 27. Northwest wind around 6 mph.",
+          "wind": "NW 6 mph"
+        },
+        {
+          "chance": 6,
+          "period": "Sunday",
+          "temp": 37,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-20T06:00:00-05:00",
+          "end": "2026-12-20T18:00:00-05:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 37. West wind around 6 mph.",
+          "wind": "W 6 mph"
+        },
+        {
+          "chance": 20,
+          "period": "Sunday Night",
+          "temp": 31,
+          "conditions": "Slight Chance Light Snow",
+          "start": "2026-12-20T18:00:00-05:00",
+          "end": "2026-12-21T06:00:00-05:00",
+          "day": false,
+          "detail": "A slight chance of snow between 11pm and 4am. Partly cloudy, with a low around 31. Southwest wind 3 to 8 mph. Chance of precipitation is 20%.",
+          "wind": "SW 3 to 8 mph"
+        },
+        {
+          "chance": 5,
+          "period": "Monday",
+          "temp": 47,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-21T06:00:00-05:00",
+          "end": "2026-12-21T18:00:00-05:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 47. West wind 9 to 13 mph, with gusts as high as 24 mph.",
+          "wind": "W 9 to 13 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Monday Night",
+          "temp": 30,
+          "conditions": "Mostly Clear",
+          "start": "2026-12-21T18:00:00-05:00",
+          "end": "2026-12-22T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly clear, with a low around 30. West wind 5 to 8 mph.",
+          "wind": "W 5 to 8 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Tuesday",
+          "temp": 46,
+          "conditions": "Sunny",
+          "start": "2026-12-22T06:00:00-05:00",
+          "end": "2026-12-22T18:00:00-05:00",
+          "day": true,
+          "detail": "Sunny, with a high near 46. Southwest wind around 5 mph.",
+          "wind": "SW 5 mph"
+        },
+        {
+          "chance": 2,
+          "period": "Tuesday Night",
+          "temp": 37,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-22T18:00:00-05:00",
+          "end": "2026-12-23T06:00:00-05:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 37. South wind around 5 mph.",
+          "wind": "S 5 mph"
+        },
+        {
+          "chance": 22,
+          "period": "Wednesday",
+          "temp": 62,
+          "conditions": "Partly Sunny then Slight Chance Light Rain",
+          "start": "2026-12-23T06:00:00-05:00",
+          "end": "2026-12-23T18:00:00-05:00",
+          "day": true,
+          "detail": "A slight chance of rain after 3pm. Partly sunny, with a high near 62. South wind 5 to 9 mph.",
+          "wind": "S 5 to 9 mph"
+        },
+        {
+          "chance": 64,
+          "period": "Wednesday Night",
+          "temp": 54,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-23T18:00:00-05:00",
+          "end": "2026-12-24T06:00:00-05:00",
+          "day": false,
+          "detail": "Rain likely. Mostly cloudy, with a low around 54. South wind 9 to 17 mph. Chance of precipitation is 60%.",
+          "wind": "S 9 to 17 mph"
+        },
+        {
+          "chance": 92,
+          "period": "Thursday",
+          "temp": 67,
+          "conditions": "Rain",
+          "start": "2026-12-24T06:00:00-05:00",
+          "end": "2026-12-24T18:00:00-05:00",
+          "day": true,
+          "detail": "Rain. Cloudy, with a high near 67. South wind 17 to 22 mph, with gusts as high as 36 mph. Chance of precipitation is 90%.",
+          "wind": "S 17 to 22 mph"
+        },
+        {
+          "chance": 78,
+          "period": "Thursday Night",
+          "temp": 44,
+          "conditions": "Rain",
+          "start": "2026-12-24T18:00:00-05:00",
+          "end": "2026-12-25T06:00:00-05:00",
+          "day": false,
+          "detail": "Rain. Cloudy, with a low around 44. South wind 10 to 16 mph, with gusts as high as 26 mph.",
+          "wind": "S 10 to 16 mph"
+        }
+      ],
+      "comedyClear": true
+    },
+    "Miami": {
+      "city": "Miami",
+      "issue": "2026-12-18T20:46:55+00:00",
+      "source": "https://api.weather.gov/gridpoints/MFL/110,50/forecast",
+      "periods": [
+        {
+          "chance": 37,
+          "period": "Tonight",
+          "temp": 66,
+          "conditions": "Chance Rain Showers",
+          "start": "2026-12-18T18:00:00-05:00",
+          "end": "2026-12-19T06:00:00-05:00",
+          "day": false,
+          "detail": "A chance of rain showers before 1am. Mostly cloudy, with a low around 66. North wind 6 to 14 mph, with gusts as high as 18 mph. Chance of precipitation is 40%. New rainfall amounts less than a tenth of an inch possible.",
+          "wind": "N 6 to 14 mph"
+        },
+        {
+          "chance": 4,
+          "period": "Saturday",
+          "temp": 73,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-19T06:00:00-05:00",
+          "end": "2026-12-19T18:00:00-05:00",
+          "day": true,
+          "detail": "Mostly cloudy. High near 73, with temperatures falling to around 68 in the afternoon. Northwest wind 13 to 17 mph, with gusts as high as 24 mph.",
+          "wind": "NW 13 to 17 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Saturday Night",
+          "temp": 59,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-19T18:00:00-05:00",
+          "end": "2026-12-20T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 59. North wind around 15 mph, with gusts as high as 20 mph.",
+          "wind": "N 15 mph"
+        },
+        {
+          "chance": 1,
+          "period": "Sunday",
+          "temp": 76,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-20T06:00:00-05:00",
+          "end": "2026-12-20T18:00:00-05:00",
+          "day": true,
+          "detail": "Partly sunny, with a high near 76. North wind around 12 mph.",
+          "wind": "N 12 mph"
+        },
+        {
+          "chance": 3,
+          "period": "Sunday Night",
+          "temp": 71,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-20T18:00:00-05:00",
+          "end": "2026-12-21T06:00:00-05:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 71. East wind around 10 mph.",
+          "wind": "E 10 mph"
+        },
+        {
+          "chance": 7,
+          "period": "Monday",
+          "temp": 78,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-21T06:00:00-05:00",
+          "end": "2026-12-21T18:00:00-05:00",
+          "day": true,
+          "detail": "Mostly cloudy, with a high near 78. East wind around 10 mph.",
+          "wind": "E 10 mph"
+        },
+        {
+          "chance": 29,
+          "period": "Monday Night",
+          "temp": 72,
+          "conditions": "Chance Rain Showers",
+          "start": "2026-12-21T18:00:00-05:00",
+          "end": "2026-12-22T06:00:00-05:00",
+          "day": false,
+          "detail": "A chance of rain showers after 7pm. Mostly cloudy, with a low around 72. East wind around 13 mph, with gusts as high as 18 mph. Chance of precipitation is 30%.",
+          "wind": "E 13 mph"
+        },
+        {
+          "chance": 41,
+          "period": "Tuesday",
+          "temp": 80,
+          "conditions": "Chance Rain Showers",
+          "start": "2026-12-22T06:00:00-05:00",
+          "end": "2026-12-22T18:00:00-05:00",
+          "day": true,
+          "detail": "A chance of rain showers. Partly sunny, with a high near 80. East wind around 16 mph, with gusts as high as 22 mph. Chance of precipitation is 40%.",
+          "wind": "E 16 mph"
+        },
+        {
+          "chance": 41,
+          "period": "Tuesday Night",
+          "temp": 76,
+          "conditions": "Chance Showers And Thunderstorms",
+          "start": "2026-12-22T18:00:00-05:00",
+          "end": "2026-12-23T06:00:00-05:00",
+          "day": false,
+          "detail": "A chance of rain showers before 7pm, then a chance of showers and thunderstorms. Mostly cloudy, with a low around 76. Chance of precipitation is 40%.",
+          "wind": "SE 14 to 18 mph"
+        },
+        {
+          "chance": 17,
+          "period": "Wednesday",
+          "temp": 83,
+          "conditions": "Slight Chance Rain Showers then Mostly Sunny",
+          "start": "2026-12-23T06:00:00-05:00",
+          "end": "2026-12-23T18:00:00-05:00",
+          "day": true,
+          "detail": "A slight chance of rain showers before 7am. Mostly sunny, with a high near 83. Chance of precipitation is 20%.",
+          "wind": "SE 15 to 18 mph"
+        },
+        {
+          "chance": 15,
+          "period": "Wednesday Night",
+          "temp": 78,
+          "conditions": "Partly Cloudy then Slight Chance Rain Showers",
+          "start": "2026-12-23T18:00:00-05:00",
+          "end": "2026-12-24T06:00:00-05:00",
+          "day": false,
+          "detail": "A slight chance of rain showers after 1am. Partly cloudy, with a low around 78. Chance of precipitation is 20%.",
+          "wind": "SE 14 to 17 mph"
+        },
+        {
+          "chance": 41,
+          "period": "Thursday",
+          "temp": 84,
+          "conditions": "Chance Rain Showers",
+          "start": "2026-12-24T06:00:00-05:00",
+          "end": "2026-12-24T18:00:00-05:00",
+          "day": true,
+          "detail": "A chance of rain showers. Mostly sunny, with a high near 84. Chance of precipitation is 40%.",
+          "wind": "S 14 to 17 mph"
+        },
+        {
+          "chance": 55,
+          "period": "Thursday Night",
+          "temp": 68,
+          "conditions": "Rain Showers Likely",
+          "start": "2026-12-24T18:00:00-05:00",
+          "end": "2026-12-25T06:00:00-05:00",
+          "day": false,
+          "detail": "Rain showers likely before 1am, then a chance of showers and thunderstorms. Partly cloudy, with a low around 68.",
+          "wind": "SW 12 to 18 mph"
+        }
+      ],
+      "comedyClear": false
+    },
+    "Chicago": {
+      "city": "Chicago",
+      "issue": "2026-12-18T19:56:11+00:00",
+      "source": "https://api.weather.gov/gridpoints/LOT/76,73/forecast",
+      "periods": [
+        {
+          "chance": 0,
+          "period": "This Afternoon",
+          "temp": 35,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-18T14:00:00-06:00",
+          "end": "2026-12-18T18:00:00-06:00",
+          "day": true,
+          "detail": "Mostly sunny. High near 35, with temperatures falling to around 31 in the afternoon. North northwest wind around 5 mph.",
+          "wind": "NNW 5 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Tonight",
+          "temp": 25,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-18T18:00:00-06:00",
+          "end": "2026-12-19T06:00:00-06:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 25. West wind around 5 mph.",
+          "wind": "W 5 mph"
+        },
+        {
+          "chance": 12,
+          "period": "Saturday",
+          "temp": 40,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-19T06:00:00-06:00",
+          "end": "2026-12-19T18:00:00-06:00",
+          "day": true,
+          "detail": "Partly sunny. High near 40, with temperatures falling to around 37 in the afternoon. South southwest wind 10 to 15 mph, with gusts as high as 35 mph.",
+          "wind": "SSW 10 to 15 mph"
+        },
+        {
+          "chance": 12,
+          "period": "Saturday Night",
+          "temp": 33,
+          "conditions": "Partly Cloudy",
+          "start": "2026-12-19T18:00:00-06:00",
+          "end": "2026-12-20T06:00:00-06:00",
+          "day": false,
+          "detail": "Partly cloudy, with a low around 33. Southwest wind 10 to 15 mph, with gusts as high as 30 mph.",
+          "wind": "SW 10 to 15 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday",
+          "temp": 43,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-20T06:00:00-06:00",
+          "end": "2026-12-20T18:00:00-06:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 43. Southwest wind 10 to 15 mph.",
+          "wind": "SW 10 to 15 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Sunday Night",
+          "temp": 32,
+          "conditions": "Mostly Clear",
+          "start": "2026-12-20T18:00:00-06:00",
+          "end": "2026-12-21T06:00:00-06:00",
+          "day": false,
+          "detail": "Mostly clear, with a low around 32.",
+          "wind": "W 5 to 10 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Monday",
+          "temp": 45,
+          "conditions": "Mostly Sunny",
+          "start": "2026-12-21T06:00:00-06:00",
+          "end": "2026-12-21T18:00:00-06:00",
+          "day": true,
+          "detail": "Mostly sunny, with a high near 45.",
+          "wind": "E 0 to 15 mph"
+        },
+        {
+          "chance": 4,
+          "period": "Monday Night",
+          "temp": 44,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-21T18:00:00-06:00",
+          "end": "2026-12-22T06:00:00-06:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 44.",
+          "wind": "S 15 mph"
+        },
+        {
+          "chance": 27,
+          "period": "Tuesday",
+          "temp": 57,
+          "conditions": "Mostly Cloudy then Chance Rain",
+          "start": "2026-12-22T06:00:00-06:00",
+          "end": "2026-12-22T18:00:00-06:00",
+          "day": true,
+          "detail": "A chance of rain after noon. Mostly cloudy, with a high near 57.",
+          "wind": "S 15 mph"
+        },
+        {
+          "chance": 88,
+          "period": "Tuesday Night",
+          "temp": 47,
+          "conditions": "Rain",
+          "start": "2026-12-22T18:00:00-06:00",
+          "end": "2026-12-23T06:00:00-06:00",
+          "day": false,
+          "detail": "Rain. Mostly cloudy, with a low around 47.",
+          "wind": "SSE 15 to 20 mph"
+        },
+        {
+          "chance": 76,
+          "period": "Wednesday",
+          "temp": 54,
+          "conditions": "Rain",
+          "start": "2026-12-23T06:00:00-06:00",
+          "end": "2026-12-23T18:00:00-06:00",
+          "day": true,
+          "detail": "Rain. Mostly cloudy, with a high near 54.",
+          "wind": "SSW 20 to 25 mph"
+        },
+        {
+          "chance": 29,
+          "period": "Wednesday Night",
+          "temp": 24,
+          "conditions": "Chance Rain And Snow then Mostly Cloudy",
+          "start": "2026-12-23T18:00:00-06:00",
+          "end": "2026-12-24T06:00:00-06:00",
+          "day": false,
+          "detail": "A chance of rain before 9pm, then a chance of rain and snow between 9pm and midnight. Mostly cloudy, with a low around 24.",
+          "wind": "WSW 20 to 25 mph"
+        },
+        {
+          "chance": 4,
+          "period": "Thursday",
+          "temp": 31,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-24T06:00:00-06:00",
+          "end": "2026-12-24T18:00:00-06:00",
+          "day": true,
+          "detail": "Partly sunny, with a high near 31.",
+          "wind": "WSW 20 to 25 mph"
+        },
+        {
+          "chance": 0,
+          "period": "Thursday Night",
+          "temp": 21,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-24T18:00:00-06:00",
+          "end": "2026-12-25T06:00:00-06:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 21.",
+          "wind": "WSW 15 to 20 mph"
+        }
+      ],
+      "comedyClear": true
+    },
+    "Seattle": {
+      "city": "Seattle",
+      "issue": "2026-12-18T18:26:08+00:00",
+      "source": "https://api.weather.gov/gridpoints/SEW/125,68/forecast",
+      "periods": [
+        {
+          "chance": 63,
+          "period": "Today",
+          "temp": 50,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-18T10:00:00-08:00",
+          "end": "2026-12-18T18:00:00-08:00",
+          "day": true,
+          "detail": "Rain likely. Mostly cloudy. High near 50, with temperatures falling to around 47 in the afternoon. South southwest wind around 14 mph, with gusts as high as 22 mph. Chance of precipitation is 60%. New rainfall amounts less than a tenth of an inch possible.",
+          "wind": "SSW 14 mph"
+        },
+        {
+          "chance": 79,
+          "period": "Tonight",
+          "temp": 41,
+          "conditions": "Light Rain",
+          "start": "2026-12-18T18:00:00-08:00",
+          "end": "2026-12-19T06:00:00-08:00",
+          "day": false,
+          "detail": "Rain. Cloudy. Low around 41, with temperatures rising to around 43 overnight. South southwest wind 6 to 14 mph, with gusts as high as 22 mph. Chance of precipitation is 80%. New rainfall amounts less than a tenth of an inch possible.",
+          "wind": "SSW 6 to 14 mph"
+        },
+        {
+          "chance": 57,
+          "period": "Saturday",
+          "temp": 44,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-19T06:00:00-08:00",
+          "end": "2026-12-19T18:00:00-08:00",
+          "day": true,
+          "detail": "Rain likely. Cloudy. High near 44, with temperatures falling to around 42 in the afternoon. South wind around 6 mph. Chance of precipitation is 60%. New rainfall amounts less than a tenth of an inch possible.",
+          "wind": "S 6 mph"
+        },
+        {
+          "chance": 69,
+          "period": "Saturday Night",
+          "temp": 37,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-19T18:00:00-08:00",
+          "end": "2026-12-20T06:00:00-08:00",
+          "day": false,
+          "detail": "Rain likely. Cloudy, with a low around 37. Southeast wind around 5 mph. Chance of precipitation is 70%. New rainfall amounts between a quarter and half of an inch possible.",
+          "wind": "SE 5 mph"
+        },
+        {
+          "chance": 74,
+          "period": "Sunday",
+          "temp": 41,
+          "conditions": "Light Rain Likely then Rain And Snow Likely",
+          "start": "2026-12-20T06:00:00-08:00",
+          "end": "2026-12-20T18:00:00-08:00",
+          "day": true,
+          "detail": "Rain likely before 1pm, then rain and snow likely between 1pm and 4pm, then rain and snow likely. Cloudy, with a high near 41. North northeast wind 5 to 9 mph. Chance of precipitation is 70%. New rainfall amounts between a half and three quarters of an inch possible.",
+          "wind": "NNE 5 to 9 mph"
+        },
+        {
+          "chance": 74,
+          "period": "Sunday Night",
+          "temp": 35,
+          "conditions": "Rain And Snow Likely",
+          "start": "2026-12-20T18:00:00-08:00",
+          "end": "2026-12-21T06:00:00-08:00",
+          "day": false,
+          "detail": "Rain and snow likely before 7pm, then rain and snow likely between 7pm and 10pm, then a chance of rain and snow between 10pm and 1am, then a chance of rain and snow. Mostly cloudy, with a low around 35. Chance of precipitation is 70%. New rainfall amounts less than a tenth of an inch possible.",
+          "wind": "SSW 5 to 8 mph"
+        },
+        {
+          "chance": 23,
+          "period": "Monday",
+          "temp": 41,
+          "conditions": "Slight Chance Rain And Snow",
+          "start": "2026-12-21T06:00:00-08:00",
+          "end": "2026-12-21T18:00:00-08:00",
+          "day": true,
+          "detail": "A slight chance of rain and snow before 4pm. Partly sunny, with a high near 41.",
+          "wind": "SSW 1 to 5 mph"
+        },
+        {
+          "chance": 11,
+          "period": "Monday Night",
+          "temp": 33,
+          "conditions": "Mostly Cloudy",
+          "start": "2026-12-21T18:00:00-08:00",
+          "end": "2026-12-22T06:00:00-08:00",
+          "day": false,
+          "detail": "Mostly cloudy, with a low around 33.",
+          "wind": "SE 2 mph"
+        },
+        {
+          "chance": 7,
+          "period": "Tuesday",
+          "temp": 40,
+          "conditions": "Partly Sunny",
+          "start": "2026-12-22T06:00:00-08:00",
+          "end": "2026-12-22T18:00:00-08:00",
+          "day": true,
+          "detail": "Partly sunny, with a high near 40.",
+          "wind": "SSE 2 mph"
+        },
+        {
+          "chance": 25,
+          "period": "Tuesday Night",
+          "temp": 33,
+          "conditions": "Mostly Cloudy then Chance Light Rain",
+          "start": "2026-12-22T18:00:00-08:00",
+          "end": "2026-12-23T06:00:00-08:00",
+          "day": false,
+          "detail": "A chance of rain after 4am. Mostly cloudy, with a low around 33.",
+          "wind": "SE 3 mph"
+        },
+        {
+          "chance": 45,
+          "period": "Wednesday",
+          "temp": 44,
+          "conditions": "Chance Rain And Snow",
+          "start": "2026-12-23T06:00:00-08:00",
+          "end": "2026-12-23T18:00:00-08:00",
+          "day": true,
+          "detail": "A chance of rain before 7am, then a chance of rain and snow. Mostly cloudy, with a high near 44.",
+          "wind": "SSE 5 mph"
+        },
+        {
+          "chance": 71,
+          "period": "Wednesday Night",
+          "temp": 40,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-23T18:00:00-08:00",
+          "end": "2026-12-24T06:00:00-08:00",
+          "day": false,
+          "detail": "Rain likely. Mostly cloudy, with a low around 40.",
+          "wind": "SSE 5 to 10 mph"
+        },
+        {
+          "chance": 74,
+          "period": "Thursday",
+          "temp": 47,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-24T06:00:00-08:00",
+          "end": "2026-12-24T18:00:00-08:00",
+          "day": true,
+          "detail": "Rain likely. Cloudy, with a high near 47.",
+          "wind": "S 12 mph"
+        },
+        {
+          "chance": 68,
+          "period": "Thursday Night",
+          "temp": 42,
+          "conditions": "Light Rain Likely",
+          "start": "2026-12-24T18:00:00-08:00",
+          "end": "2026-12-25T06:00:00-08:00",
+          "day": false,
+          "detail": "Rain likely. Mostly cloudy, with a low around 42.",
+          "wind": "S 10 mph"
+        }
+      ],
+      "comedyClear": true
+    }
+  },
+  "world": [
+    {
+      "city": "London",
+      "lat": 51.5074,
+      "lon": -0.1278,
+      "temp": 47,
+      "valid": "2026-12-18T23:00:00Z",
+      "issue": "2026-12-18T19:16:06+00:00",
+      "source": "MET Norway via SWC (CC BY 4.0)"
+    },
+    {
+      "city": "Tokyo",
+      "lat": 35.6762,
+      "lon": 139.6503,
+      "temp": 46,
+      "valid": "2026-12-18T23:00:00Z",
+      "issue": "2026-12-18T19:15:42+00:00",
+      "source": "MET Norway via SWC (CC BY 4.0)"
+    },
+    {
+      "city": "Sydney",
+      "lat": -33.8688,
+      "lon": 151.2093,
+      "temp": 69,
+      "valid": "2026-12-18T23:00:00Z",
+      "issue": "2026-12-18T19:15:58+00:00",
+      "source": "MET Norway via SWC (CC BY 4.0)"
+    }
+  ],
+  "alerts": [
+    {
+      "event": "Storm Warning",
+      "area": "Seguam to Adak Pacific Side from 15 to 75 NM",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.025.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Adak to Kiska Bering Side",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.026.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Adak to Kiska Pacific Side",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.027.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Kiska to Attu Bering Side",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.028.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Kiska to Attu Pacific Side",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.029.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Bering Sea Offshore West of 180 and East of the International Date Line",
+      "end": "2026-12-19T04:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.04ea686c6a940168aa8e0182c03e43118ac9d63d.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Southwest Highlands; Owyhee Mountains",
+      "end": "2026-12-19T04:00:00-07:00",
+      "zones": [
+        "America/Denver",
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.0e43d87f3f290634fa1a5ed9fb27c08365632821.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Jackson, AR; Woodruff, AR",
+      "end": "2026-12-18T23:45:00-06:00",
+      "zones": [
+        "America/Chicago"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.10a196bb26dde33d73196873ac264a4482b46454.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "South Washington Cascades",
+      "end": "2026-12-18T23:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.31e55eb4c2f35016e2080e1e534816cc8d983a8b.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "North Oregon Coast Range",
+      "end": "2026-12-18T23:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.31e55eb4c2f35016e2080e1e534816cc8d983a8b.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "West Columbia River Gorge of Oregon above 500 ft; Clackamas County Cascade Foothills",
+      "end": "2026-12-18T23:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.31e55eb4c2f35016e2080e1e534816cc8d983a8b.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "North Oregon Cascades; Cascades of Marion and Linn Counties",
+      "end": "2026-12-18T23:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.31e55eb4c2f35016e2080e1e534816cc8d983a8b.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Sitkinak to Castle Cape out to 15 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Castle Cape to Cape Tolstoi out to 15 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Castle Cape to Cape Tolstoi from 15 to 100 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.005.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Adak to Kiska Bering Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.026.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Adak to Kiska Pacific Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.027.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Kiska to Attu Bering Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.028.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Kiska to Attu Pacific Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.029.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Surprise Valley California; Lassen-Eastern Plumas-Eastern Sierra Counties",
+      "end": "2026-12-19T15:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3464fd00cd4f1d4e82281e0ffcba3bd0001cf608.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Greater Lake Tahoe Area; Greater Lake Tahoe Area",
+      "end": "2026-12-19T15:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3464fd00cd4f1d4e82281e0ffcba3bd0001cf608.002.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Greater Reno-Carson City-Minden Area",
+      "end": "2026-12-19T15:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3464fd00cd4f1d4e82281e0ffcba3bd0001cf608.003.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Mono",
+      "end": "2026-12-19T15:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3464fd00cd4f1d4e82281e0ffcba3bd0001cf608.004.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Mineral and Southern Lyon Counties; Western Nevada Basin and Range including Pyramid Lake",
+      "end": "2026-12-19T15:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3464fd00cd4f1d4e82281e0ffcba3bd0001cf608.005.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Freeze Warning",
+      "area": "Pointe Coupee; West Feliciana",
+      "end": "2026-12-19T00:15:00-06:00",
+      "zones": [
+        "America/Chicago"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3a9b18e63ff4d2356be6894b6fce837782e53181.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Lake, FL; Volusia, FL",
+      "end": "2026-12-18T23:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.3b8eaa230bf79ff793bbca5051a259a89a9f9bcc.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Potomac/Seeley Lake Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Southern Clearwater Mountains",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver",
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "West Glacier Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Lower Clark Fork Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Bitterroot/Sapphire Mountains",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.005.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Seminole, FL",
+      "end": "2026-12-18T23:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.45b2b8416536bca153c0df2b53c2efbe6322d3b6.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Northwest Blue Mountains",
+      "end": "2026-12-18T19:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4a2bc20798299cfc9245eb1f9e62f2aa3e67d9c1.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Upper Slopes of the Eastern Washington Cascades Crest; Lower Slopes of the Eastern Washington Cascades Crest",
+      "end": "2026-12-18T19:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4a2bc20798299cfc9245eb1f9e62f2aa3e67d9c1.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Southwest Phillips",
+      "end": "2026-12-18T20:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4c351f361a1e866c4980b845024ff4cf70622c54.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Hernando, FL; Sumter, FL",
+      "end": "2026-12-19T00:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.53d596fb1ee0883299d993eaa23768176935ed14.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Mojave Desert Slopes",
+      "end": "2026-12-18T19:45:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.546e8a3f73f4213b6c82c654d54c9317c2fdd9ca.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Absaroka/Beartooth Mountains",
+      "end": "2026-12-19T13:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.551a843f6976e796df24217c481f8d107400d889.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Crazy Mountains",
+      "end": "2026-12-19T13:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.551a843f6976e796df24217c481f8d107400d889.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Greater Lake Tahoe Area; Greater Lake Tahoe Area",
+      "end": "2026-12-19T15:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.55a1c26cd7ee879306e5f431341c3b012de5a05c.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Mono",
+      "end": "2026-12-19T15:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.55a1c26cd7ee879306e5f431341c3b012de5a05c.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Columbia, FL; Gilchrist, FL",
+      "end": "2026-12-19T10:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.61080b33b75d828e1414695afcaef9a31eb61270.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Alachua, FL; Columbia, FL",
+      "end": "2026-12-19T10:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.61080b33b75d828e1414695afcaef9a31eb61270.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Alachua, FL; Columbia, FL",
+      "end": "2026-12-19T10:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.61080b33b75d828e1414695afcaef9a31eb61270.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Alachua, FL; Union, FL",
+      "end": "2026-12-19T10:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.61080b33b75d828e1414695afcaef9a31eb61270.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Baker, FL; Nassau, FL",
+      "end": "2026-12-19T10:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.61080b33b75d828e1414695afcaef9a31eb61270.005.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Brantley, GA",
+      "end": "2026-12-19T08:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.76d048557fb3470f8324883d91c7f23d25b321c3.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "DeSoto, FL",
+      "end": "2026-12-19T00:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.806c630030a45b994ce85c9ed29cfa3001baa418.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Sitkinak to Castle Cape out to 15 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Castle Cape to Cape Tolstoi out to 15 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Castle Cape to Cape Tolstoi from 15 to 100 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.005.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Adak to Kiska Bering Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.026.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Adak to Kiska Pacific Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.027.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Kiska to Attu Bering Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.028.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Storm Warning",
+      "area": "Kiska to Attu Pacific Side",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.029.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Absaroka Mountains",
+      "end": "2026-12-19T07:30:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8af4d62e15a981662691d5c30c7afc4fded53fad.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Brevard, FL",
+      "end": "2026-12-18T23:15:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8d38a1487e31f0449d9a52a673ead757a513ffdb.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Dixie, FL; Taylor, FL",
+      "end": "2026-12-19T02:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.9af9fe13616f9e8a5d4642c5082d626fa1583b49.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Lake, FL; Volusia, FL",
+      "end": "2026-12-18T23:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a8209a350e765d815c5f4a60dc27f1a272af0b0c.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Eastern Shasta County Mountains and Southern Cascades Above 3000 ft; Burney Basin",
+      "end": "2026-12-19T16:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.add244fd850ea70fffb2a13f0b0fe1e4fd0dccf7.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Judith Basin County and Judith Gap",
+      "end": "2026-12-18T17:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b272350fa3bb7e4a2c1135f9865c59aab3e2f64a.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "East Glacier Park Region; Northern High Plains",
+      "end": "2026-12-18T17:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b272350fa3bb7e4a2c1135f9865c59aab3e2f64a.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Eastern Glacier, Western Toole, and Central Pondera",
+      "end": "2026-12-18T17:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b272350fa3bb7e4a2c1135f9865c59aab3e2f64a.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Cascade County below 5000ft",
+      "end": "2026-12-18T17:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b272350fa3bb7e4a2c1135f9865c59aab3e2f64a.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Cascades of Whatcom and Skagit Counties; Cascades of Snohomish and Northern King Counties",
+      "end": "2026-12-18T18:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b3680d81b302e56fb9b6eeacc4a272db75fa9dad.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Northern Panhandle; Central Panhandle Mountains",
+      "end": "2026-12-19T07:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b5b275cd7dd77806b93a1a158d018a77747fd8e1.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Central Chelan County; Western Chelan County",
+      "end": "2026-12-19T07:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b5b275cd7dd77806b93a1a158d018a77747fd8e1.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Central Laramie Range and Southwest Platte County; North Snowy Range Foothills",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b7d9bacdea009aded0aa7ddfc8d4963a6a30569c.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "South Laramie Range; South Laramie Range Foothills",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b7d9bacdea009aded0aa7ddfc8d4963a6a30569c.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Central Laramie County",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b7d9bacdea009aded0aa7ddfc8d4963a6a30569c.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Berkeley, SC; Georgetown, SC",
+      "end": "2026-12-19T10:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c632311695da843b143c2fae7bdb65ecdf4480b7.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Mason, WA",
+      "end": "2026-12-18T20:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c6fdda80fbb950e1039fed7459fdb3ff1a43858e.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Northeast Siskiyou and Northwest Modoc Counties; Modoc County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c88894e09895a6fbfd0d748d265381d901c9334e.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "South Central Oregon Coast; Curry County Coast",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c88894e09895a6fbfd0d748d265381d901c9334e.002.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "High Wind Warning",
+      "area": "Central Siskiyou County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c88894e09895a6fbfd0d748d265381d901c9334e.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Pasco, FL",
+      "end": "2026-12-19T00:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.e2deecc48c027095c2e2f0622880aa77c6d35cb7.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "Seminole, FL",
+      "end": "2026-12-18T23:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.e3e1862c7598893e41b8c2c76ed5a5cc87eef150.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Flood Warning",
+      "area": "DeSoto, FL",
+      "end": "2026-12-19T00:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.ed0901465bfdc7325dc809e6e6180a15b6d15d08.001.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Western Siskiyou County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f3e11f6309b399050883c629822c45c0176104a7.002.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Central Siskiyou County; South Central Siskiyou County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f3e11f6309b399050883c629822c45c0176104a7.003.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Central Douglas County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f3e11f6309b399050883c629822c45c0176104a7.004.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Eastern Curry County and Josephine County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f3e11f6309b399050883c629822c45c0176104a7.005.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Eastern Douglas County Foothills; South Central Oregon Cascades",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f3e11f6309b399050883c629822c45c0176104a7.006.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Jackson County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f3e11f6309b399050883c629822c45c0176104a7.007.1",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Warning",
+      "area": "Yosemite NP outside of the valley; Upper San Joaquin River",
+      "end": "2026-12-18T20:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f75b8d7a1e9f2b16a1da79503e59d24e9f6da766.001.2",
+      "priority": [
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Upper Hood River Valley",
+      "end": "2026-12-18T23:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.31e55eb4c2f35016e2080e1e534816cc8d983a8b.005.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Central Oregon Coast Range",
+      "end": "2026-12-18T23:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.31e55eb4c2f35016e2080e1e534816cc8d983a8b.006.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Kootenai/Cabinet Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.007.2",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Flathead/Mission Valleys",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.009.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Kittitas Valley; Yakima Valley",
+      "end": "2026-12-18T19:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4a2bc20798299cfc9245eb1f9e62f2aa3e67d9c1.004.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Simcoe Highlands",
+      "end": "2026-12-18T19:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4a2bc20798299cfc9245eb1f9e62f2aa3e67d9c1.005.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "East Slopes of the Oregon Cascades",
+      "end": "2026-12-18T19:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4a2bc20798299cfc9245eb1f9e62f2aa3e67d9c1.006.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Interior Del Norte",
+      "end": "2026-12-18T19:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4d07c3c522bd75d77042306a5cac76f963a77b12.001.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Northeastern Interior Humboldt",
+      "end": "2026-12-18T19:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4d07c3c522bd75d77042306a5cac76f963a77b12.002.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Southeastern Interior Humboldt",
+      "end": "2026-12-18T19:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4d07c3c522bd75d77042306a5cac76f963a77b12.003.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Southern Trinity; Northwestern and Central Trinity",
+      "end": "2026-12-18T19:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4d07c3c522bd75d77042306a5cac76f963a77b12.004.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Northeastern Trinity",
+      "end": "2026-12-18T19:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4d07c3c522bd75d77042306a5cac76f963a77b12.005.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Freeze Watch",
+      "area": "Coffee; Dale",
+      "end": "2026-12-19T13:45:00-05:00",
+      "zones": [
+        "America/New_York",
+        "America/Chicago"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.5016619fa97245c5a208023d69c34c05ee47f161.001.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Freeze Watch",
+      "area": "Suwannee; Eastern Hamilton",
+      "end": "2026-12-19T04:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.6e2ac52c9025e4b8a72eb85d0b5d208d550689c3.001.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Yukon Delta Coast; Lower Yukon River",
+      "end": "2026-12-19T07:00:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.7a142460c9b6d95d7bf011976c281721944afe6c.001.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "St Lawrence Island",
+      "end": "2026-12-19T07:00:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.7a142460c9b6d95d7bf011976c281721944afe6c.002.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Shishmaref; Bering Strait Coast",
+      "end": "2026-12-19T07:00:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.7a142460c9b6d95d7bf011976c281721944afe6c.003.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "East Glacier Park Region; Southern Rocky Mountain Front",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a4fbc76a1cc59c40e0c9be9f637b8baf462f516b.002.2",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Little Belt and Highwood Mountains",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a4fbc76a1cc59c40e0c9be9f637b8baf462f516b.004.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Upper Blackfoot and MacDonald Pass",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a4fbc76a1cc59c40e0c9be9f637b8baf462f516b.005.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "High Wind Watch",
+      "area": "Coastal Del Norte; Interior Del Norte",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a8c679a7f03bae91c617cd05830d7a3660d46570.001.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "High Wind Watch",
+      "area": "Northern Coastal Humboldt; Southwestern Humboldt",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a8c679a7f03bae91c617cd05830d7a3660d46570.002.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "Winter Storm Watch",
+      "area": "Northeast Mountains",
+      "end": "2026-12-19T07:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b5b275cd7dd77806b93a1a158d018a77747fd8e1.003.1",
+      "priority": [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Warning",
+      "area": "South Central Oregon Coast; Curry County Coast",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.0dc32e83af17871715cec812a436cfa4f5a93c96.001.2",
+      "priority": [
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "event": "High Surf Warning",
+      "area": "San Luis Obispo County Beaches; Santa Barbara County Central Coast Beaches",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.59e64cad06a33d34237c35bc9fb98558aa1f4fb1.001.1",
+      "priority": [
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "event": "High Surf Warning",
+      "area": "Niihau; Kauai Southwest",
+      "end": "2026-12-18T17:15:00-10:00",
+      "zones": [
+        "Pacific/Honolulu"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.ee6417f1cc1087ae8a9073ca47e6fb77033583ea.001.1",
+      "priority": [
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "Livingston Area; Beartooth Foothills",
+      "end": "2026-12-19T01:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.2735525de6869a449c556b812337c313e3dc125e.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Sawtooth/Stanley Basin",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.2e48b124a07d432ebf5967cbfb1e4d19f3caa848.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Potomac/Seeley Lake Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.001.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Southern Clearwater Mountains",
+      "end": "2026-12-19T11:00:00-07:00",
+      "zones": [
+        "America/Denver",
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.002.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "West Glacier Region",
+      "end": "2026-12-19T11:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.003.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Lower Clark Fork Region",
+      "end": "2026-12-19T11:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.004.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Bitterroot/Sapphire Mountains",
+      "end": "2026-12-19T11:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.005.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Butte/Blackfoot Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.006.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Kootenai/Cabinet Region",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.007.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Northern Clearwater Mountains",
+      "end": "2026-12-19T14:00:00-07:00",
+      "zones": [
+        "America/Denver",
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.418113a077456a13f5532624b99d5182bb93e769.008.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Northern Blue Mountains of Oregon",
+      "end": "2026-12-18T19:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4a2bc20798299cfc9245eb1f9e62f2aa3e67d9c1.003.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "East Bay Interior Valleys; Southern Salinas Valley/Arroyo Seco and Lake San Antonio",
+      "end": "2026-12-19T02:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4b9d7b88ccd4a55e27697ffafe8592afe6479f2b.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Cold Weather Advisory",
+      "area": "East Bay Interior Valleys; Southern Salinas Valley/Arroyo Seco and Lake San Antonio",
+      "end": "2026-12-19T02:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4b9d7b88ccd4a55e27697ffafe8592afe6479f2b.001.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "Marin Coastal Range; North Bay Interior Mountains",
+      "end": "2026-12-19T02:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4b9d7b88ccd4a55e27697ffafe8592afe6479f2b.002.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Cold Weather Advisory",
+      "area": "North Bay Interior Valleys",
+      "end": "2026-12-19T02:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4b9d7b88ccd4a55e27697ffafe8592afe6479f2b.003.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Southern Cook/North Shore",
+      "end": "2026-12-19T00:45:00-06:00",
+      "zones": [
+        "America/Chicago"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4f3cf28224704d040a5407a06b2c74d9e5e4248e.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Dense Fog Advisory",
+      "area": "Los Banos - Dos Palos; Merced - Madera - Mendota",
+      "end": "2026-12-18T19:45:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.546e8a3f73f4213b6c82c654d54c9317c2fdd9ca.002.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "Indian Wells Valley; Mojave Desert",
+      "end": "2026-12-18T19:45:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.546e8a3f73f4213b6c82c654d54c9317c2fdd9ca.003.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Lassen-Eastern Plumas-Eastern Sierra Counties",
+      "end": "2026-12-19T15:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.55a1c26cd7ee879306e5f431341c3b012de5a05c.003.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Lake Wind Advisory",
+      "area": "Lake Mohave - AZ side; Lake Mohave - NV side",
+      "end": "2026-12-18T16:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles",
+        "America/Phoenix"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.794f8fa39e910111cc97920cbe5b8e4892cfff8b.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Watch",
+      "area": "San Francisco",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.001.3",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Watch",
+      "area": "North Bay Interior Valleys; San Francisco Bay Shoreline",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.002.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Yellowstone National Park",
+      "end": "2026-12-19T07:30:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8af4d62e15a981662691d5c30c7afc4fded53fad.002.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Teton and Gros Ventre Mountains",
+      "end": "2026-12-19T07:30:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8af4d62e15a981662691d5c30c7afc4fded53fad.003.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Wind River Mountains West; Wind River Mountains East",
+      "end": "2026-12-19T07:30:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8af4d62e15a981662691d5c30c7afc4fded53fad.004.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Watch",
+      "area": "San Diego County Coastal Areas",
+      "end": "2026-12-19T02:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8c932f7a5eaec1264ecdcf6676a2339af6f87b92.001.3",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Watch",
+      "area": "Orange County Coastal",
+      "end": "2026-12-19T02:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8c932f7a5eaec1264ecdcf6676a2339af6f87b92.002.2",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Gallatin and Madison County Mountains and Centennial Mountains",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a4fbc76a1cc59c40e0c9be9f637b8baf462f516b.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "East Glacier Park Region; Southern Rocky Mountain Front",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a4fbc76a1cc59c40e0c9be9f637b8baf462f516b.002.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Northwest Beaverhead County",
+      "end": "2026-12-19T05:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.a4fbc76a1cc59c40e0c9be9f637b8baf462f516b.003.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Olympics",
+      "end": "2026-12-18T18:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b3680d81b302e56fb9b6eeacc4a272db75fa9dad.002.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Central Brooks Range",
+      "end": "2026-12-18T18:00:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b6c3bca9fb39586780af2b76bd0af05c7d007aba.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "Jackson County",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c88894e09895a6fbfd0d748d265381d901c9334e.004.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "Humboldt County; Northern Elko County",
+      "end": "2026-12-19T04:15:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.c924f9766068138ba45721ac38944708226d0239.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Wind Advisory",
+      "area": "South-Central Shasta County Including Redding Metro; Northern Sacramento Valley in Tehama County",
+      "end": "2026-12-19T16:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.d98cf65031b1298e077ff0d9a2ed05ca7979a580.001.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Winter Weather Advisory",
+      "area": "Piute Walker Basin; Tehachapi",
+      "end": "2026-12-18T20:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.f75b8d7a1e9f2b16a1da79503e59d24e9f6da766.002.1",
+      "priority": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "area": "Kuskokwim Delta and Etolin Strait out to 15 NM",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.034.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "area": "Kuskokwim Delta and Etolin Strait out to 15 NM",
+      "end": "2026-12-19T02:30:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.02e76f9148a38455f4f02e5a08b80fe211e31bd5.034.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "South Central Oregon Coast; Curry County Coast",
+      "end": "2026-12-19T04:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.0dc32e83af17871715cec812a436cfa4f5a93c96.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Flood Advisory",
+      "area": "Rio Arriba, NM",
+      "end": "2026-12-19T10:00:00-07:00",
+      "zones": [
+        "America/Denver"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.237262ff7c8ae847981cb28764ce11bb6eaaa121.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "area": "Kuskokwim Delta and Etolin Strait out to 15 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.343f26e26c6f4a6b82a4bd91389b381a3c69c4c7.034.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Clatsop County Coast; Tillamook County Coast",
+      "end": "2026-12-19T03:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.54a44b6f4e293255ab5f0fa97ebac25c791fd17c.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "San Luis Obispo County Beaches; Santa Barbara County Central Coast Beaches",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.59e64cad06a33d34237c35bc9fb98558aa1f4fb1.001.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "San Luis Obispo County Beaches; Santa Barbara County Central Coast Beaches",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.59e64cad06a33d34237c35bc9fb98558aa1f4fb1.001.3",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Ventura County Beaches",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.59e64cad06a33d34237c35bc9fb98558aa1f4fb1.002.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "Ventura County Beaches",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.59e64cad06a33d34237c35bc9fb98558aa1f4fb1.002.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "Malibu Coast; Los Angeles County Beaches",
+      "end": "2026-12-18T22:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.59e64cad06a33d34237c35bc9fb98558aa1f4fb1.003.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "area": "Sledge Island to Wales greater than 15 NM",
+      "end": "2026-12-18T18:00:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.6fc3c2ca7f3cb80eb8d2e1d03f80e18e5801d306.017.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "area": "Wales to Cape Thompson greater than 15 NM",
+      "end": "2026-12-18T18:00:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.6fc3c2ca7f3cb80eb8d2e1d03f80e18e5801d306.019.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Brisk Wind Advisory",
+      "area": "Kuskokwim Delta and Etolin Strait out to 15 NM",
+      "end": "2026-12-18T16:45:00-09:00",
+      "zones": [
+        "America/Anchorage"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.891c83e04535527daa8346b7ab7800cc59b7ffbb.034.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "San Francisco",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "San Francisco",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.001.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "North Bay Interior Valleys; San Francisco Bay Shoreline",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.002.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Coastal North Bay Including Point Reyes National Seashore; San Francisco Peninsula Coast",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.003.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "Coastal North Bay Including Point Reyes National Seashore; San Francisco Peninsula Coast",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.003.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Southern Monterey Bay and Big Sur Coast",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.004.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "Southern Monterey Bay and Big Sur Coast",
+      "end": "2026-12-19T05:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8abc431e4892acb261bf24fe16f6658d8c67b02c.004.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "San Diego County Coastal Areas",
+      "end": "2026-12-19T02:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8c932f7a5eaec1264ecdcf6676a2339af6f87b92.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "San Diego County Coastal Areas",
+      "end": "2026-12-19T02:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8c932f7a5eaec1264ecdcf6676a2339af6f87b92.001.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "Orange County Coastal",
+      "end": "2026-12-19T02:30:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.8c932f7a5eaec1264ecdcf6676a2339af6f87b92.002.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Kosrae",
+      "end": "2026-12-19T16:45:00+10:00",
+      "zones": [
+        "Pacific/Guam"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.b24f48ee1a13969b9867280dc566e924eb6c0812.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Coastal Del Norte; Northern Coastal Humboldt",
+      "end": "2026-12-19T00:00:00-08:00",
+      "zones": [
+        "America/Los_Angeles"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.d2a6462d4e26a31e620956492b130ed7ffd2b51e.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Coastal Flood Advisory",
+      "area": "San Juan and Vicinity; Northeast",
+      "end": "2026-12-19T01:00:00-04:00",
+      "zones": [
+        "America/Puerto_Rico"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.e86e1233ae5633b272d54064950bbbb0f3801450.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "San Juan and Vicinity; Northeast",
+      "end": "2026-12-19T01:00:00-04:00",
+      "zones": [
+        "America/Puerto_Rico"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.e86e1233ae5633b272d54064950bbbb0f3801450.001.2",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "Culebra",
+      "end": "2026-12-19T01:00:00-04:00",
+      "zones": [
+        "America/Puerto_Rico"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.e86e1233ae5633b272d54064950bbbb0f3801450.002.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "High Surf Advisory",
+      "area": "St Croix",
+      "end": "2026-12-19T01:00:00-04:00",
+      "zones": [
+        "America/Puerto_Rico"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.e86e1233ae5633b272d54064950bbbb0f3801450.003.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Flood Advisory",
+      "area": "Miami-Dade, FL",
+      "end": "2026-12-18T18:45:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.ea8384932ac554a3d35bfe7a6566c11a35d2852f.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "event": "Flood Advisory",
+      "area": "Miami-Dade, FL",
+      "end": "2026-12-18T18:00:00-05:00",
+      "zones": [
+        "America/New_York"
+      ],
+      "id": "urn:oid:2.49.0.1.840.0.4247be130706a72f1c9e92a285dc9a2032c5237e.001.1",
+      "priority": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "tropical": []
+}
