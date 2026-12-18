@@ -1,8 +1,6 @@
 name: Reconcile already public December 17 Roku archive
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/roku-restore-20261216.yml']
+  # Historical one-off reconciliation: do not replay on source maintenance.
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,7 +26,7 @@ jobs:
           catalog=P("approved-media.json")
           rows=json.loads(catalog.read_text())
           live=json.loads(P("live-approved-media.json").read_text())
-          ET=ZoneInfo("America/New_York")
+          CT=ZoneInfo("America/Chicago")
           for slot,filename,sha,at in [["2026-12-17-00","swc-20261217T054505Z.mp4","a15003af8a0d6b37433ae7b2a9462d6bbda6b7410ba712ddbae905ac3e837aaa","2026-12-17T06:00:00Z"]]:
               match=[r for r in live if r["slot"]==slot]
               assert len(match)==1
@@ -37,7 +35,7 @@ jobs:
               assert a['sha256']==sha and a['filename']==filename==a['id']+'.mp4'
               assert a["mediaPath"]=="live-media/"+filename and a["airAt"]==at
               assert 300<=float(a["duration"])<=420
-              fmt=lambda s:dt.datetime.fromisoformat(s.replace('Z','+00:00')).astimezone(ET)
+              fmt=lambda s:dt.datetime.fromisoformat(s.replace('Z','+00:00')).astimezone(CT)
               air,cap=fmt(at),fmt(a["recordedAt"])
               assert 0<(air-cap).total_seconds()<3600
               assert 0<(dt.datetime.now(dt.timezone.utc)-cap).total_seconds()<86400

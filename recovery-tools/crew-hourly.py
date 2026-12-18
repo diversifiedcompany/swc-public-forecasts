@@ -104,6 +104,7 @@ def warning_expiry(row):
   parts.append(t.strftime("%A")+" at "+spoken_time(t,t.tzinfo)+", "+name)
  return ", or ".join(parts)
 def p_label(air):return air.astimezone(CT).strftime("%I %p %Z").lstrip("0")
+def station_daypart(air):return ("overnight","morning","afternoon","evening")[air.astimezone(CT).hour//6]
 def target(t):
  # UTC arithmetic distinguishes repeated hours at the fall daylight-saving transition.
  air=t.astimezone(U).replace(minute=0,second=0,microsecond=0)+dt.timedelta(hours=1)
@@ -190,6 +191,12 @@ def check_plan():
   assert target(dt.datetime(2026,11,1,5,20,tzinfo=U))[1]=="2026-11-01-01"
   assert target(dt.datetime(2026,11,1,6,20,tzinfo=U))[1]=="2026-11-01-01-fold1"
   assert target(dt.datetime(2026,3,8,7,20,tzinfo=U))[1]=="2026-03-08-03"
+ assert p_label(stamp("2026-12-18T13:00:00Z"))=="7 AM CST"
+ assert p_label(stamp("2026-07-01T12:00:00Z"))=="7 AM CDT"
+ assert station_daypart(stamp("2026-12-18T11:00:00Z"))=="overnight"
+ assert station_daypart(stamp("2026-12-18T12:00:00Z"))=="morning"
+ assert station_daypart(stamp("2026-07-01T22:00:00Z"))=="afternoon"
+ assert station_daypart(stamp("2026-07-01T23:00:00Z"))=="evening"
  assert spoken_time(dt.datetime(2026,12,12,10,0,tzinfo=U))=="four o'clock in the morning"
  assert spoken_time(dt.datetime(2026,12,12,9,5,tzinfo=U))=="three oh five in the morning"
  assert spoken_time(dt.datetime(2026,12,12,9,45,tzinfo=U))=="three forty five in the morning"
@@ -991,7 +998,7 @@ def render(root,index,out,models):
  cap.release();assert n>=30 and changes>=max(12,n//8),"Actual presenter animation failed"
  # Use the same four Eastern dayparts as the broadcast. Offset each desk.
  t=np.arange(len(audio))/rate;bed=np.zeros_like(audio)
- part=("overnight","morning","afternoon","evening")[stamp(j["airAt"]).astimezone(ET).hour//6]
+ part=station_daypart(stamp(j["airAt"]))
  if not d["serious"]:
   theme=pl.Path(__file__).parent/"music"/(part+".opus")
   raw_bed=sp.check_output(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(theme),"-ar",str(rate),"-ac","1","-f","f32le","-"],timeout=20)
