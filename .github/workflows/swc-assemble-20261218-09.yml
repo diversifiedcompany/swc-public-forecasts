@@ -1,0 +1,105 @@
+name: SWC verified 9 AM assembly from existing seven cameras
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/swc-assemble-20261218-09.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: swc-assemble-20261218-09
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.repository == 'diversifiedcompany/swc-public-forecasts' && contains(github.event.head_commit.message, '[swc-assemble-09-1218]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /recovery/2026-12-18-09/
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50316193561
+          name: captured-official-weather
+          path: ${{ runner.temp }}/edition
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50316193561
+          path: ${{ runner.temp }}/desks
+      - name: Verify all seven desks and hazard freshness, then assemble
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            echo "Installing missing signed Ubuntu media tools"
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            sudo timeout --kill-after=10s 70s apt-get "${apt_options[@]}" update -qq
+            sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          slot="2026-12-18-09"
+          test ! -e "recovery/$slot"
+          mkdir -p recovery
+          python3 -u recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "recovery/$slot"
+          git config user.name 'SWC hourly production'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "recovery/$slot"
+          git commit -m "Stage verified seven-presenter hourly forecast $slot"
+          git fetch origin main
+          if git cat-file -e "origin/main:recovery/$slot" 2>/dev/null; then
+            echo "Another completed edition already exists; no overwrite"; exit 1
+          fi
+          git rebase origin/main
+          git push origin HEAD:main
+  independent-live-admission:
+    needs: assemble
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /recovery/2026-12-18-09/
+            /live-media/
+            /live-approved-media.json
+            /approved-media.json
+      - name: Validate current exact weather and media, independent of YouTube and Roku catalog
+        env:
+          SLOT: 2026-12-18-09
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            echo "Installing missing signed Ubuntu media tools"
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            sudo timeout --kill-after=10s 70s apt-get "${apt_options[@]}" update -qq
+            sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          python3 recovery-tools/live-approve.py test
+          python3 -u recovery-tools/live-approve.py approve . "$SLOT"
+          git add live-approved-media.json live-media/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'SWC independent live admission'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Approve independently verified live/website media $SLOT"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main

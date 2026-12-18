@@ -315,6 +315,7 @@ jobs:
           command -v ffmpeg
           command -v ffprobe
           slot="${{ needs.plan.outputs.slot }}"
+          mkdir -p recovery
           python3 -u recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "recovery/$slot"
           git config user.name 'SWC hourly production'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
