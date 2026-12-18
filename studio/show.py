@@ -1,6 +1,9 @@
-import numpy as np, subprocess as sp, json, math, functools, textwrap,sys
+from captions import current
+import numpy as np, subprocess as sp, json, math, functools,sys
 from PIL import Image,ImageDraw,ImageFont
 lens=json.load(open('lens'));episode=json.load(open('episode.json'));lines=episode['lines'];import os;total=int(os.environ['TOTAL'])
+cues=json.load(open("captions.json"))
+assert len(cues)==len(lines)==len(lens)
 starts=np.cumsum([0]+lens)
 W,H=1920,1080
 def hd(*coords):return tuple(round(1.5*v) for v in coords)
@@ -37,7 +40,7 @@ def graphic(i,t):
   box(616,y-18,5,36,mint if j==k else '#426386')
   txt(648,y,'0'+str(j+1),22,gold if j==k else blue)
   txt(705,y,a,24,white if j==k else blue)
-def render(f,i,pic,frac):
+def render(f,i,pic,offset):
  global im,d
  t=f/25;im=bg.copy();d=ImageDraw.Draw(im)
  for j in range(48):
@@ -64,11 +67,8 @@ def render(f,i,pic,frac):
     h=4+int(abs(math.sin(t*9+j*.68))*18);box(x+w-66+5*j,523-h//2,3,h,mint)
  if not dual:graphic(i,t)
  box(0,575,1280,145,'#07152c')
- words=lines[i].split()
- chunks=textwrap.wrap(lines[i],width=64)
- groups=[chunks[k:k+2] for k in range(0,len(chunks),2)]
- idx=min(len(groups)-1,int(frac*len(groups)))
- for j,s in enumerate(groups[idx]):txt(640,638+40*j-20*(len(groups[idx])-1),s,30,white,1,'mm')
+ rows=current(cues[i],offset)
+ for j,s in enumerate(rows):txt(640,638+40*j-20*(len(rows)-1),s,30,white,1,'mm')
  box(0,712,int(1280*f/total)+1,8,mint)
  return im
 def frames(n):
@@ -90,5 +90,5 @@ if __name__=='__main__':
     a=(int(np.searchsorted(starts,prev,'right'))-1)%2
     pic=next(clips[a],pics[a])
    a=1-i%2;pics[a]=listen[a][(f+30*a)%len(listen[a])]
-   im=render(f,i,pic,(k-starts[i])/lens[i])
+   im=render(f,i,pic,z-starts[i])
   sys.stdout.buffer.write(im.tobytes())

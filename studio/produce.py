@@ -17,14 +17,14 @@ def speak(e):
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
  root=Path(os.environ['MODELS'])
  engine=Kokoro(str(root/'kokoro-v1.0.onnx'),str(root/'voices-v1.0.bin'))
- waves=[]
+ from captions import voice_turn
+ waves=[];cues=[]
  for i,line in enumerate(e['lines']):
-  w,sr=engine.create(line,voice=['af_heart','af_sarah'][i%2],speed=1.0,lang='en-us')
-  assert sr==24000 and np.isfinite(w).all() and max(abs(w))>.02
-  a=np.flatnonzero(abs(w)>.005)
-  w=w[max(0,a[0]-1440):a[-1]+3000]
-  assert .25<len(w)/sr<25
-  waves.append(np.pad(w,(0,(-len(w))%960+3840)))
+  def synth(phrase):
+   return engine.create(phrase,voice=['af_heart','af_sarah'][i%2],speed=1.0,lang='en-us')
+  wave,timing=voice_turn(line,synth)
+  waves.append(wave);cues.append(timing)
+ Path('captions.json').write_text(json.dumps(cues))
  lengths=[len(w)//960 for w in waves]
  print('Voice seconds',sum(lengths)/25,flush=True)
  assert 100<=sum(lengths)/25<=207
