@@ -34,6 +34,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /fresh-recovery/*/*.json
+            /approved-media.json
+            /live-approved-media.json
       - run: |
           python3 recovery-tools/fresh_trigger.py -v
           python3 -m py_compile recovery-tools/fresh_trigger.py recovery-tools/crew-hourly.py recovery-tools/live-approve.py
@@ -86,6 +92,12 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /fresh-recovery/*/*.json
+            /approved-media.json
+            /live-approved-media.json
       # The failed producer's artifact is read strictly as JSON, never executed.
       - uses: actions/download-artifact@v4
         if: github.event_name == 'workflow_run'
@@ -173,6 +185,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /fresh-recovery/*/*.json
+            /approved-media.json
+            /live-approved-media.json
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -251,6 +269,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /fresh-recovery/*/*.json
+            /approved-media.json
+            /live-approved-media.json
       - uses: actions/download-artifact@v4
         with:
           name: captured-official-weather
@@ -324,6 +348,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /fresh-recovery/${{ needs.plan.outputs.slot }}/
+            /recovery/${{ needs.plan.outputs.slot }}/
+            /approved-media.json
+            /live-approved-media.json
+            /live-media/
       - uses: actions/download-artifact@v4
         with:
           name: captured-official-weather
