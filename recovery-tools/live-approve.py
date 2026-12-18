@@ -76,7 +76,16 @@ def approve(root,key):
     manifest=root/"live-approved-media.json";old=json.loads(manifest.read_text()) if manifest.exists() else []
     if m.recovery_mode():
         need(j.get("late") is True,"Expected fresh replacement")
-        need(not any(x["slot"]==key for x in old),"Live edition already approved")
+        originals=[x for x in old if x["slot"]==key]
+        if originals:
+            import fresh_trigger as trigger
+            marker_path=root/trigger.RECOVERY_MARKER
+            need(len(originals)==1 and marker_path.is_file(),"Live edition already approved without exact rejected-original authorization")
+            marker=json.loads(marker_path.read_text())
+            need(trigger.replacement_marker(marker,originals[0],air,t,admission=True),"Stale or mismatched rejected-original authorization")
+        need(not (root/"recovery"/key/"youtube-receipt.json").exists(),"Exact slot already has a public receipt")
+        # Keep the original live row and bytes unchanged. Fresh approval is
+        # independently bound to new capture, weather, seven desks and media.
         # Keep independently approved late media in its immutable candidate
         # directory. The legacy Roku catalog requires public provider readback
         # and has a separate capacity ceiling; never bypass it for TV recovery.
