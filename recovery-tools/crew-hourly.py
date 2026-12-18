@@ -816,6 +816,7 @@ def validate_snow_text(text,context=False):
  if (context or _SNOW_NAME.search(text)) and _SNOW_WRONG.search(text):
   raise ValueError("Snow Devil editorial identity violation: "+text)
 def validate_snow_edition(edition):
+ validate_weather_edition(edition)
  for report in edition["reports"]:
   for field in ("intro","script","title"):
    if report.get(field):validate_snow_text(report[field])
@@ -935,6 +936,38 @@ def finalize_eotw_narration(reports,air):
         if report.get("dramas"):
             report["drama"]=report["dramas"][0]
 
+def validate_weather_edition(edition):
+    """Re-derive every joke and its exact forecast anchor before render/admission."""
+    if not edition.get("airAt"):
+        return
+    air=stamp(edition["airAt"])
+    if air < dt.datetime(2026,12,18,22,tzinfo=U):
+        return  # Immutable historical captures retain their original evidence.
+    if edition.get("editorialVersion")!="condition-matched-v3":
+        raise ValueError("Obsolete forecast comedy deck: fresh capture required")
+    p=edition["forecasts"]
+    chosen=[p[x] for x in ("Dallas","Seattle","Miami","Denver","New York","Boston") if x in p]
+    expected=[]
+    city=p["Chicago"]
+    expected.append(dict(dramas=editorial_dramas(0,air,city,city["periods"][:3])))
+    for i,name,offset,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
+        city=p.get(name) or next(x for x in p.values() if x["city"]!="Chicago")
+        expected.append(dict(dramas=editorial_dramas(i,air,city,city["periods"][offset:offset+count])))
+    expected.append(dict(dramas=editorial_dramas(3,air,national=chosen)))
+    expected.extend([dict(dramas=[]),dict(dramas=[])])
+    city=p["Boston"]
+    expected.append(dict(dramas=editorial_dramas(6,air,city if not edition["tropical"] else None,city["periods"][:3])))
+    finalize_eotw_narration(expected,air)
+    if len(edition["reports"])!=len(expected):
+        raise ValueError("Incomplete forecast desks")
+    for actual,wanted in zip(edition["reports"],expected):
+        bits=wanted["dramas"]
+        if actual.get("dramas",[])!=bits or actual.get("drama")!=(bits[0] if bits else None):
+            raise ValueError("Editorial cue does not match verified forecast period: "+actual["id"])
+        for bit in bits:
+            if bit["anchor"] not in actual["script"]:
+                raise ValueError("Commentary anchor absent from narration")
+
 def test_drama_deck(air):
     lines=[line for bank in DRAMA.values() for line in bank]
     assert len(lines)>=204 and len(set(lines))==len(lines)
@@ -997,7 +1030,7 @@ def capture(root,air,key):
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  finalize_eotw_narration(data,air)
- j=dict(capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
+ j=dict(editorialVersion="condition-matched-v3",capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
  validate_snow_edition(j)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
