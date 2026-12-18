@@ -1,4 +1,4 @@
-name: SWC original-series first episode batch
+name: SWC original series production
 on:
   push:
     branches: [series-studio]
@@ -66,6 +66,13 @@ jobs:
         with:
           name: verified-swc-series-first-batch
           path: series-output
+      - name: Install the independent media decoder
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
       - name: Independently validate receipt and commit immutable media
         run: |
           set -euo pipefail
