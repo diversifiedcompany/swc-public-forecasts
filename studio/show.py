@@ -1,28 +1,32 @@
-import numpy as np, subprocess as sp, json, math, functools, textwrap,sys
+from captions import current
+import numpy as np, subprocess as sp, json, math, functools,sys
 from PIL import Image,ImageDraw,ImageFont
 lens=json.load(open('lens'));episode=json.load(open('episode.json'));lines=episode['lines'];import os;total=int(os.environ['TOTAL'])
+cues=json.load(open("captions.json"))
+assert len(cues)==len(lines)==len(lens)
 starts=np.cumsum([0]+lens)
-W,H=1280,720
+W,H=1920,1080
+def hd(*coords):return tuple(round(1.5*v) for v in coords)
 mint='#5ef3de';white='#f6fbff';gold='#ffbe68';blue='#90bce9';navy='#071733'
 @functools.lru_cache(None)
 def font(n,b):
- return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/'+['DejaVuSans','DejaVuSans-Bold','DejaVuSans-Bold'][b]+'.ttf',int(n*(.82 if b==2 else .91)))
+ return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/'+['DejaVuSans','DejaVuSans-Bold','DejaVuSans-Bold'][b]+'.ttf',int(1.5*n*(.82 if b==2 else .91)))
 def txt(x,y,s,n,c=white,b=1,a='lm'):
  width={118:345,630:350,76:850,615:590,616:590,640:1190}.get(x,1090)
- while font(n,b).getlength(s)>width:n-=1
- d.text((x,y),s,font=font(n,b),fill=c,anchor=a)
+ while font(n,b).getlength(s)>width*1.5:n-=1
+ d.text(hd(x,y),s,font=font(n,b),fill=c,anchor=a)
 def box(x,y,w,h,c):
- d.rectangle((x,y,x+w-1,y+h-1),fill=c)
+ d.rectangle(hd(x,y,x+w-1,y+h-1),fill=c)
 def snow(x,y,r,c,phase=0):
  for k in range(6):
   a=k*math.pi/3+phase;u=math.cos(a)*r;v=math.sin(a)*r
-  d.line((x,y,x+u,y+v),c,max(1,int(r*.07)))
-  for j in (-1,1):d.line((x+u*.52,y+v*.52,x+u*.78-v*.23*j,y+v*.78+u*.23*j),c,max(1,int(r*.06)))
-y,x=np.mgrid[:H,:W];g=np.exp(-((x-700)/650)**2-((y-280)/340)**2)
+  d.line(hd(x,y,x+u,y+v),c,max(1,int(r*.07)))
+  for j in (-1,1):d.line(hd(x+u*.52,y+v*.52,x+u*.78-v*.23*j,y+v*.78+u*.23*j),c,max(1,int(r*.06)))
+y,x=np.mgrid[:H,:W];g=np.exp(-((x-1050)/975)**2-((y-420)/510)**2)
 bg=Image.fromarray(np.uint8(np.stack([5+10*g,16+42*g,39+73*g],axis=2)))
 d=ImageDraw.Draw(bg)
-for k in range(8):d.arc((470-39*k,130-k*35,1420+39*k,970+k*35),160,350,fill='#18436a',width=1)
-mark=Image.open('mark.png').convert('RGB').resize((64,64))
+for k in range(8):d.arc(hd(470-39*k,130-k*35,1420+39*k,970+k*35),160,350,fill='#18436a',width=1)
+mark=Image.open('mark.png').convert('RGB').resize((96,96))
 pics=[Image.open(n+'.jpeg') for n in ('ava-hart','elena-frost')]
 names=['Ava Hart','Elena Frost']
 def graphic(i,t):
@@ -36,17 +40,17 @@ def graphic(i,t):
   box(616,y-18,5,36,mint if j==k else '#426386')
   txt(648,y,'0'+str(j+1),22,gold if j==k else blue)
   txt(705,y,a,24,white if j==k else blue)
-def render(f,i,pic,frac):
+def render(f,i,pic,offset):
  global im,d
  t=f/25;im=bg.copy();d=ImageDraw.Draw(im)
  for j in range(48):
   x=(j*397+int(14*math.sin(t+j)))%1280;y=int((j*71+t*(12+j%16))%710)
-  d.ellipse((x,y,x+2,y+2),'#719abe')
- box(0,0,1280,86,navy);im.paste(mark,(39,11))
+  d.ellipse(hd(x,y,x+2,y+2),'#719abe')
+ box(0,0,1280,86,navy);im.paste(mark,hd(39,11))
  txt(118,43,'STEVENS WEATHER CENTER',26,white,2);txt(630,43,'WEATHER  /  UNFILTERED',24,mint,2,'mm')
  if i<0:
-  for j in range(4):d.ellipse((884+j*32,202+j*32,1160-j*32,478-j*32),outline=mint,width=3)
-  ang=t*1.5;d.line((1022,340,1022+138*math.cos(ang),340+138*math.sin(ang)),gold,5)
+  for j in range(4):d.ellipse(hd(884+j*32,202+j*32,1160-j*32,478-j*32),outline=mint,width=3)
+  ang=t*1.5;d.line(hd(1022,340,1022+138*math.cos(ang),340+138*math.sin(ang)),gold,5)
   txt(73,180,'AVA HART    +    ELENA FROST',28,mint)
   txt(70,278,'WEATHER',108,white,2);txt(70,392,'UNFILTERED',122,white,2)
   txt(76,507,episode['topic'],42,gold)
@@ -55,7 +59,7 @@ def render(f,i,pic,frac):
  dual=i<4 or i>=len(lines)-4 or i%5 in (1,2)
  for a in ([0,1] if dual else [i%2]):
   x=68+629*a if dual else 57;w=511;h=431
-  im.paste((pic if a==i%2 else pics[a]).resize((w,h),Image.Resampling.BICUBIC),(x,110))
+  im.paste((pic if a==i%2 else pics[a]).resize(hd(w,h),Image.Resampling.BICUBIC),hd(x,110))
   box(x,499,w,50,navy);box(x,499,6,50,mint if a==i%2 else '#48668a')
   txt(x+19,523,names[a],29)
   if a==i%2:
@@ -63,12 +67,9 @@ def render(f,i,pic,frac):
     h=4+int(abs(math.sin(t*9+j*.68))*18);box(x+w-66+5*j,523-h//2,3,h,mint)
  if not dual:graphic(i,t)
  box(0,575,1280,145,'#07152c')
- words=lines[i].split()
- chunks=textwrap.wrap(lines[i],width=64)
- groups=[chunks[k:k+2] for k in range(0,len(chunks),2)]
- idx=min(len(groups)-1,int(frac*len(groups)))
- for j,s in enumerate(groups[idx]):txt(640,638+40*j-20*(len(groups[idx])-1),s,30,white,1,'mm')
- box(0,712,int(W*f/total)+1,8,mint)
+ rows=current(cues[i],offset)
+ for j,s in enumerate(rows):txt(640,638+40*j-20*(len(rows)-1),s,30,white,1,'mm')
+ box(0,712,int(1280*f/total)+1,8,mint)
  return im
 def frames(n):
  p=sp.Popen(['ffmpeg','-v','error','-i',n+'.mp4','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
@@ -87,5 +88,5 @@ if __name__=='__main__':
     a=(int(np.searchsorted(starts,prev,'right'))-1)%2
     pic=next(clips[a],pics[a])
    a=1-i%2;pics[a]=listen[a][(f+30*a)%len(listen[a])]
-   im=render(f,i,pic,(k-starts[i])/lens[i])
+   im=render(f,i,pic,z-starts[i])
   sys.stdout.buffer.write(im.tobytes())
