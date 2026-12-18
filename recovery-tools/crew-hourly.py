@@ -987,7 +987,13 @@ def render(root,index,out,models):
   ratio=len(paced)/len(body)
   cues=[cues[0]]+[(kind,k,seconds*ratio) for kind,k,seconds in cues[1:]]
   audio=np.concatenate([intro,paced]);duration=len(audio)/rate
- speech=out/"speech.wav";sf.write(speech,intro,rate)
+ import studio_scene
+ chosen=studio_scene.camera(d['id'],production)
+ on_camera=len(intro)/rate
+ if chosen and index in (0,2) and d["lines"][0] in CITIES:
+  framing=chosen
+  on_camera=studio_scene.take(cues,12.6)
+ speech=out/"speech.wav";sf.write(speech,audio[:round(rate*on_camera)],rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
  rawvid=out/"avatar.mp4"
@@ -1129,9 +1135,26 @@ def render(root,index,out,models):
  bg=out/"plates.mp4"
  call(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i",listing,"-vf","fps=25,format=yuv420p","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast",bg])
  final=out/"segment.mp4"
- call(["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav","-filter_complex_threads","1","-filter_complex",f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{len(intro)/rate:.6f})',format=yuv420p[v]","-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
+ command=["ffmpeg","-nostdin","-v","error","-y","-i",bg,"-i",rawvid,"-i",out/"mix.wav"]
+ camera=look['framing']
+ if camera in ('desk','wall'):
+  city,lat,lon=points[0]
+  periods=j['forecasts'][city]['periods']
+  rows=periods[3:7] if index==2 else periods[:3]
+  assert all(short_line(p) in d['lines'] for p in rows)
+  wall=cairosvg.svg2png(url=str(mapfile),output_width=1000,output_height=656)
+  image=studio_scene.board(Image.open(out/'plate-000.png'),camera,d['name'],city,
+          [(p['period'],p['temp'],p['conditions']) for p in rows],wall,project(lon,lat,False))
+  path=out/'studio.png';image.save(path)
+  command.extend(['-i',path])
+  show=min(on_camera,n/25)
+  look.update(cameraSeconds=round(show,3),city=city)
+  filters=f"[0:v][3:v]overlay=0:0:enable='lt(t,{show:.6f})'[base];"+studio_scene.layout(camera,show).replace('[0:v]','[base]')
+ else:
+  filters=f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{min(on_camera,n/25):.6f})',format=yuv420p[v]"
+ call(command+["-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation="animated-intro-dynamic-weather-graphics",visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
