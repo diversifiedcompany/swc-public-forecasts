@@ -1,0 +1,45 @@
+name: SWC Santa tracker rotating presenter narration
+on:
+  push:
+    branches: [fix/swc-santa-presenter-voice-20261219]
+    paths:
+      - 'recovery-tools/santa-tracker-voices.py'
+      - '.github/workflows/swc-santa-tracker-voices.yml'
+permissions:
+  contents: write
+concurrency:
+  group: swc-santa-tracker-voices-20261219
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Render and verify original narration with existing pinned SWC voices
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/fix/swc-santa-presenter-voice-20261219
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+          python3 -m venv "$RUNNER_TEMP/santa-env"
+          "$RUNNER_TEMP/santa-env/bin/pip" install --disable-pip-version-check --timeout 30 --retries 2 kokoro-onnx==0.6.1 soundfile==0.13.1
+          mkdir -p "$RUNNER_TEMP/santa-models"
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1
+          curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$RUNNER_TEMP/santa-models/kokoro-v1.0.onnx"
+          curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$RUNNER_TEMP/santa-models/voices-v1.0.bin"
+          (cd "$RUNNER_TEMP/santa-models"; printf '%s\n' 'beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a  kokoro-v1.0.onnx' 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin' | sha256sum -c -)
+          "$RUNNER_TEMP/santa-env/bin/python" recovery-tools/santa-tracker-voices.py "$RUNNER_TEMP/santa-models" tracker-media
+          test "$(find tracker-media -name '*.opus' | wc -l)" -eq 14
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tracker-media
+          git commit -m "Prepare verified fictional Santa narration for all seven SWC presenters [skip ci]"
+          git push origin HEAD:refs/heads/fix/swc-santa-presenter-voice-20261219
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: swc-santa-tracker-voices-20261219
+          path: tracker-media/
+          if-no-files-found: error
+          retention-days: 7
