@@ -250,6 +250,12 @@ def check_plan():
  for hazardous in ("Winter Storm Warning.", "Heavy snow.", "New snow accumulation of 8 inches possible.", "Gusts to 40 mph."):
   assert not editorial_dramas(0,air,clear_city,[dict(low_snow,detail=low_snow["detail"]+" "+hazardous)])
  assert not editorial_dramas(5,air,clear_city,[low_snow])
+ # Exact December 18 11 PM Denver routine light snow forecast; no local warning.
+ one_inch=dict(low_snow,period="Monday Night",conditions="Light Snow",temp=25,wind="WNW 7 to 10 mph",chance=78,detail="Snow after 11pm. Mostly cloudy, with a low around 25. New snow accumulation of around one inch possible.")
+ assert editorial_dramas(2,air,clear_city,[one_inch])[0]["eotw"]
+ assert not editorial_dramas(2,air,dict(clear_city,comedyClear=False),[one_inch])
+ for hazardous in ("Winter Weather Advisory.", "Heavy snow.", "New snow accumulation of 3 inches possible.", "Gusts to 40 mph."):
+  assert not editorial_dramas(2,air,clear_city,[dict(one_inch,detail=one_inch["detail"]+" "+hazardous)])
  rain=dict(safe_period,conditions="Chance Light Rain",chance=50)
  assert "50% CHANCE" in editorial_dramas(0,air,clear_city,[rain])[0]["headline"]
  for cond,temp,day,kind in [("Sunny",55,True,"mild"),("Cloudy",53,True,"mild"),("Light Snow",55,True,None),("Chance Light Snow",52,True,None),("Sunny",25,True,"cold"),("Light Snow",28,True,"snow"),("Rain and Snow",32,True,None),("Clear",65,False,"night"),("Thunderstorms",55,True,None)]:
@@ -842,7 +848,7 @@ def period_kind(q):
     wind = str(q.get("wind", ""))
     # Preserve the narrowly audited ordinary low-snow case, not warnings or dangerous accumulation.
     if re.search(r"\bsnow\b|\bflurries\b", condition):
-        detail = re.sub(r"\b(?:new )?snow accumulation of less than (?:half an|a half) inch possible\b\.?|\blittle or no snow accumulation expected\b\.?", "", detail, flags=re.I)
+        detail = re.sub(r"\b(?:new )?snow accumulation of (?:less than (?:half an|a half) inch|around one inch) possible\b\.?|\blittle or no snow accumulation expected\b\.?", "", detail, flags=re.I)
     if not isinstance(temp, (int,float)) or not 15 <= temp <= 90 or not isinstance(q.get("day"),bool):
         return None
     if not re.fullmatch(r"(?:calm|(?:(?:[NSEW]{1,3}|variable) )?\d+(?: to \d+)? mph)", wind, re.I):
