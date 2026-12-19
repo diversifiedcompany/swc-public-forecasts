@@ -22,12 +22,16 @@ def day(value):
     if len(value)>=8 and value[:8].isdigit():return datetime.strptime(value[:8],"%Y%m%d").date()
     return day(datetime.fromisoformat(value.replace("Z","+00:00")))
 
-def shot(host,when,framing):
+PINS.update({k: v for k,v in {'holiday-a0': '5b85e88fc79bb44cf458fafc8089345942f7816bef0b637d7971697f3cfae9fd', 'holiday-a1': 'c2c76e90840a6e883ad0a8134ded55daefe4635b6203ed6686377cfb3c6d6139', 'holiday-b0': 'a1c8723f18a9288b203c2c72831f78a18f3d41839114e063ea8108b6d6d04322', 'holiday-b1': '9630c9d31ab6f88a2d509c02e197e0936df285cbf5a7f0fcb7ccab86220a6921'}.items()})
+def festive(when):
+    return date(2026,12,19)<=day(when)<date(2027,1,1)
+
+def shot(host,when,framing,seasonal=True):
     from PIL import Image
     d=day(when)
     group=next(k for k,v in GROUPS.items() if host in v)
     slot=(d-FIRST).days%2
-    key=group+str(slot)
+    key=("holiday-" if seasonal and festive(d) else "")+group+str(slot)
     raw=Path(__file__).with_name(key+".jpg").read_bytes()
     digest=sha256(raw).hexdigest()
     if digest!=PINS[key]:raise ValueError("SWC studio source mismatch")
@@ -40,11 +44,11 @@ def shot(host,when,framing):
     out=io.BytesIO()
     picture.save(out,format="PNG")
     data=out.getvalue()
-    return data,dict(host=host,date=d.isoformat(),outfit=host+"-studio-"+str(slot+1),
+    return data,dict(host=host,date=d.isoformat(),outfit=host+("-holiday-" if key.startswith("holiday-") else "-studio-")+str(slot+1),
         framing=framing,asset=key,sourceSha256=digest,portraitSha256=sha256(data).hexdigest(),
         selectorSha256=sha256(Path(__file__).read_bytes()).hexdigest())
 
-def animate(host,when,framing,portrait,video,render):
+def animate(host,when,framing,portrait,video,render,seasonal=True):
     """Use the neural renderer's original-aspect paste-back and check the face region."""
     import cv2,numpy as np
     from PIL import Image
@@ -52,8 +56,8 @@ def animate(host,when,framing,portrait,video,render):
         try:
             if crop in ('wall','desk'):
                 import studio_scene
-                data,record=studio_scene.shot(host,when,crop)
-            else:data,record=shot(host,when,crop)
+                data,record=studio_scene.shot(host,when,crop,seasonal=seasonal)
+            else:data,record=shot(host,when,crop,seasonal=seasonal)
             portrait.write_bytes(data)
             with Image.open(io.BytesIO(data)) as source:w,h=source.size
             video.unlink(missing_ok=True)

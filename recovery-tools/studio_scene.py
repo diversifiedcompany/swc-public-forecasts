@@ -7,6 +7,7 @@ import studio_cast
 HOSTS=("ava-hart","elena-frost")
 SETS={"desk":("anchor-desk.jpg","f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a"),
       "wall":("weather-wall.jpg","295a6e572acc01dfdd12c10ff4bccddd1e81e099447e5bce5d8f36d75004caf5")}
+HOLIDAY_SETS={'desk': ('holiday-anchor-desk.jpg', '5b4a865681cde3e1a5454e5573633f71255f563a732ec5581ccb2cb61af9adbb'), 'wall': ('holiday-weather-wall.jpg', 'ef8e898246062e4219f7f01e59f6b537f48b4e9c156ff812cbde75f24653de74')}
 def camera(host,when):
  if host not in HOSTS:return None
  if isinstance(when,str):when=datetime.fromisoformat(when.replace('Z','+00:00'))
@@ -14,11 +15,11 @@ def camera(host,when):
  # Rotate by broadcast hour and production day. All other desks keep their own graphics.
  hour=when.astimezone(studio_cast.CT).hour
  return ('desk','wall')[(HOSTS.index(host)+hour+studio_cast.day(when).toordinal())%2]
-def shot(host,when,kind):
+def shot(host,when,kind,seasonal=True):
  from PIL import Image
- _,base=studio_cast.shot(host,when,'full')
- slot={'a0':0,'a1':1}[base['asset']]
- filename,pin=SETS[kind]
+ _,base=studio_cast.shot(host,when,'full',seasonal=seasonal)
+ slot=int(base['asset'][-1])
+ filename,pin=(HOLIDAY_SETS if base['asset'].startswith('holiday-') else SETS)[kind]
  data=Path(__file__).with_name(filename).read_bytes()
  if sha256(data).hexdigest()!=pin:raise ValueError('studio source identity')
  with Image.open(BytesIO(data)) as src:
@@ -46,7 +47,7 @@ def layout(kind,seconds):
   return ("[1:v]fps=25,scale=736:736,setsar=1[host];"
         f"[0:v][host]overlay=40:180:repeatlast=0:eof_action=pass:enable='lt(t,{seconds:.6f})',format=yuv420p[v]")
  raise ValueError(kind)
-def board(image,kind,name,city,items,map_png,xy,active=None):
+def board(image,kind,name,city,items,map_png,xy,active=None,festive=False):
  """1920x1080 scene, retaining existing program header and source attribution."""
  from PIL import Image,ImageDraw,ImageFont
  im=image.copy()
@@ -60,7 +61,8 @@ def board(image,kind,name,city,items,map_png,xy,active=None):
   if n<15:raise ValueError('studio text length')
   d.text((x,y),value,font=font,fill=color,anchor='lm')
  d.rectangle((0,160,1919,958),fill='#0a2239')
- d.rectangle((0,160,1919,164),fill='#6ad1d8')
+ d.rectangle((0,160,1919,164),fill='#218a57' if festive else '#6ad1d8')
+ if festive:d.rectangle((0,160,617,164),fill='#ad2639')
  if kind=='wall':
   u,v=xy
   assert 0<=u<=1 and 0<=v<=1

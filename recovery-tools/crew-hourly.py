@@ -1175,8 +1175,18 @@ def render(root,index,out,models):
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
  torch.set_num_threads(2);torch.set_num_interop_threads(1)
  rawvid=out/"avatar.mp4"
- look=studio_cast.animate(d["id"],production,framing,portrait,rawvid,
-    lambda:Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=12))
+ def animate_presenter(seasonal):
+  return studio_cast.animate(d["id"],production,framing,portrait,rawvid,
+    lambda:Avatar(str(portrait),renderer="realtime",network_backend="onnx").speak(str(speech),str(rawvid),emotion="neutral",head_motion=.8,gestures="auto",seed=12),seasonal=seasonal)
+ seasonal=not d["serious"] and studio_cast.festive(production)
+ try:
+  look=animate_presenter(seasonal)
+ except Exception:
+  if not seasonal:raise
+  # A wardrobe or neural render failure must not suppress the hourly forecast.
+  look=animate_presenter(False)
+  look["seasonalFallback"]=True
+  print("SWC holiday wardrobe fallback to verified normal outfit",d["id"],flush=True)
  cap=cv2.VideoCapture(str(rawvid));n=changes=0;prev=None
  while True:
   ok,frame=cap.read()
@@ -1268,6 +1278,9 @@ def render(root,index,out,models):
   im.paste(logo,(device_px(22),(device_px(105)-logo.height)//2),logo)
   fit(dr,(220,22),"STEVENS WEATHER CENTER",1030,34,bold=True)
   fit(dr,(221,65),j["label"]+"  |  "+d["title"].upper(),1029,21,"#87d9ff")
+  if look.get("asset","").startswith("holiday-"):
+   dr.rectangle(box((0,105,427,109)),fill="#ad2639")
+   dr.rectangle(box((427,105,1280,109)),fill="#218a57")
   dr.rectangle(box((20,118,526,625)),fill="#1c405f",outline="#58bceb",width=5)
   if kind=="drama":
    art=bits[idx]
@@ -1313,7 +1326,7 @@ def render(root,index,out,models):
   if studio_rows is not None and elapsed<show:
    im=studio_scene.board(im,camera,d["name"],city,
        [(p["period"],p["temp"],p["conditions"]) for p in studio_rows],wall,project(lon,lat,False),
-       active=active-1 if active is not None and 1<=active<=len(studio_rows) else None)
+       active=active-1 if active is not None and 1<=active<=len(studio_rows) else None,festive=look.get('asset','').startswith('holiday-'))
   im.save(path)
   return path
  listing=out/"plates.txt";entries=[];elapsed=0
