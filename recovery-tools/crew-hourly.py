@@ -39,6 +39,20 @@ def pronunciation(text):
  # Forecast-label separators are pauses, not the spoken word 'slash'.
  return re.sub(r"\s*/\s*", ", ", text)
 CITIES={"Chicago":"41.8781,-87.6298","New York":"40.7128,-74.0060","Dallas":"32.7767,-96.7970","Seattle":"47.6062,-122.3321","Miami":"25.7617,-80.1918","Denver":"39.7392,-104.9903","Boston":"42.3601,-71.0589"}
+# Hourly rotation uses named NWS forecast points, not resort snow-depth reports.
+SKI_POINTS={"Vail Pass, Colorado":"39.5175,-106.2095","Alta, Utah":"40.5996,-111.6222","Mount Bachelor, Oregon":"43.9907,-121.6868","Teton Mountains near Wilson, Wyoming":"43.4973,-110.9549","Tahoe City, California":"39.1387,-120.1575","Killington area, Vermont":"43.67415,-72.81007"}
+def ski_selection(air):
+ return list(SKI_POINTS.items())[int(air.timestamp()//3600)%len(SKI_POINTS)]
+def ski_words(c):
+ p=c["periods"][0]
+ text=words(p)
+ # Include an exact NWS new-snow estimate only when supplied for this period.
+ snow=re.search(r"(?:^|(?<=[.!?])\s+)(New snow accumulation(?:[^.!?]|\.(?=\d))+[.!?])",p.get("detail",""),re.I)
+ if snow:text+=" "+snow.group(1)
+ return "For ski and mountain weather near "+c["city"]+", "+text[0].lower()+text[1:]
+def ski_line(c):
+ p=c["periods"][0]
+ return f"{c['city']} | {p['period']}: {p['temp']} F | {p['conditions']}"
 def now():return dt.datetime.now(U)
 def stamp(v): 
  t=dt.datetime.fromisoformat(v.replace("Z","+00:00"));assert t.tzinfo;return t
@@ -1000,10 +1014,13 @@ def capture(root,air,key):
  with cf.ThreadPoolExecutor(max_workers=10) as ex:
   aa=ex.submit(alerts);ww=ex.submit(world,air);nn=ex.submit(tropical)
   fs={ex.submit(point,x,air):x[0] for x in CITIES.items()};p={}
+  ski_future=ex.submit(point,ski_selection(air),air);ski=[]
   for f in cf.as_completed(fs):
    try:p[fs[f]]=f.result()
    except Exception as e:print("Point held",fs[f],type(e).__name__)
   a=select_for_air(aa.result(),max(t,air));w=ww.result();n=nn.result()
+  try:ski=[ski_future.result()]
+  except Exception as e:print("Mountain point held",type(e).__name__)
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
  data=[]
  def report(i,lines,script,src,city=None,periods=None,national=None):
@@ -1020,6 +1037,10 @@ def capture(root,air,key):
  cold=min(chosen,key=lambda c:c["periods"][0]["temp"]);warm=max(chosen,key=lambda c:c["periods"][0]["temp"])
  comparison=f"Quite a contrast: {warm['city']} at {warm['periods'][0]['temp']} degrees, versus {cold['city']} at {cold['periods'][0]['temp']}."
  report(3,[f"{c['city']}: {c['periods'][0]['temp']} F | {c['periods'][0]['conditions']}" for c in chosen], "Across the country, "+ " ".join("In "+c["city"]+", "+words(c["periods"][0]) for c in chosen)+" "+comparison+" These are selected cities, and local conditions will vary.","National Weather Service; selected forecast points",national=chosen)
+ # Leave the existing national line schema intact for historical validators.
+ data[-1]["skiLines"]=[ski_line(c) for c in ski]
+ if ski:data[-1]["script"]+=" "+ski_words(ski[0])+" Check local resort and avalanche reports."
+ else:data[-1]["script"]+=" An official mountain weather forecast is temporarily unavailable."
  report(4,[f"{x['city']}: {x['temp']} F | {local_stamp(stamp(x['valid']),x['city'])}" for x in w],"Let's see what the forecast looks like around the world. "+ " ".join(world_words(x) for x in w)+" For the latest local conditions and warnings, check your local weather service.","MET Norway via SWC (CC BY 4.0)")
  top=a[:3]
  def area_first(x):return spoken_geo(x["area"].split(";")[0].strip())
@@ -1030,14 +1051,14 @@ def capture(root,air,key):
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  finalize_eotw_narration(data,air)
- j=dict(editorialVersion="condition-matched-v3",capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n)
+ j=dict(editorialVersion="condition-matched-v3",capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
  validate_snow_edition(j)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def forecast_highlights(edition,index):
  """Map speech sentences to exact source rows, never guessed label matches."""
- d=edition["reports"][index];script=d["script"];lines=d["lines"]
+ d=edition["reports"][index];script=d["script"];lines=d["lines"]+d.get("skiLines",[])
  spans=[];cursor=0
  def add(row,text):
   nonlocal cursor
@@ -1057,9 +1078,12 @@ def forecast_highlights(edition,index):
    if lines[row]!=short_line(p):raise ValueError("Forecast period row mismatch")
    add(row,(detailed_words if index==6 else routine_detailed_words)(p))
  elif index==3:
-  for row,line in enumerate(lines):
+  for row,line in enumerate(d["lines"]):
    city=edition["forecasts"][line.split(":")[0]]
    add(row,"In "+city["city"]+", "+words(city["periods"][0]))
+  for row,c in enumerate(edition.get("ski",[]),len(d["lines"])):
+   if lines[row]!=ski_line(c):raise ValueError("Mountain forecast row mismatch")
+   add(row,ski_words(c))
  elif index==4:
   for row,x in enumerate(edition["world"]):add(row,world_words(x))
  elif index==5:
@@ -1098,6 +1122,12 @@ def test_forecast_highlights():
  j["forecasts"]["Chicago"]=dict(city="Chicago",periods=periods)
  j["reports"][3]=dict(id="noah-skye",lines=["Chicago: 40 F | Partly Sunny","Boston: 40 F | Partly Sunny"],script="Across the country, In Chicago, "+words(p1)+" In Boston, "+words(p1)+" Quite a contrast: Chicago versus Boston.")
  assert forecast_highlights(j,3)[1]==[0,1,None]
+ mountain=dict(city="Vail Pass, Colorado",periods=[p1])
+ j["ski"]=[mountain];j["reports"][3]["skiLines"]=[ski_line(mountain)]
+ j["reports"][3]["script"]+=" "+ski_words(mountain)+" Check local resort and avalanche reports."
+ assert forecast_highlights(j,3)[1]==[0,1,None,2,None]
+ assert len({ski_selection(stamp("2026-12-19T00:00:00Z")+dt.timedelta(hours=h))[0] for h in range(6)})==6
+ del j["ski"];del j["reports"][3]["skiLines"]
  j["world"]=[dict(city=c,temp=48,valid="2026-12-18T23:00:00Z") for c in ("London","Tokyo","Sydney")]
  j["reports"][4]=dict(id="lila-stone",lines=[c["city"]+": 48 F" for c in j["world"]],script="Let's look worldwide. "+" ".join(world_words(c) for c in j["world"])+" Check your local forecast.")
  assert forecast_highlights(j,4)[1]==[None,0,1,2,None]
@@ -1273,11 +1303,13 @@ def render(root,index,out,models):
   wall=cairosvg.svg2png(url=str(mapfile),output_width=1000,output_height=656)
   look.update(cameraSeconds=round(show,3),city=city)
  def plate(kind,idx,path,elapsed):
+  active=forecast_rows[idx] if kind=="forecast" else drama_rows.get(idx) if kind=="drama" else None
+  ski_page=index==3 and active is not None and active>=len(d["lines"])
   im=Image.new("RGB",(1920,1080),"#102b46");dr=ImageDraw.Draw(im)
   dr.rectangle(box((0,0,1280,105)),fill="#081a2c")
   im.paste(logo,(device_px(22),(device_px(105)-logo.height)//2),logo)
   fit(dr,(220,22),"STEVENS WEATHER CENTER",1030,34,bold=True)
-  fit(dr,(221,65),j["label"]+"  |  "+d["title"].upper(),1029,21,"#87d9ff")
+  fit(dr,(221,65),j["label"]+"  |  "+("SKI & MOUNTAIN WEATHER" if ski_page else d["title"].upper()),1029,21,"#87d9ff")
   if look.get("asset","").startswith("holiday-"):
    dr.rectangle(box((0,105,427,109)),fill="#ad2639")
    dr.rectangle(box((427,105,1280,109)),fill="#218a57")
@@ -1303,7 +1335,7 @@ def render(root,index,out,models):
    if subtitle:fit(dr,(40,552),subtitle,465,17,"#ffcf98",True)
   elif mapimg:
    mx,my=38,190;im.paste(mapimg,box((mx,my)))
-   for city,lat,lon in points:
+   for city,lat,lon in ([(c["city"].split(",")[0],*map(float,SKI_POINTS[c["city"]].split(","))) for c in j.get("ski",[])] if ski_page else points):
     u,v=project(lon,lat,isworld)
     if 0<=u<=1 and 0<=v<=1:
      px,py=mx+u*mw,my+v*mh
@@ -1314,15 +1346,14 @@ def render(root,index,out,models):
    fit(dr,(40,210),"OFFICIAL WEATHER ALERTS" if index==5 else "WEATHER OUTLOOK",465,25,"#ffcf98",True)
    fit(dr,(40,265),"National Weather Service" if index==5 else d["title"],465,22)
   dr.rectangle(box((20,575,526,625)),fill="#081a2c");fit(dr,(35,585),d["name"],470,29,bold=True)
-  lines=d["lines"];y=135
-  active=forecast_rows[idx] if kind=="forecast" else drama_rows.get(idx) if kind=="drama" else None
-  for k,line in enumerate(lines):
+  lines=d.get("skiLines",[]) if ski_page else d["lines"];y=135
+  for k,line in enumerate(lines,len(d["lines"]) if ski_page else 0):
    dr.rounded_rectangle(box((540,y,1255,y+61)),radius=12,fill="#235c80" if k==active else "#122b43")
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
   dr.rectangle(box((0,640,1280,720)),fill="#081a2c")
   fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(CT).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
-  fit(dr,(30,686),d["source"],1200,18,"#d5ecff")
+  fit(dr,(30,686),"NWS point forecast | Not resort snow depth or lift status" if ski_page else d["source"],1200,18,"#d5ecff")
   if studio_rows is not None and elapsed<show:
    im=studio_scene.board(im,camera,d["name"],city,
        [(p["period"],p["temp"],p["conditions"]) for p in studio_rows],wall,project(lon,lat,False),
