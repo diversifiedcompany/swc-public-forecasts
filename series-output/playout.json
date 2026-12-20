@@ -3,90 +3,6 @@
   "batches": [
     {
       "format": "SWC original series admission v1",
-      "source_commit": "221fef4bf6a4040f3f6517f6566f0da37a6cca2d",
-      "scripts_sha256": "4aadb1a31d592c31cc5f170cf1a349a7d0074348abb92807595c819e8628a9f2",
-      "episodes": [
-        {
-          "id": "20261213-university-01",
-          "series": "weather-university",
-          "title": "What a 40% Chance of Rain Actually Means",
-          "urls": [
-            "https://www.weather.gov/ppg/forecast_terms",
-            "https://www.weather.gov/ffc/pop?lv=true"
-          ],
-          "source": "National Weather Service \u2022 Forecast Terms",
-          "duration": 67.157032,
-          "bytes": 1579878,
-          "sha256": "c3c31228ddfe6a2e155c00a1e7c755ecaa13fda257474a5ded61011f87238fcb",
-          "format": "H264/AAC 1280x720",
-          "motion": "narrated editorial cards",
-          "synthetic": true
-        },
-        {
-          "id": "20261213-history-01",
-          "series": "weather-history",
-          "title": "The Blizzard That Stopped Chicago: January 1967",
-          "urls": [
-            "https://www.weather.gov/lot/67blizzard",
-            "https://www.weather.gov/lot/chicago_precipitation_records"
-          ],
-          "source": "National Weather Service Chicago",
-          "duration": 72.116333,
-          "bytes": 1689242,
-          "sha256": "424f8f9284a1c82e35ede4a23e50b8581c237fbad756c4575ed720e73f539b87",
-          "format": "H264/AAC 1280x720",
-          "motion": "narrated editorial cards",
-          "synthetic": true
-        },
-        {
-          "id": "20261213-villain-01",
-          "series": "villain-files",
-          "title": "The Wind Lord and the Patio Chair Airline",
-          "urls": [
-            "https://forecast.weather.gov/glossary.php?word=wind",
-            "https://www.weather.gov/ggw/GlossaryW"
-          ],
-          "source": "National Weather Service \u2022 Wind glossary",
-          "duration": 61.981016,
-          "bytes": 1400175,
-          "sha256": "0e04f8b32f42b0969495967b56af01e540797146e21ecc4e27b89dd1ed19eccb",
-          "format": "H264/AAC 1280x720",
-          "motion": "narrated editorial cards",
-          "synthetic": true
-        },
-        {
-          "id": "20261213-drama-01",
-          "series": "weather-drama",
-          "title": "Lady Sunshine Versus the Cloud Committee",
-          "urls": [],
-          "source": "SWC studio comedy \u2022 Evergreen special",
-          "duration": 59.934333,
-          "bytes": 1410363,
-          "sha256": "70f6ba20982caf268b8df69498f0e5d8bafb84fd9dea0d5073508c47f3abfb0f",
-          "format": "H264/AAC 1280x720",
-          "motion": "narrated editorial cards",
-          "synthetic": true
-        },
-        {
-          "id": "20261213-discussion-01",
-          "series": "meteorologist-discussions",
-          "title": "Why Your Weather Forecast Changes",
-          "urls": [
-            "https://www.noaa.gov/education/resource-collections/weather-atmosphere/weather-observations",
-            "https://www.noaa.gov/jetstream/upper-air-charts/weather-models"
-          ],
-          "source": "NOAA \u2022 Weather observations and models",
-          "duration": 87.783047,
-          "bytes": 2038711,
-          "sha256": "1ebc3c2403718c6931b62c2b385bd0c07a384a787c7133c49b73614a4f082ae2",
-          "format": "H264/AAC 1280x720",
-          "motion": "narrated editorial cards",
-          "synthetic": true
-        }
-      ]
-    },
-    {
-      "format": "SWC original series admission v1",
       "source_commit": "a9c4e02fcd9626dfc27889368c82669ce35b014d",
       "scripts_sha256": "d9abee1215edbe24957aea6d246a0625f4728dd9960fbde3c6e511efbd6352f3",
       "episodes": [
@@ -633,6 +549,385 @@
           "duration": 49.657333,
           "bytes": 1765654,
           "sha256": "02d479281ac34a0fbceb11c8021fb245814d3d7a6d2ec325ad2b2d7ac9e97110",
+          "format": "H264/AAC 1920x1080",
+          "motion": "speech-driven neural face and head per turn",
+          "synthetic": true
+        }
+      ]
+    },
+    {
+      "format": "SWC original series admission v1",
+      "source_commit": "25af673ab474ca3030b5433b2230d939a52bc578",
+      "scripts_sha256": "e3b5e514d633fa82e21f7928b28e58320b312bc233c106bb7fb1d6710aa88a23",
+      "episodes": [
+        {
+          "id": "20261220-university-01",
+          "wardrobe": [
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 281
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "36a46f0271736a350e31a8d7f8b93ea22cdd8af493274923ceea84164d10e7af",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 288
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "3acf633dbfb66b434e5d6026414590e70c7b35e317d5b17b0e2b24964f97c3b3",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 235
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "e9e80165670f00bfdbfd8fb67434b44833f21b30c58847b20a5ad1c170f40b16",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 245
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 280
+            }
+          ],
+          "series": "weather-university",
+          "title": "What Rides Under a Weather Balloon?",
+          "urls": [
+            "https://www.weather.gov/upperair/factsheet"
+          ],
+          "source": "National Weather Service \u2022 Upper Air",
+          "duration": 55.256333,
+          "bytes": 1888397,
+          "sha256": "c239545406d698d6912f28a2658edc1f740322fd5a88feb10797b5e0177dba3e",
+          "format": "H264/AAC 1920x1080",
+          "motion": "speech-driven neural face and head per turn",
+          "synthetic": true
+        },
+        {
+          "id": "20261220-history-01",
+          "wardrobe": [
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "36a46f0271736a350e31a8d7f8b93ea22cdd8af493274923ceea84164d10e7af",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 293
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 306
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "e9e80165670f00bfdbfd8fb67434b44833f21b30c58847b20a5ad1c170f40b16",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 288
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "3acf633dbfb66b434e5d6026414590e70c7b35e317d5b17b0e2b24964f97c3b3",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 290
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "36a46f0271736a350e31a8d7f8b93ea22cdd8af493274923ceea84164d10e7af",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 272
+            }
+          ],
+          "series": "weather-history",
+          "title": "The Ground Was Already Wet: The 1993 Flood",
+          "urls": [
+            "https://www.umesc.usgs.gov/documents/reports/1999/status_and_trends/99t001_ch15lr.pdf#page=1",
+            "https://www.usgs.gov/publications/delineation-flooding-within-upper-mississippi-river-basin-flood-july-10-and-27-1993"
+          ],
+          "source": "U.S. Geological Survey \u2022 Flood of 1993",
+          "duration": 59.77,
+          "bytes": 2087050,
+          "sha256": "5da99db8d6b09c0c725e575dc2c62786bd141bea779751716dfe1fe89f553af9",
+          "format": "H264/AAC 1920x1080",
+          "motion": "speech-driven neural face and head per turn",
+          "synthetic": true
+        },
+        {
+          "id": "20261220-villain-01",
+          "wardrobe": [
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 235
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "36a46f0271736a350e31a8d7f8b93ea22cdd8af493274923ceea84164d10e7af",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 248
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "3acf633dbfb66b434e5d6026414590e70c7b35e317d5b17b0e2b24964f97c3b3",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 205
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "e9e80165670f00bfdbfd8fb67434b44833f21b30c58847b20a5ad1c170f40b16",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 242
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 228
+            }
+          ],
+          "series": "villain-files",
+          "title": "The Snow Devil and the Vanishing Snowman",
+          "urls": [
+            "https://www.usgs.gov/water-science-school/science/sublimation-and-water-cycle?field_release_date_value=&field_science_type_target_id=All&items_per_page=6&page=0"
+          ],
+          "source": "U.S. Geological Survey \u2022 Water Science",
+          "duration": 48.642032,
+          "bytes": 1545390,
+          "sha256": "56d3a96cb934c173c4f99b5f11c2090440f187c0da51580d6af432f369b8b6eb",
+          "format": "H264/AAC 1920x1080",
+          "motion": "speech-driven neural face and head per turn",
+          "synthetic": true
+        },
+        {
+          "id": "20261220-drama-01",
+          "wardrobe": [
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 259
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "36a46f0271736a350e31a8d7f8b93ea22cdd8af493274923ceea84164d10e7af",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 270
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "3acf633dbfb66b434e5d6026414590e70c7b35e317d5b17b0e2b24964f97c3b3",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 275
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "half",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "e9e80165670f00bfdbfd8fb67434b44833f21b30c58847b20a5ad1c170f40b16",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 306
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "full",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "420b7ba5acc5484e29c35ad5576ef0245d02ad77022818ce7c73b1a4e5a7a99b",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "faceMotionPairs": 316
+            }
+          ],
+          "series": "weather-drama",
+          "title": "The Rain Duchess Audits the Rain Gauge",
+          "urls": [
+            "https://www.weather.gov/iwx/coop_8inch"
+          ],
+          "source": "National Weather Service \u2022 Rain Gage Exposure",
+          "duration": 59.359333,
+          "bytes": 2145020,
+          "sha256": "682d13c3346cccfbdcf3313ddbfc951670ff81876975dae962911eb950912a37",
+          "format": "H264/AAC 1920x1080",
+          "motion": "speech-driven neural face and head per turn",
+          "synthetic": true
+        },
+        {
+          "id": "20261220-discussion-01",
+          "wardrobe": [
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "desk",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "6e084635a5ae32df5539ce079e8feb1d8f9e63e531081a01d5250563046c341a",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "studioSource": "anchor-desk.jpg",
+              "studioSha256": "f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a",
+              "faceMotionPairs": 234
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "desk",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "f1a33cff357f4392060dff9659179eab867aa216db3ebe7c2d9aea74bd9ca379",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "studioSource": "anchor-desk.jpg",
+              "studioSha256": "f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a",
+              "faceMotionPairs": 282
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "desk",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "6e084635a5ae32df5539ce079e8feb1d8f9e63e531081a01d5250563046c341a",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "studioSource": "anchor-desk.jpg",
+              "studioSha256": "f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a",
+              "faceMotionPairs": 254
+            },
+            {
+              "host": "elena-frost",
+              "date": "2026-12-20",
+              "outfit": "elena-frost-studio-1",
+              "framing": "desk",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "f1a33cff357f4392060dff9659179eab867aa216db3ebe7c2d9aea74bd9ca379",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "studioSource": "anchor-desk.jpg",
+              "studioSha256": "f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a",
+              "faceMotionPairs": 235
+            },
+            {
+              "host": "ava-hart",
+              "date": "2026-12-20",
+              "outfit": "ava-hart-studio-1",
+              "framing": "desk",
+              "asset": "a0",
+              "sourceSha256": "8ca7c49e512f9834df4bc55692a0cda4236ae2afe0ce5179216f6258ac501c68",
+              "portraitSha256": "6e084635a5ae32df5539ce079e8feb1d8f9e63e531081a01d5250563046c341a",
+              "selectorSha256": "b36f2b22e3491c47eca16bb96a30867a4cb3aa6e422ee0d2a63a03b87deb3527",
+              "studioSource": "anchor-desk.jpg",
+              "studioSha256": "f9460dd2231d9e62f46ab2b3b2c8ec434c23dee874938d234187a002ed59364a",
+              "faceMotionPairs": 276
+            }
+          ],
+          "series": "meteorologist-discussions",
+          "title": "How Satellites See Clouds After Dark",
+          "urls": [
+            "https://www.nesdis.noaa.gov/imagery/interactive-maps/visible-infrared-imagery",
+            "https://www.weather.gov/satellite"
+          ],
+          "source": "NOAA NESDIS \u2022 NWS Satellite Imagery",
+          "duration": 56.303333,
+          "bytes": 2180446,
+          "sha256": "bced38a5226ff6bd36a3c01d8a178fc72fa0e390c0b7c0e71a2b6afedb9ffab2",
           "format": "H264/AAC 1920x1080",
           "motion": "speech-driven neural face and head per turn",
           "synthetic": true
