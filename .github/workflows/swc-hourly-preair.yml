@@ -26,6 +26,7 @@ jobs:
           persist-credentials: false
       - run: python3 recovery-tools/fetch_capture.py test
       - run: python3 recovery-tools/wait_assembly.py test
+      - run: bash recovery-tools/signed-apt-retry.sh --self-test
       - run: bash recovery-tools/retry-neural-install.sh --self-test
       - name: Verify signed official Ubuntu index and required packages without unrelated vendor indexes
         run: |
@@ -233,15 +234,8 @@ jobs:
           if (( ${#missing[@]} )); then
             echo "Installing missing system dependencies: ${missing[*]}"
             apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
-            if ! sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq; then
-              echo "Retrying bounded package index refresh"
-              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
-            fi
-              if ! sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"; then
-              echo "Retrying bounded signed package installation"
-              sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" update -qq
-              sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends "${missing[@]}"
-            fi
+            source recovery-tools/signed-apt-retry.sh
+            swc_signed_install "${missing[@]}"
           else
             echo "All required system dependencies already available"
           fi
