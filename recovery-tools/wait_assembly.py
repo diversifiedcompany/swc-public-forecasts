@@ -68,7 +68,9 @@ def wait():
             print("Transient workflow inventory HTTP status", exc.code, flush=True)
         except (URLError, TimeoutError):
             print("Transient workflow inventory transport failure", flush=True)
-        time.sleep(3)
+        # Limit shared repository API use while render time remains generous.
+        remaining = (air - dt.datetime.now(dt.timezone.utc)).total_seconds()
+        time.sleep(15 if remaining > 120 else 3)
     raise TimeoutError("Assembly not verified before bounded admission deadline")
 
 
