@@ -25,6 +25,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 recovery-tools/fetch_capture.py test
+      - run: python3 recovery-tools/wait_assembly.py test
       - run: bash recovery-tools/retry-neural-install.sh --self-test
       - name: Verify signed official Ubuntu index and required packages without unrelated vendor indexes
         run: |
@@ -329,12 +330,13 @@ jobs:
           git rebase origin/main
           git push origin HEAD:main
   independent-live-admission:
-    needs: [plan, assemble]
+    needs: plan
     if: needs.plan.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 35
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -346,9 +348,7 @@ jobs:
             /live-media/
             /live-approved-media.json
             /approved-media.json
-      - name: Validate current exact weather and media, independent of YouTube and Roku catalog
-        env:
-          SLOT: ${{ needs.plan.outputs.slot }}
+      - name: Prepare signed media tools concurrently with presenter production
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
@@ -360,6 +360,20 @@ jobs:
           fi
           command -v ffmpeg
           command -v ffprobe
+      - name: Wait for this run's successful assembly and refresh authoritative main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AIR_AT: ${{ needs.plan.outputs.air_at }}
+        run: |
+          set -euo pipefail
+          python3 -u recovery-tools/wait_assembly.py wait
+          git fetch --no-tags --depth=1 origin main
+          git checkout --detach FETCH_HEAD
+      - name: Validate current exact weather and media, independent of YouTube and Roku catalog
+        env:
+          SLOT: ${{ needs.plan.outputs.slot }}
+        run: |
+          set -euo pipefail
           python3 recovery-tools/live-approve.py test
           python3 -u recovery-tools/live-approve.py approve . "$SLOT"
           git add live-approved-media.json live-media/
