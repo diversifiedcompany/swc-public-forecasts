@@ -1142,7 +1142,9 @@ def render(root,index,out,models):
  import numpy as np, soundfile as sf, torch, cv2
  from PIL import Image,ImageDraw,ImageFont
  from kokoro_onnx import Kokoro
- from ampixa_talkinghead import Avatar,renderers
+ from ampixa_talkinghead import Avatar,renderers,weights
+ import retry_avatar_weights
+ retry_avatar_weights.install(weights,index)
  j=json.loads((root/"edition.json").read_text());validate_snow_edition(j);d=j["reports"][index];out.mkdir(exist_ok=False)
  assert d["id"]==DESKS[index][0] and d["portrait"]==DESKS[index][5]
  # Only the identical publicly displayed, owner-approved portrait is accepted.
@@ -1459,7 +1461,10 @@ if __name__=="__main__":
  a=sys.argv;mode=a[1]
  if mode=="plan":print(json.dumps(plan(pl.Path(a[2]))))
  elif mode=="request":print(json.dumps(requested_plan(pl.Path(a[2]),stamp(a[3]))))
- elif mode=="test":check_plan();test_forecast_highlights()
+ elif mode=="test":
+  check_plan();test_forecast_highlights()
+  import retry_avatar_weights
+  retry_avatar_weights.self_test()
  elif mode=="test-opening":
   import tempfile
   with tempfile.TemporaryDirectory() as d:
