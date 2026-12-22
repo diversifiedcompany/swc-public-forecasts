@@ -1,0 +1,21 @@
+name: SWC studio condition layout validation
+on:
+  pull_request:
+    paths:
+      - 'recovery-tools/studio_scene.py'
+      - 'recovery-tools/test_studio_scene.py'
+      - '.github/workflows/swc-studio-condition-tests.yml'
+  push:
+    branches: ['fix/swc-public-studio-condition-wrap-dec22']
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --disable-pip-version-check --retries 2 --timeout 30 pillow==11.3.0
+      - run: PYTHONPATH=recovery-tools python3 -m unittest discover -s recovery-tools -p test_studio_scene.py -v
