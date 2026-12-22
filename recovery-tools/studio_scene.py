@@ -60,6 +60,28 @@ def board(image,kind,name,city,items,map_png,xy,active=None,festive=False):
    n-=1
   if n<15:raise ValueError('studio text length')
   d.text((x,y),value,font=font,fill=color,anchor='lm')
+ def condition_label(x,top,bottom,value,maxw):
+  # Keep all official condition words inside the actual row, including four-row shots.
+  for n in range(36,14,-1):
+   font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',n)
+   lines=[];line=''
+   for word in value.split():
+    candidate=(line+' '+word).strip()
+    if d.textlength(candidate,font=font)<=maxw:line=candidate
+    else:
+     if line:lines.append(line)
+     line=word
+   if line:lines.append(line)
+   if not lines or any(d.textlength(s,font=font)>maxw for s in lines):continue
+   bounds=[d.textbbox((0,0),s,font=font,anchor='lm') for s in lines]
+   lo=min(b[1] for b in bounds);hi=max(b[3] for b in bounds)
+   stride=hi-lo+4
+   height=(len(lines)-1)*stride+hi-lo
+   if height>bottom-top:continue
+   first=(top+bottom-height)/2-lo
+   for i,s in enumerate(lines):d.text((x,first+i*stride),s,font=font,fill='#f4f9ff',anchor='lm')
+   return
+  raise ValueError('studio condition text length')
  d.rectangle((0,160,1919,958),fill='#0a2239')
  d.rectangle((0,160,1919,164),fill='#218a57' if festive else '#6ad1d8')
  if festive:d.rectangle((0,160,617,164),fill='#ad2639')
@@ -94,5 +116,5 @@ def board(image,kind,name,city,items,map_png,xy,active=None,festive=False):
   d.rectangle((left,y,left+6,y+step-15),fill='#67d3db' if i==active else '#34668c')
   label(left+28,y+39,period,w-200,35,'#c5e3f4')
   label(1723,y+39,str(temp)+'°F',154,46,'#ffda89')
-  label(left+28,y+step-50,condition,w-53,36)
+  condition_label(left+28,y+66,y+step-19,condition,w-53)
  return im
