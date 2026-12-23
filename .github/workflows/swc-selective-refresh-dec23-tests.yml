@@ -1,0 +1,21 @@
+name: Current-base selective refresh offline validation
+on:
+  push:
+    branches: ['develop/hourly-selective-refresh-dec23']
+    paths: ['recovery-tools/selective-refresh-plan.py', '.github/workflows/swc-selective-refresh-dec23-tests.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.ref == 'refs/heads/develop/hourly-selective-refresh-dec23'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: recovery-tools
+      - run: python3 -m py_compile recovery-tools/selective-refresh-plan.py
+      - run: python3 recovery-tools/selective-refresh-plan.py test
+      - run: python3 recovery-tools/crew-hourly.py test
+      - run: python3 recovery-tools/live-approve.py test
