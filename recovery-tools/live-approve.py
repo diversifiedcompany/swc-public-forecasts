@@ -23,6 +23,12 @@ def identity(r,j,raw,data,air,t):
     need([x["desk"] for x in r["desks"]]==[d[0] for d in m.DESKS] and cast in (tuple(d[2] for d in m.DESKS),m.LEGACY_VOICES),"Desk/voice identity")
     need([x["id"] for x in j["reports"]]==[d[0] for d in m.DESKS] and tuple(x["voice"] for x in j["reports"])==cast,"Capture/receipt voice identity")
     need(all(x["edition"]==r["id"] and x["changedFrames"]>=12 and x["music"]==(x["desk"]!="tyler-gale") for x in r["desks"]),"Motion/audio receipt")
+    # Historical unbound recordings retain their existing verification path.
+    # A mixed-capture or partially bound candidate must verify every desk.
+    if j.get("refreshedAt") or any("capturedAt" in d for d in j["reports"]) or any("reportDependencySha256" in x or "reportCapturedAt" in x for x in r["desks"]):
+        import importlib
+        bindings=importlib.import_module("selective-refresh-plan")
+        for i,x in enumerate(r["desks"]): bindings.verify_binding(j,i,x)
     need(len(j["forecasts"])>=5 and all(m.stamp(c["periods"][0]["end"])>max(t,air) for c in j["forecasts"].values()),"Forecast no longer valid")
 def audio(media,r):
     sp.run(["ffmpeg","-v","error","-xerror","-i",str(media),"-f","null","-"],check=True,timeout=90)

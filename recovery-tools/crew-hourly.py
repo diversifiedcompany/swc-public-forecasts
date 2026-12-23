@@ -1352,7 +1352,7 @@ def render(root,index,out,models):
    fit(dr,(555,y+17),line,680,23,"white",k==active);y+=68
    assert y<=620
   dr.rectangle(box((0,640,1280,720)),fill="#081a2c")
-  fit(dr,(30,650),"RECORDED "+stamp(j["capturedAt"]).astimezone(CT).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
+  fit(dr,(30,650),"RECORDED "+stamp(d.get("capturedAt",j["capturedAt"])).astimezone(CT).strftime("%b %d %I:%M %p %Z")+" | OFFICIAL WEATHER SOURCES",1200,22,"#ffd397",True)
   fit(dr,(30,686),"NWS point forecast | Not resort snow depth or lift status" if ski_page else d["source"],1200,18,"#d5ecff")
   if studio_rows is not None and elapsed<show:
    im=studio_scene.board(im,camera,d["name"],city,
@@ -1377,6 +1377,8 @@ def render(root,index,out,models):
  call(command+["-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
  receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ import importlib
+ receipt.update(importlib.import_module("selective-refresh-plan").render_binding(j,index))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
@@ -1415,8 +1417,11 @@ def hourly_opening(out):
  return v,receipt
 def assemble(root,segments,out):
  j=json.loads((root/"edition.json").read_text());validate_snow_edition(j);air=stamp(j["airAt"]);window(air,late=j.get("late",False));assert out.name==j["slot"];out.mkdir(exist_ok=False);rs=[]
- for d in j["reports"]:
+ import importlib
+ bindings=importlib.import_module("selective-refresh-plan")
+ for index,d in enumerate(j["reports"]):
   p=segments/d["id"];r=json.loads((p/"receipt.json").read_text());v=p/"segment.mp4"
+  bindings.verify_binding(j,index,r)
   assert r["edition"]==j["id"] and r["desk"]==d["id"] and r["voice"]==d["voice"] and r["changedFrames"]>=12 and r["music"]== (not d["serious"])
   assert r["sha256"]==sha(v) and r["bytes"]==v.stat().st_size
   rs.append(r)

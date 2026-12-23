@@ -2,7 +2,7 @@ name: Current-base selective refresh offline validation
 on:
   push:
     branches: ['develop/hourly-selective-refresh-dec23']
-    paths: ['recovery-tools/selective-refresh-plan.py', '.github/workflows/swc-selective-refresh-dec23-tests.yml']
+    paths: ['recovery-tools/selective-refresh-plan.py', 'recovery-tools/crew-hourly.py', 'recovery-tools/live-approve.py', '.github/workflows/swc-selective-refresh-dec23-tests.yml']
 permissions:
   contents: read
 jobs:

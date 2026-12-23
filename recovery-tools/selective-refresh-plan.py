@@ -43,7 +43,20 @@ def dependency_payload(edition, i):
         raise ValueError("Unknown desk")
     return {"version": 2, "index": i, "editorialVersion": edition["editorialVersion"],
             "slot": edition["slot"], "airAt": edition["airAt"], "label": edition["label"],
-            "report": d, "sources": sources}
+            "report": {k: v for k, v in d.items() if k != "capturedAt"}, "sources": sources}
+
+def render_binding(edition, i):
+    at = edition["reports"][i].get("capturedAt", edition["capturedAt"])
+    capture = crew.stamp(at)
+    if not crew.stamp(edition["capturedAt"]) <= capture <= crew.now() + dt.timedelta(seconds=10):
+        raise ValueError("Invalid desk capture chronology")
+    return {"reportDependencySha256": digest(dependency_payload(edition, i)),
+            "reportCapturedAt": at}
+
+def verify_binding(edition, i, receipt):
+    expected = render_binding(edition, i)
+    if any(receipt.get(k) != v for k, v in expected.items()):
+        raise ValueError("Desk dependency or capture binding mismatch")
 
 def validate(edition):
     if set(edition) != KEYS:
@@ -120,6 +133,19 @@ def test():
         assert result["desks"][1]["captureAt"]==j["capturedAt"]
         assert result["desks"][5]["captureAt"]==k["capturedAt"]
         assert not result["publicationAuthorized"]
+        binding=render_binding(j, 5)
+        verify_binding(j, 5, binding)
+        for bad in ({}, dict(binding,reportCapturedAt=k["capturedAt"])):
+            try: verify_binding(j, 5, bad)
+            except ValueError: pass
+            else: raise AssertionError("Unbound or mistimed desk accepted")
+        try: verify_binding(k, 5, binding)
+        except ValueError: pass
+        else: raise AssertionError("Changed alert source accepted")
+        changed_capture=copy.deepcopy(j)
+        changed_capture["reports"][5]["capturedAt"]=k["capturedAt"]
+        assert render_binding(changed_capture, 5)["reportDependencySha256"] == binding["reportDependencySha256"]
+        assert render_binding(changed_capture, 5)["reportCapturedAt"] != binding["reportCapturedAt"]
         for field,value in (("slot","other"),("editorialVersion","unknown"),("extra",True)):
             bad=copy.deepcopy(k);bad[field]=value
             try: plan(j,bad)
