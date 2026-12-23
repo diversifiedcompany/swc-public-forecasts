@@ -44,6 +44,20 @@ jobs:
           python3 recovery-tools/fresh_trigger.py -v
           python3 -m py_compile recovery-tools/fresh_trigger.py recovery-tools/crew-hourly.py recovery-tools/live-approve.py
           python3 recovery-tools/live-approve.py test
+      - name: Verify exact fresh assembly media tool bootstrap
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          echo "Fresh assembly: verify media tools"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            echo "Installing missing media tools from signed Ubuntu sources"
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            sudo timeout --kill-after=10s 70s apt-get "${apt_options[@]}" update -qq
+            sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
       - name: Verify actual bounded signed system dependency bootstrap
         timeout-minutes: 12
         run: |
@@ -367,13 +381,26 @@ jobs:
       - name: Verify all seven desks and hazard freshness, then assemble
         run: |
           set -euo pipefail
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+          echo "Fresh assembly: verify media tools"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            echo "Installing missing media tools from signed Ubuntu sources"
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            sudo timeout --kill-after=10s 70s apt-get "${apt_options[@]}" update -qq
+            sudo timeout --kill-after=10s 90s apt-get "${apt_options[@]}" install -y -qq --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
           slot="${{ needs.plan.outputs.slot }}"
           mkdir -p fresh-recovery
-          python3 recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "fresh-recovery/$slot"
+          echo "Fresh assembly: render verification and current alert check"
+          python3 -u recovery-tools/crew-hourly.py assemble "$RUNNER_TEMP/edition" "$RUNNER_TEMP/desks" "fresh-recovery/$slot"
+          echo "Fresh assembly: refresh authoritative main"
           git fetch origin main
           git rebase origin/main
-          python3 recovery-tools/live-approve.py approve . "$slot"
+          echo "Fresh assembly: independent weather and media admission"
+          python3 -u recovery-tools/live-approve.py approve . "$slot"
+          echo "Fresh assembly: admission passed; prepare immutable commit"
           git add "fresh-recovery/$slot" live-approved-media.json live-media/
           git config user.name 'SWC fresh TV recovery'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
