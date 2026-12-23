@@ -1,7 +1,7 @@
 name: Verify SWC hourly TV delivery
 on:
   push:
-    branches: [main]
+    branches: [main, fix/swc-fresh-tv-readback-dec23]
     paths: ['.github/workflows/swc-finish-10.yml']
   workflow_dispatch:
   workflow_run:
@@ -17,18 +17,22 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: main
+          ref: ${{ github.ref == 'refs/heads/fix/swc-fresh-tv-readback-dec23' && '005ee874e6a3f642481c21343bca5f726ea48903' || 'main' }}
           persist-credentials: false
       - name: Read public TV feed and compare video bytes with the approved recording
+        env:
+          SWC_READBACK_FIXTURE: ${{ github.ref == 'refs/heads/fix/swc-fresh-tv-readback-dec23' && '1' || '0' }}
         run: |
           python3 - <<'PY'
-          import json,hashlib,datetime as dt,time,pathlib,re,urllib.request
+          import json,hashlib,datetime as dt,time,pathlib,re,urllib.request,os
           from zoneinfo import ZoneInfo
-          now=dt.datetime.now(dt.timezone.utc)
+          fixture=os.environ.get('SWC_READBACK_FIXTURE')=='1'
+          now=dt.datetime(2026,12,23,8,15,tzinfo=dt.timezone.utc) if fixture else dt.datetime.now(dt.timezone.utc)
           air=now.replace(minute=0,second=0,microsecond=0)
           if now.minute>=45:air+=dt.timedelta(hours=1)
           if air.astimezone(ZoneInfo('America/Chicago')).hour in (6,12,18):quit()
-          base='https://raw.githubusercontent.com/diversifiedcompany/swc-public-forecasts/main/'
+          ref='005ee874e6a3f642481c21343bca5f726ea48903' if fixture else 'main'
+          base='https://raw.githubusercontent.com/diversifiedcompany/swc-public-forecasts/'+ref+'/'
           def read(path,n):
               req=urllib.request.Request(base+path,headers={'Cache-Control':'no-cache'})
               with urllib.request.urlopen(req,timeout=30) as f:
@@ -38,22 +42,42 @@ jobs:
                   return b
           def match(rows):
               return next((x for x in rows if x.get('airAt') and dt.datetime.fromisoformat(x['airAt'].replace('Z','+00:00'))==air),None)
-          for name in ['live-approved-media.json','approved-media.json']:
-              row=match(json.loads(pathlib.Path(name).read_text()))
-              if row:break
+          slot=air.astimezone(ZoneInfo('America/Chicago')).strftime('%Y-%m-%d-%H')
+          fresh_dir='fresh-recovery/'+slot+'/'
+          fresh_name=fresh_dir+'tv-approval.json'
+          fresh=pathlib.Path(fresh_name).is_file()
+          if fresh:
+              name=fresh_name
+              row=json.loads(pathlib.Path(name).read_text())
+              assert match([row])==row and row['editionKind']=='recorded-hourly-update'
+              captured=dt.datetime.fromisoformat(row['recordedAt'].replace('Z','+00:00'))
+              approved=dt.datetime.fromisoformat(row['approvedAt'].replace('Z','+00:00'))
+              assert air<=captured<=approved<=now<air+dt.timedelta(hours=1)
+              assert row['liveExpires']==int((air+dt.timedelta(hours=1)).timestamp())
+              assert row['filename']=='swc-'+captured.astimezone(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.mp4'
+              assert row['id']==row['filename'][:-4]
+              assert re.fullmatch('[0-9a-f]{64}',row['captureSha256'])
+          else:
+              for name in ['live-approved-media.json','approved-media.json']:
+                  row=match(json.loads(pathlib.Path(name).read_text()))
+                  if row:break
+          if fixture:
+              assert fresh and row['sha256']=='b1f03d3b899a260529528afdf0e4bcc2a5f89af4bdfbfc7c302915bac49cd18d'
           if not row:
               if 12<=now.minute<45:raise SystemExit('Missing current TV edition')
               print('No completed recording yet',air);quit()
           assert re.fullmatch('swc-[0-9]{8}T[0-9]{6}Z.mp4',row['filename'])
-          path=('live-media/' if name.startswith('live-') else '')+row['filename']
+          path=(fresh_dir if fresh else ('live-media/' if name.startswith('live-') else ''))+row['filename']
+          assert re.fullmatch('[0-9a-f]{64}',row['sha256'])
           assert 0<row['bytes']<=104857600
           for i in range(11):
               try:
-                  actual=match(json.loads(read(name,2000000)))
+                  data=json.loads(read(name,2000000))
+                  actual=data if fresh else match(data)
                   assert actual==row
                   video=read(path,row['bytes'])
                   assert len(video)==row['bytes'] and hashlib.sha256(video).hexdigest()==row['sha256']
-                  print('VERIFIED PUBLIC TV SOURCE',air,base+path,len(video),row['sha256'])
+                  print('VERIFIED HISTORICAL FIXTURE' if fixture else 'VERIFIED PUBLIC TV SOURCE',air,base+path,len(video),row['sha256'],'fresh-approval' if fresh else 'manifest')
                   break
               except Exception as e:
                   if i==10:raise
