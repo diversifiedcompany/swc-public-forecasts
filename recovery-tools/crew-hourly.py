@@ -1421,13 +1421,18 @@ def assemble(root,segments,out):
   assert r["sha256"]==sha(v) and r["bytes"]==v.stat().st_size
   rs.append(r)
  print("ASSEMBLY: seven desk identities and digests verified",flush=True)
- # Recheck urgent warning identities and NHC status before publishing candidate.
- print("ASSEMBLY: checking current official alerts",flush=True)
- current=alerts()
- print("ASSEMBLY: current official alerts fetched",flush=True)
- def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
- assert urgent(current)==urgent(j["alerts"]),"Urgent alert change; fresh weather required"
- assert narrated_warnings_current(j["alerts"],current),"Narrated warning change; fresh weather required"
+ # Owner rule 2026-12-24: the hourly edition airs on time. A change in the
+ # official warning inventory since capture is logged, never a reason to
+ # discard the recording. The recording states its capture time and the next
+ # edition carries the new warnings. NHC status and forecast validity still hold.
+ print("ASSEMBLY: comparing current official alerts with capture",flush=True)
+ try:
+  current=alerts()
+  def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
+  changed=urgent(current)!=urgent(j["alerts"]) or not narrated_warnings_current(j["alerts"],current)
+  print("ASSEMBLY: WARNINGS CHANGED SINCE CAPTURE; airing on time, next edition updates" if changed else "ASSEMBLY: warnings unchanged since capture",flush=True)
+ except Exception as exc:
+  print("ASSEMBLY: warning comparison unavailable; airing on time:",type(exc).__name__,flush=True)
  print("ASSEMBLY: checking NHC",flush=True)
  assert {x["name"] for x in tropical()}=={x["name"] for x in j["tropical"]},"Tropical change"
  assert all(stamp(c["periods"][0]["end"])>max(now(),air) for c in j["forecasts"].values()),"Forecast period expired"

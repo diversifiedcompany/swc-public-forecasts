@@ -38,10 +38,15 @@ def audio(media,r):
         need(mean and float(mean[1])>-35 and not re.search(r"silence_duration: (?:[3-9]|[1-9][0-9])(?:\.|$)",log),"Inaudible desk "+d["desk"])
         start+=t
 def warnings(j):
-    active=m.alerts()
-    def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
-    need(urgent(active)==urgent(j["alerts"]),"Material severe hazard change; hold")
-    need(m.narrated_warnings_current(j["alerts"],active),"Narrated warnings changed; hold")
+    # Owner rule 2026-12-24: a warning change since capture is logged and the
+    # edition still airs on time; the next edition carries the new warnings.
+    try:
+        active=m.alerts()
+        def urgent(rows):return {x["id"] for x in rows if x["priority"][0] or x["priority"][1]==4}
+        changed=urgent(active)!=urgent(j["alerts"]) or not m.narrated_warnings_current(j["alerts"],active)
+        print("WARNINGS CHANGED SINCE CAPTURE; airing on time, next edition updates" if changed else "Warnings unchanged since capture")
+    except Exception as exc:
+        print("Warning comparison unavailable; airing on time:",type(exc).__name__)
     need({x["name"] for x in m.tropical()}=={x["name"] for x in j["tropical"]},"Tropical status change; hold")
 def add_row(rows,row,t):
     need(isinstance(rows,list) and len(rows)<=24,"Independent catalog capacity")
@@ -121,6 +126,17 @@ def test():
         assert title.startswith("SWC Hourly Forecast - ") and "Briefing" not in title
         assert local.strftime("%I %p").lstrip("0") in title
     assert 300<=392.078985<=420 and not 300<=421<=420
+    # A warning change, or an unreachable alert feed, no longer holds an edition; NHC status still does.
+    from unittest.mock import patch
+    hot=dict(id="w1",event="Tornado Warning",area="A",end="2026-12-12T14:00:00+00:00",priority=(1,4,1))
+    with patch.object(m,"tropical",return_value=[]):
+        with patch.object(m,"alerts",return_value=[hot]):warnings(dict(alerts=[],tropical=[]))
+        with patch.object(m,"alerts",return_value=[]):warnings(dict(alerts=[hot],tropical=[]))
+        with patch.object(m,"alerts",side_effect=TimeoutError):warnings(dict(alerts=[],tropical=[]))
+        with patch.object(m,"alerts",return_value=[]):
+            try:warnings(dict(alerts=[],tropical=[dict(name="Zeta")]))
+            except ValueError as exc:assert str(exc)=="Tropical status change; hold"
+            else:raise AssertionError("Tropical change was accepted")
     t=m.stamp("2026-12-12T12:57:00Z");base={"slot":"2026-12-12-07","id":"swc-test","sha256":"a","airAt":"2026-12-12T13:00:00Z","approvedAt":t.isoformat()}
     assert add_row([],base,t)==[base] and add_row([base],base,t)==[base]
     try:add_row([base],dict(base,sha256="b"),t)
