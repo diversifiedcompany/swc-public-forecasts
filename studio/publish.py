@@ -19,7 +19,8 @@ def main():
  # Exact independently decoded evergreen recovery; preserve original ID/airtime.
  late07=(row['id']=='20261214-07' and row['sha256']=='578efe03aac36eb68e7e16b1974f3820ad128d61797c60b37fb51e7d442aeec0' and row['bytes']==8854529 and -86400<airtime(row)-now<0)
  late10=(row['id']=='20261214-10' and row['sha256']=='d329bec5cb09466ef0807957de4e787c4a3105b13b40d5cb385d111585fab139' and row['bytes']==8193464 and -86400<airtime(row)-now<0)
- assert -21600<airtime(row)-now<172800 or late07 or late10
+ late13=(row['id']=='20261223-13' and row['sha256']=='c17dbebe0a7bf9274f64380351e82717294e5e6642456a564e6fcf47d351bb04' and row['bytes']==9200584 and -86400<airtime(row)-now<0)
+ assert -21600<airtime(row)-now<172800 or late07 or late10 or late13
  old=git('ls-remote','origin',branch).split()
  base=old[0] if old else ''
  rows=[]
