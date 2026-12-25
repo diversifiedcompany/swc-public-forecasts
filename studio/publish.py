@@ -9,6 +9,12 @@ def git(*a):
 def airtime(r):
  assert re.fullmatch(r'20\d{6}-(07|10|13|16|19|22)',r['id'])
  return datetime.strptime(r['id'],'%Y%m%d-%H').replace(tzinfo=ZoneInfo('America/Chicago')).timestamp()
+def retained(rows, now):
+ # Seven-day, bounded playout cache. Never overwrite an immutable episode.
+ keys=[r['id'] for r in rows]
+ assert len(set(keys))==len(keys), 'Duplicate episode identity'
+ return sorted((r for r in rows if now-7*86400<airtime(r)<=now+172800),key=airtime)[-15:]
+
 def main():
  data=Path('output/episode.mp4');row=json.loads(Path('output/receipt.json').read_text())
  e=json.load(open('studio/episode.json'))
@@ -33,7 +39,8 @@ def main():
   assert set(git('ls-tree','--name-only',base).splitlines())=={'index.json'}|{r['id']+'.mp4' for r in rows}
   if any(r['id']==row['id'] for r in rows):
    print('Episode already published',row['id']);return
- rows=[r for r in rows if airtime(r)>now-86400]
+ rows=retained(rows+[row],now)
+ rows=[r for r in rows if r['id']!=row['id']]
  os.environ['GIT_INDEX_FILE']=str(Path('.git/unfiltered-index').resolve())
  git('read-tree','--empty')
  def add(name,sha):git('update-index','--add','--cacheinfo','100644',sha,name)
@@ -43,7 +50,7 @@ def main():
  rows.append(row)
  Path('index.json').write_text(json.dumps(dict(format='SWC Unfiltered cache v1',episodes=sorted(rows,key=airtime))))
  add('index.json',git('hash-object','-w','index.json'))
- # Generated media only. Retain one day, avoid unbounded video history.
+ # Generated media only. Retain at most fifteen seven-day episodes.
  sha=git('-c','user.name=SWC Studio','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit-tree',git('write-tree'),'-m','Weather Unfiltered '+row['id'])
  git('push','--force-with-lease='+branch+':'+base,'origin',sha+':'+branch)
  assert git('ls-remote','origin',branch).split()[0]==sha
