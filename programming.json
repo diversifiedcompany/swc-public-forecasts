@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-12-18",
-  "timezone": "America/New_York",
+  "updated": "2026-12-24",
+  "timezone": "America/Chicago",
   "hourly": "SWC schedules a full seven-presenter hourly forecast at the top of every hour, 24 hours a day, seven days a week. If delayed, interim weather coverage continues until the full edition can safely air.",
   "windows": [
     {
@@ -20,9 +20,9 @@
       "detail": "Rotating local forecasts fill available time between scheduled programs."
     },
     {
-      "time": "Minutes :10–:13, :20–:23, :25–:28, :40–:43, :50–:53 and :55–:58",
+      "time": "Minutes :10\u2013:13, :20\u2013:23, :25\u2013:28, :40\u2013:43, :50\u2013:53, :55\u2013:58",
       "program": "Commercial breaks",
-      "detail": "Six planned commercial windows each hour. Emergency coverage and full hourly forecasts take precedence; delayed spots may be made up in other available windows."
+      "detail": "Six planned commercial windows each hour, with a one-minute target per break and no more than two consecutive commercials. Emergency coverage and full hourly forecasts take precedence; delayed spots may be made up in other available windows. This is a planned schedule, not an airing log."
     },
     {
       "time": "Before each City Sweep",
@@ -40,7 +40,7 @@
       "detail": "A rotating SWC original, Weather Unfiltered or a short weather feature begins at the half-hour. Urgent weather coverage or a delayed hourly forecast can move the start."
     },
     {
-      "time": "8 AM, 11 AM, 2 PM, 5 PM, 8 PM and 11 PM ET",
+      "time": "7 AM, 10 AM, 1 PM, 4 PM, 7 PM and 10 PM Central",
       "program": "Weather Unfiltered",
       "detail": "New episode becomes eligible during each listed hour; exact airtime varies."
     },
@@ -55,7 +55,7 @@
       "detail": "Urgent weather coverage takes precedence. Full hourly forecasts and deferred commercial placements remain due."
     },
     {
-      "time": "1 AM, 7 AM, 1 PM and 7 PM ET",
+      "time": "Midnight, 6 AM, noon and 6 PM Central",
       "program": "Six-hour YouTube broadcast handoff",
       "detail": "The station remains on air around the clock. A replacement broadcast is scheduled every six hours."
     }
