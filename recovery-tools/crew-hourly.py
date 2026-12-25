@@ -1203,7 +1203,7 @@ def render(root,index,out,models):
   on_camera=studio_scene.take(cues,12.6)
  speech=out/"speech.wav";sf.write(speech,audio[:round(rate*on_camera)],rate)
  assert torch.version.cuda is None and renderers.torch_device()=="cpu"
- torch.set_num_threads(2);torch.set_num_interop_threads(1)
+ torch.set_num_threads(max(2,min(4,os.cpu_count() or 2)));torch.set_num_interop_threads(1)
  rawvid=out/"avatar.mp4"
  def animate_presenter(seasonal):
   return studio_cast.animate(d["id"],production,framing,portrait,rawvid,

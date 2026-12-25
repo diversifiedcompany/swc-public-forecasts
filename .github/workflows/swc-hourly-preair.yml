@@ -215,10 +215,24 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /recovery-tools/
+      - name: Restore previously verified system packages
+        # A stalled package mirror on one desk cancelled whole hourly editions (Dec 25, 11 PM and 7 AM CST).
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/swc-debs
+          key: swc-presenter-debs-ubuntu-24.04-v1
       - name: Install the existing neural voice and CPU animation engines
         timeout-minutes: 15
         run: |
           set -euo pipefail
+          # Packages apt already verified on an earlier hour install without the network.
+          # Never downgrade; anything unusable falls through to the signed mirrors below.
+          debs="$HOME/swc-debs"
+          if compgen -G "$debs/*.deb" >/dev/null; then
+            echo "Installing previously verified packages without the network"
+            sudo timeout --kill-after=10s 90s dpkg -i -G -E "$debs"/*.deb >/dev/null 2>&1 || echo "Saved packages not usable; using the signed mirrors"
+          fi
           # Avoid refreshing/upgrading the runner's existing packages on every desk.
           # Bound mirror and lock stalls independently of the full setup timeout.
           packages=(ffmpeg espeak-ng python3-venv libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libgl1 libglib2.0-0t64 libportaudio2 libgomp1 libcairo2 fonts-dejavu-core)
@@ -233,9 +247,11 @@ jobs:
           done
           if (( ${#missing[@]} )); then
             echo "Installing missing system dependencies: ${missing[*]}"
-            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20)
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20 -o APT::Keep-Downloaded-Packages=true)
             source recovery-tools/signed-apt-retry.sh
             swc_signed_install "${missing[@]}"
+            mkdir -p "$debs"
+            cp -n /var/cache/apt/archives/*.deb "$debs"/ 2>/dev/null || true
           else
             echo "All required system dependencies already available"
           fi
@@ -269,6 +285,10 @@ jobs:
           set -euo pipefail
           p="$RUNNER_TEMP/crew"
           export AMPIXA_TH_CACHE="$p/avatar-models" XDG_CACHE_HOME="$p/cache"
+          # Use every core this runner has (at most four): the two studio-camera desks
+          # took up to 15 minutes on two threads and pushed the edition past the hour.
+          n=$(nproc); if (( n > 4 )); then n=4; fi
+          export OMP_NUM_THREADS="$n" MKL_NUM_THREADS="$n" OPENBLAS_NUM_THREADS="$n"
           "$p/env/bin/python" recovery-tools/crew-hourly.py render "$RUNNER_TEMP/edition" ${{ matrix.index }} "$p/out" "$p/models"
       - uses: actions/upload-artifact@v4
         with:
