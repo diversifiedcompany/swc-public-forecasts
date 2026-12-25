@@ -37,9 +37,12 @@ def main():
   assert prev['format']=='SWC Unfiltered cache v1'
   rows=prev['episodes']
   assert set(git('ls-tree','--name-only',base).splitlines())=={'index.json'}|{r['id']+'.mp4' for r in rows}
-  if any(r['id']==row['id'] for r in rows):
+  existing=next((r for r in rows if r['id']==row['id']),None)
+  if existing is not None:
+   assert existing==row, 'Immutable episode metadata changed'
    print('Episode already published',row['id']);return
  rows=retained(rows+[row],now)
+ assert any(r['id']==row['id'] for r in rows), 'Episode outside bounded cache capacity; prior cache retained'
  rows=[r for r in rows if r['id']!=row['id']]
  os.environ['GIT_INDEX_FILE']=str(Path('.git/unfiltered-index').resolve())
  git('read-tree','--empty')
