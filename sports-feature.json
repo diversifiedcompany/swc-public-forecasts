@@ -1,0 +1,159 @@
+{
+  "kind": "sports",
+  "title": "Game Day Forecast",
+  "crew": "evening",
+  "desk": "rachel-thorne",
+  "name": "Rachel Thorne",
+  "voice": "chatterbox:rachel-thorne",
+  "lang": "en-us",
+  "portrait": "1ad30c8991ead4501431762b9c6b159709240979",
+  "capturedAt": "2026-12-27T21:14:16+00:00",
+  "airAt": "2026-12-27T22:00:00+00:00",
+  "label": "4 PM CST",
+  "lines": [
+    "Jacksonville Jaguars at Dallas Cowboys | 7:20 PM CT | Indoors | outside 48 F",
+    "Military Bowl: Virginia Tech vs. Army | 1 PM CT | 47 F | Rain",
+    "Holiday Bowl: Duke vs. Arizona | 4 PM CT | 71 F | Sunny",
+    "New York Giants at Detroit Lions | 7:15 PM CT | Indoors | outside 35 F"
+  ],
+  "sentences": [
+    "This evening, the Jacksonville Jaguars visit the Dallas Cowboys at A T and T Stadium in Arlington, Texas, kicking off at seven twenty in the evening, Central time.",
+    "A T and T Stadium has a retractable roof, so conditions on the field depend on whether it's open. Outside the stadium, the skies should stay clear, around 48 degrees.",
+    "Tomorrow afternoon, in the Military Bowl, Virginia Tech and Army meet at Navy-Marine Corps Memorial Stadium in Annapolis, Maryland, kicking off at one o'clock in the afternoon, Central time.",
+    "At kickoff, we're looking at rain and about 47 degrees, with north winds at 28 miles per hour.",
+    "The National Weather Service has a flood watch and a high wind warning in effect there. If you're in the area, follow the instructions from local officials.",
+    "There's a 96 percent chance of precipitation around game time.",
+    "Tomorrow afternoon, in the Holiday Bowl, Duke and Arizona meet at Snapdragon Stadium in San Diego, kicking off at four o'clock in the afternoon, Central time.",
+    "At kickoff, the sun will be out and about 71 degrees, with southwest winds at 10 miles per hour.",
+    "The National Weather Service has a coastal flood advisory and a high surf advisory in effect there. If you're in the area, follow the instructions from local officials.",
+    "Tomorrow evening, the New York Giants visit the Detroit Lions at Ford Field in Detroit, kicking off at seven fifteen in the evening, Central time.",
+    "Ford Field has a fixed roof, so the weather won't be a factor on the field. Outside the stadium, we'll have a mix of clouds and clear skies, around 35 degrees.",
+    "Game times can change, so check with the teams before you head to the stadium."
+  ],
+  "rows": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3,
+    3,
+    null
+  ],
+  "intro": "I'm Rachel Thorne with Stevens Weather Center, and this is Game Day Forecast.",
+  "source": "NWS hourly forecasts at kickoff | Game times from published league schedules",
+  "games": [
+    {
+      "league": "NFL",
+      "away": "Jacksonville Jaguars",
+      "home": "Dallas Cowboys",
+      "kickoff": "2026-12-28T01:20:00Z",
+      "venue": {
+        "stadium": "AT&T Stadium",
+        "city": "Arlington, Texas",
+        "lat": 32.7473,
+        "lon": -97.0945,
+        "roof": "retractable"
+      },
+      "forecast": {
+        "temp": 48,
+        "conditions": "Clear",
+        "wind": "0 mph",
+        "chance": 0,
+        "start": "2026-12-27T19:00:00-06:00",
+        "issue": "2026-12-27T18:26:27+00:00",
+        "source": "https://api.weather.gov/gridpoints/FWD/78,103/forecast/hourly"
+      },
+      "alerts": []
+    },
+    {
+      "league": "NCAA",
+      "college": true,
+      "neutral": true,
+      "event": "Military Bowl",
+      "label": "Military Bowl: Virginia Tech vs. Army",
+      "away": "Virginia Tech",
+      "home": "Army",
+      "kickoff": "2026-12-28T19:00:00Z",
+      "venue": {
+        "stadium": "Navy-Marine Corps Memorial Stadium",
+        "city": "Annapolis, Maryland",
+        "lat": 38.9845,
+        "lon": -76.507,
+        "roof": "open"
+      },
+      "forecast": {
+        "temp": 47,
+        "conditions": "Rain",
+        "wind": "N 28 mph",
+        "chance": 96,
+        "start": "2026-12-28T14:00:00-05:00",
+        "issue": "2026-12-27T18:59:54+00:00",
+        "source": "https://api.weather.gov/gridpoints/LWX/114,78/forecast/hourly"
+      },
+      "alerts": [
+        "Flood Watch",
+        "High Wind Warning"
+      ]
+    },
+    {
+      "league": "NCAA",
+      "college": true,
+      "neutral": true,
+      "event": "Holiday Bowl",
+      "label": "Holiday Bowl: Duke vs. Arizona",
+      "away": "Duke",
+      "home": "Arizona",
+      "kickoff": "2026-12-28T22:00:00Z",
+      "venue": {
+        "stadium": "Snapdragon Stadium",
+        "city": "San Diego",
+        "lat": 32.7831,
+        "lon": -117.1197,
+        "roof": "open"
+      },
+      "forecast": {
+        "temp": 71,
+        "conditions": "Sunny",
+        "wind": "SW 10 mph",
+        "chance": 0,
+        "start": "2026-12-28T14:00:00-08:00",
+        "issue": "2026-12-27T20:55:14+00:00",
+        "source": "https://api.weather.gov/gridpoints/SGX/59,17/forecast/hourly"
+      },
+      "alerts": [
+        "Coastal Flood Advisory",
+        "High Surf Advisory"
+      ]
+    },
+    {
+      "league": "NFL",
+      "away": "New York Giants",
+      "home": "Detroit Lions",
+      "kickoff": "2026-12-29T01:15:00Z",
+      "venue": {
+        "stadium": "Ford Field",
+        "city": "Detroit",
+        "lat": 42.34,
+        "lon": -83.0456,
+        "roof": "dome"
+      },
+      "forecast": {
+        "temp": 35,
+        "conditions": "Partly Cloudy",
+        "wind": "N 6 mph",
+        "chance": 0,
+        "start": "2026-12-28T20:00:00-05:00",
+        "issue": "2026-12-27T20:49:03+00:00",
+        "source": "https://api.weather.gov/gridpoints/DTX/66,34/forecast/hourly"
+      },
+      "alerts": []
+    }
+  ],
+  "logos": false,
+  "serious": true
+}
