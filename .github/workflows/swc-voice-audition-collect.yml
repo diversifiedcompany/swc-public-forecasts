@@ -1,0 +1,34 @@
+name: SWC voice audition collect (copy samples to a branch, no publishing)
+on:
+  push:
+    branches: [claude/voice-audition]
+    paths: ['.github/workflows/swc-voice-audition-collect.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '52127912780'
+          github-token: ${{ github.token }}
+          pattern: voice-*
+          path: samples
+      - name: Commit MP3 copies to the samples branch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends ffmpeg >/dev/null 2>&1 || true
+          mkdir out
+          for f in samples/*/*.wav; do ffmpeg -v error -y -i "$f" -codec:a libmp3lame -b:a 128k "out/$(basename "${f%.wav}").mp3"; done
+          cp samples/*/*.json out/
+          cd out
+          git init -q -b claude/voice-audition-samples
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Voice audition samples (not for broadcast)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:claude/voice-audition-samples
