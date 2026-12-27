@@ -1,4 +1,4 @@
-name: SWC face audition (sample images only, no publishing)
+name: SWC face audition v2 full-length (sample images only, no publishing)
 on:
   push:
     branches: [claude/voice-audition]
@@ -23,15 +23,28 @@ jobs:
           persist-credentials: false
           sparse-checkout: recovery-tools/face_audition.json
           sparse-checkout-cone-mode: false
-      - name: Free disk space and build stable-diffusion.cpp (CPU)
+      - name: Get stable-diffusion.cpp (prebuilt release, else build)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h /
-          git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp "$RUNNER_TEMP/sdcpp"
-          cmake -S "$RUNNER_TEMP/sdcpp" -B "$RUNNER_TEMP/sdcpp/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON >/dev/null
-          cmake --build "$RUNNER_TEMP/sdcpp/build" --config Release -j4 >/dev/null
-          ls "$RUNNER_TEMP/sdcpp/build/bin"
+          d="$RUNNER_TEMP/sd"; mkdir -p "$d"; cd "$d"
+          gh release view -R leejet/stable-diffusion.cpp --json assets --jq '.assets[].name' | tee assets.txt
+          name=$(grep -iE 'ubuntu|linux' assets.txt | grep -iE 'x64|x86_64|amd64|avx2' | grep -viE 'cuda|vulkan|rocm|sycl|arm|aarch64' | head -1 || true)
+          if [ -n "$name" ]; then
+            gh release download -R leejet/stable-diffusion.cpp --pattern "$name"
+            unzip -oq "$name" || tar -xf "$name" || true
+          fi
+          exe=$(find "$d" -type f \( -name sd -o -name sd-cli \) | head -1 || true)
+          if [ -z "$exe" ]; then
+            git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp src
+            cmake -S src -B build -DCMAKE_BUILD_TYPE=Release >/dev/null
+            cmake --build build --config Release -j"$(nproc)" >/dev/null
+            exe=$(find "$d/build" -type f \( -name sd -o -name sd-cli \) | head -1)
+          fi
+          chmod +x "$exe"; echo "SD_EXE=$exe" >> "$GITHUB_ENV"
+          "$exe" --help | head -5 || true
       - name: Download FLUX.1-schnell (Apache-2.0) and encoders
         run: |
           set -euo pipefail
@@ -44,14 +57,14 @@ jobs:
       - name: Generate two portrait candidates
         run: |
           set -euo pipefail
-          bin="$RUNNER_TEMP/sdcpp/build/bin"; exe="$bin/sd"; [ -x "$exe" ] || exe="$bin/sd-cli"
+          exe="$SD_EXE"; export LD_LIBRARY_PATH="$(dirname "$exe"):${LD_LIBRARY_PATH:-}"
           m="$RUNNER_TEMP/models"; mkdir -p out
           person=$(python3 -c "import json;print(json.load(open('recovery-tools/face_audition.json'))['${{ matrix.key }}'])")
-          prompt="Photorealistic professional television meteorologist publicity portrait, head and shoulders, centered, facing the camera, ${person}, deep blue cloudy sky studio backdrop, soft even studio lighting, natural skin texture, sharp focus, broadcast news headshot"
+          prompt="Photorealistic full-length studio photograph of a professional television meteorologist standing upright, facing the camera, hands lightly clasped in front at the waist, ${person}, full body visible from head to shoes, plain deep navy blue seamless studio backdrop with a soft blue floor, soft even studio lighting, natural skin texture, sharp focus on the face"
           for seed in 11 29; do
             start=$(date +%s)
             "$exe" --diffusion-model "$m/flux.gguf" --vae "$m/ae.safetensors" --clip_l "$m/clip_l.safetensors" --t5xxl "$m/t5xxl.safetensors" \
-              -p "$prompt" --cfg-scale 1.0 --sampling-method euler --steps 4 -W 768 -H 960 --seed $seed -t 4 -o "out/face-${{ matrix.key }}-s$seed.png"
+              -p "$prompt" --cfg-scale 1.0 --sampling-method euler --steps 4 -W 576 -H 1344 --seed $seed -t 4 -o "out/face-${{ matrix.key }}-s$seed.png"
             echo "face ${{ matrix.key }} seed $seed took $(( $(date +%s) - start )) s"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
