@@ -822,6 +822,7 @@ def scoreboard_plates(j, out, cues, logo_bytes=None):
         im, d = frame_base()
         board(d, (30, 182, 780, 930))   # presenter appears here during the intro
         led_text(im, (405, 560), "GAME DAY", 92, AMBER, Image, ImageDraw, ImageFont, ImageFilter, "mm")
+        d.rectangle((34, 862, 776, 926), fill=(8, 26, 44, 255)); fit(d, (56, 870), j["name"], 700, 44, WHITE)
         board(d, (830, 182, 1890, 930))
         led_text(im, (1360, 238), "UPCOMING GAMES", 52, AMBER, Image, ImageDraw, ImageFont, ImageFilter, "mm")
         y = 300
