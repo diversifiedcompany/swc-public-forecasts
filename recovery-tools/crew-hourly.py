@@ -25,9 +25,9 @@ EVENING=_crew([
 ("ethan-cole","Ethan Cole","1f163e2904b881cd288e63b1afeae330ecd567b9"),("daniel-okafor","Daniel Okafor","d072991dc3b62c1abb2f434ab353cbb0a3695151"),("rachel-thorne","Rachel Thorne","1ad30c8991ead4501431762b9c6b159709240979"),
 ("isla-monroe","Isla Monroe","2bd47b9202eb6b3d9b1ceda8366d52ef3b0695ed")])
 OVERNIGHT=_crew([
-("caleb-rowan","Caleb Rowan",None),("sofia-vale","Sofia Vale",None),("marcus-fairley","Marcus Fairley",None),
-("priya-marsh","Priya Marsh",None),("yuki-lane","Yuki Lane",None),("victor-banks","Victor Banks",None),
-("owen-bayliss","Owen Bayliss",None)])
+("caleb-rowan","Caleb Rowan","e69c9973e145f73ba8c07a68564bd7b3e9b12c6a"),("sofia-vale","Sofia Vale","741160847e593820fd8d662b52e9d52db622eb37"),("marcus-fairley","Marcus Fairley","1014dc2b426c316183935455e05bfe5bb3f72fdd"),
+("priya-marsh","Priya Marsh","cb0bde94c25cda946bb896ccb33b0a7bfedb512c"),("yuki-lane","Yuki Lane","e2f11965947e4c38134c458e7eea3c08968ab8d8"),("victor-banks","Victor Banks","3373e677b603adb5c2140b628cf3bfcc359a10e5"),
+("owen-bayliss","Owen Bayliss","b1963bdfe23962768c6b32926319a9328da22ecf")])
 CREWS={"morning":DESKS,"evening":EVENING,"overnight":OVERNIGHT}
 CREW_HOURS=(("morning",4,12),("evening",12,20),("overnight",20,4))
 # First air time (UTC) at which the Evening and Overnight crews may be used.
