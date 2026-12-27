@@ -10,6 +10,7 @@ air = (now + dt.timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
 key = "trial-" + air.strftime("%Y-%m-%d-%H")
 m.requested_plan = lambda root, a, t=None: dict(eligible=True, slot=key, late=False)
 m.window = lambda *a, **k: None
+work.mkdir(parents=True, exist_ok=True)
 root = work / "edition"
 m.capture(root, air, key)
 j = json.loads((root / "edition.json").read_text())
