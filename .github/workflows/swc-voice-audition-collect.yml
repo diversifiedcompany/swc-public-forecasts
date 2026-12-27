@@ -17,16 +17,15 @@ jobs:
           github-token: ${{ github.token }}
           pattern: voice-*
           path: samples
-      - name: Commit MP3 copies to the samples branch only
+      - name: Commit sample copies to the samples branch only
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          sudo apt-get install -y --no-install-recommends ffmpeg >/dev/null 2>&1 || true
           mkdir out
-          for f in samples/*/*.wav; do ffmpeg -v error -y -i "$f" -codec:a libmp3lame -b:a 128k "out/$(basename "${f%.wav}").mp3"; done
-          cp samples/*/*.json out/
+          find samples -type f \( -name '*.wav' -o -name '*.json' \) -exec cp {} out/ \;
+          ls -la out
           cd out
           git init -q -b claude/voice-audition-samples
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
