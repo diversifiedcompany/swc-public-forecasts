@@ -19,7 +19,14 @@ U, CT = crew.U, crew.CT
 SWITCH = HERE / "feature-segments.json"
 
 # Which desk of the crew on duty presents each feature (same desk in every crew).
-DESK_FOR = {"attractions": 4, "sports": 1}   # World weather desk; Upcoming forecast desk
+# Owner decision Dec 27 2026: the crew on duty's National weather desk presents
+# attractions; sports rotates hourly through the crew's other six desks.
+ATTRACTIONS_DESK = 3
+SPORTS_ROTATION = (0, 1, 2, 4, 5, 6)
+def desk_index_for(kind, air):
+    if kind == "attractions":
+        return ATTRACTIONS_DESK
+    return SPORTS_ROTATION[int(air.timestamp() // 3600) % len(SPORTS_ROTATION)]
 
 # name, place line, lat, lon, local zone. US points use NWS; world points use MET Norway via SWC.
 US_ATTRACTIONS = [
@@ -320,7 +327,7 @@ def game_words(g, air):
         weather = f"At kickoff, {sky} and about {f['temp']} degrees, {wind}."
     else:
         weather = ROOF_WORDS[roof].format(stadium=v["stadium"]) + f" Outside the stadium, {sky}, around {f['temp']} degrees."
-    out = [lead, weather]
+    out = [lead.replace("AT&T", "A T and T"), weather.replace("AT&T", "A T and T")]
     if roof == "open" and f["chance"] is not None and f["chance"] >= 30:
         out.append(f"There's a {round(f['chance'])} percent chance of precipitation around game time.")
     return out
@@ -352,7 +359,7 @@ def presenter(air, kind):
     name = crew.crew_for(air)
     if name != "morning" and not crew.crew_live(name):
         name = "morning"
-    return name, crew.CREWS[name][DESK_FOR[kind]]
+    return name, crew.CREWS[name][desk_index_for(kind, air)]
 
 
 def capture(kind, out, air):
@@ -392,7 +399,7 @@ def capture(kind, out, air):
 
 
 def validate(j):
-    assert j["kind"] in DESK_FOR and len(j["lines"]) >= 2 and len(j["lines"]) <= 6
+    assert j["kind"] in ("attractions", "sports") and len(j["lines"]) >= 2 and len(j["lines"]) <= 6
     assert len(j["sentences"]) == len(j["rows"])
     assert {r for r in j["rows"] if r is not None} == set(range(len(j["lines"])))
     for s in j["sentences"] + [j["intro"]]:
@@ -410,7 +417,8 @@ def render(root, out, models):
     import cairosvg, studio_cast
     j = json.loads((root / "feature.json").read_text()); validate(j); out.mkdir(exist_ok=False)
     desks = crew.CREWS[j["crew"]]
-    d = desks[DESK_FOR[j["kind"]]]
+    production = crew.stamp(j["airAt"])
+    d = desks[desk_index_for(j["kind"], production)]
     assert d[0] == j["desk"] and d[5] == j["portrait"] and d[2] == j["voice"]
     raw = crew.approved_portrait(d[0], d[5]); assert crew.blob_sha(raw) == d[5], "Approved portrait hash mismatch"
     production = crew.stamp(j["airAt"])
@@ -459,15 +467,19 @@ def render(root, out, models):
         prev = g; n += 1
     cap.release(); assert n >= 30 and changes >= max(12, n // 8), "Actual presenter animation failed"
     mix, audio_mix = music_mix(audio, rate, production)
+    if j["kind"] == "sports":
+        mix = np.clip(mix + sports_cue_effects(np, rate, cues, len(mix)), -.98, .98)
+        audio_mix["effects"] = "original synthesized cheer, scoreboard buzzer and referee whistle"
     sf.write(out / "mix.wav", mix, rate)
-    plates(j, out, cues, duration)
+    if j["kind"] == "sports": scoreboard_plates(j, out, cues)
+    else: plates(j, out, cues, duration)
     bg = out / "plates.mp4"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", out / "plates.txt", "-vf", "fps=25,format=yuv420p", "-t", f"{duration:.3f}", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", bg])
     body = out / "body.mp4"
     show = min(on_camera, n / 25)
     filters = f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{show:.6f})',format=yuv420p[v]"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", bg, "-i", rawvid, "-i", out / "mix.wav", "-filter_complex_threads", "1", "-filter_complex", filters, "-map", "[v]", "-map", "2:a:0", "-t", f"{duration:.3f}", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", body])
-    opening, _ = title_card(out, j["title"])
+    opening, _ = (sports_title_card if j["kind"] == "sports" else title_card)(out, j["title"])
     final = out / "segment.mp4"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", opening, "-i", body, "-filter_complex", "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", final])
     crew.call(["ffmpeg", "-v", "error", "-xerror", "-i", final, "-f", "null", "-"])
@@ -598,7 +610,7 @@ def test():
     p = dict(period="This Afternoon", temp=78, conditions="Sunny", day=True, wind="E 5 mph")
     a = [dict(kind="us", name="Walt Disney World", place="near Orlando, Florida", lat=28.38, lon=-81.56, zone="America/New_York", period=p, source="National Weather Service"),
          dict(kind="world", name="the Eiffel Tower", place="in Paris", lat=48.85, lon=2.29, zone="Europe/Paris", temp=41, symbol="cloudy", valid="2026-12-27T21:00:00Z", source="MET Norway via SWC (CC BY 4.0)")]
-    b = build_attractions(a, air, crew.EVENING[4], "Destination Forecast")
+    b = build_attractions(a, air, crew.EVENING[4], "Destination Weather")
     assert b["rows"] == [0, 0, 1, 1, None], b
     assert b["sentences"][3] == "Expect cloudy skies, with temperatures near 41 degrees.", b["sentences"]
     assert b["lines"][1] == "Eiffel Tower | 41 F | Cloudy skies"
@@ -621,6 +633,8 @@ def test():
     # Schedule window, outdoor games preferred, sorted by kickoff.
     games = schedule_games(air)
     assert games and all(crew.stamp(g["kickoff"]) >= air - dt.timedelta(minutes=10) for g in games)
+    assert desk_index_for("attractions", air) == 3
+    assert sorted(desk_index_for("sports", air + dt.timedelta(hours=h)) for h in range(6)) == [0, 1, 2, 4, 5, 6]
     print("Verified rotation, wording, roof handling, schedule window and switches.", [matchup(g) for g in games])
 
 
@@ -636,3 +650,215 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------- sports look and sound (owner, Dec 27 2026) ----------------
+# Original SWC scoreboard template: each game is a scoreboard panel with the
+# weather where the score would be. No league, team or stadium artwork.
+# Every sound is synthesized here from scratch (original, no third-party audio).
+
+def _tone(np, rate, seconds):
+    return np.arange(int(rate * seconds)) / rate
+
+
+def crowd_cheer(np, rate, seconds=2.6, seed=7):
+    rng = np.random.default_rng(seed)
+    n = int(rate * seconds); t = np.arange(n) / rate
+    noise = rng.standard_normal(n)
+    spec = np.fft.rfft(noise); f = np.fft.rfftfreq(n, 1 / rate)
+    spec *= np.exp(-((np.log(np.maximum(f, 1)) - np.log(1100)) ** 2) / 0.9)   # crowd band
+    roar = np.fft.irfft(spec, n); roar /= np.max(np.abs(roar))
+    swell = np.minimum(1, t / .35) * np.minimum(1, (seconds - t) / .9)
+    voices = np.zeros(n)
+    for _ in range(90):   # many short individual cheers
+        start = rng.uniform(0, seconds * .75); dur = rng.uniform(.25, .9); f0 = rng.uniform(260, 950)
+        a, b = int(start * rate), min(n, int((start + dur) * rate)); tt = np.arange(b - a) / rate
+        glide = f0 * (1 + .18 * tt / dur) * (1 + .02 * np.sin(2 * np.pi * rng.uniform(5, 7) * tt))
+        ph = 2 * np.pi * np.cumsum(glide) / rate
+        env = np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 1.5
+        voices[a:b] += env * (np.sin(ph) + .4 * np.sin(2 * ph) + .2 * np.sin(3 * ph)) * rng.uniform(.2, .6)
+    voices /= max(1e-6, np.max(np.abs(voices)))
+    clap = np.zeros(n)
+    for _ in range(160):
+        k = int(rng.uniform(.1, seconds * .85) * rate); m = int(.012 * rate)
+        if k + m < n: clap[k:k + m] += rng.standard_normal(m) * np.exp(-np.arange(m) / (m / 4)) * rng.uniform(.3, 1)
+    out = (.55 * roar + .35 * voices + .25 * clap) * swell
+    return out / np.max(np.abs(out))
+
+
+def buzzer(np, rate, seconds=.75):
+    t = _tone(np, rate, seconds)
+    w = np.sign(np.sin(2 * np.pi * 196 * t)) * .5 + np.sign(np.sin(2 * np.pi * 247 * t)) * .5
+    w = np.convolve(w, np.ones(12) / 12, mode="same")   # soften the edges
+    env = np.minimum(1, t / .01) * np.minimum(1, (seconds - t) / .04)
+    return w * env / np.max(np.abs(w))
+
+
+def whistle(np, rate):
+    parts = []
+    for dur, gap in ((.18, .07), (.42, 0)):
+        t = _tone(np, rate, dur)
+        f = 2900 + 140 * np.sin(2 * np.pi * 34 * t)   # pea trill
+        ph = 2 * np.pi * np.cumsum(f) / rate
+        env = np.minimum(1, t / .015) * np.minimum(1, (dur - t) / .03) * (.75 + .25 * np.sin(2 * np.pi * 34 * t))
+        parts += [np.sin(ph) * env, np.zeros(int(rate * gap))]
+    return np.concatenate(parts)
+
+
+def sports_effects(np, rate):
+    return dict(cheer=crowd_cheer(np, rate), buzzer=buzzer(np, rate), whistle=whistle(np, rate))
+
+
+def add_at(np, track, clip, start, gain):
+    a = int(start); b = min(len(track), a + len(clip))
+    if b > a: track[a:b] += clip[:b - a] * gain
+
+
+def sports_open_audio(np, rate, seconds=3.0):
+    fx = sports_effects(np, rate)
+    out = np.zeros(int(rate * seconds))
+    add_at(np, out, fx["buzzer"], 0, .32)
+    add_at(np, out, fx["cheer"], int(.15 * rate), .42)
+    return np.clip(out, -.98, .98)
+
+
+def sports_cue_effects(np, rate, cues, total):
+    """Whistle as each new game starts, a final buzzer at the close; quiet under the voice."""
+    fx = sports_effects(np, rate)
+    out = np.zeros(total); t = 0; last = None
+    for kind, row, seconds in cues:
+        if kind == "row" and row is not None and row != last and last is not None:
+            add_at(np, out, fx["whistle"], int(t * rate), .09)
+        if kind == "row" and row is None:
+            add_at(np, out, fx["buzzer"], max(0, total - len(fx["buzzer"]) - int(.1 * rate)), .14)
+        if kind == "row" and row is not None: last = row
+        t += seconds
+    return out
+
+
+def led_text(draw_target, xy, text, size, color, Image, ImageDraw, ImageFont, ImageFilter, anchor="la"):
+    """Amber dot-matrix scoreboard lettering, drawn in SWC colors."""
+    f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", size)
+    w = int(draw_target.width); h = int(draw_target.height)
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
+    d.text(xy, text, font=f, fill=color, anchor=anchor)
+    glow = layer.filter(ImageFilter.GaussianBlur(6))
+    mask = Image.new("L", (w, h), 255); md = ImageDraw.Draw(mask)
+    step = max(3, size // 14)
+    for x in range(0, w, step): md.line([(x, 0), (x, h)], fill=110)
+    for y in range(0, h, step): md.line([(0, y), (w, y)], fill=110)
+    r, g, b, a = layer.split(); a = Image.composite(a, Image.new("L", (w, h), 0), mask)
+    layer = Image.merge("RGBA", (r, g, b, a))
+    draw_target.alpha_composite(glow); draw_target.alpha_composite(layer)
+
+
+def roof_badge(roof):
+    return {"open": "OPEN AIR", "dome": "INDOORS | FIXED ROOF", "covered": "COVERED STADIUM", "retractable": "RETRACTABLE ROOF"}[roof]
+
+
+def scoreboard_plates(j, out, cues, logo_bytes=None):
+    import io
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    W, H = 1920, 1080
+    AMBER, RED, WHITE, DIM = (255, 176, 46, 255), (255, 82, 64, 255), (245, 248, 255, 255), (120, 150, 180, 255)
+    def font(size, b=True, mono=False):
+        name = "DejaVuSansMono" if mono else "DejaVuSans"
+        return ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/{name}{'-Bold' if b else ''}.ttf", size)
+    def fit(d, xy, text, width, size, color=WHITE, b=True, anchor="la"):
+        while size > 14 and d.textlength(text, font=font(size, b)) > width: size -= 1
+        d.text(xy, text, font=font(size, b), fill=color, anchor=anchor)
+    with Image.open(io.BytesIO(logo_bytes or crew.approved_logo_bytes())) as original:
+        logo = original.convert("RGBA").crop((300, 145, 1370, 745))
+    logo.thumbnail((261, 144), Image.Resampling.LANCZOS)
+    stamp = crew.stamp(j["capturedAt"]).astimezone(CT).strftime("%b %d %I:%M %p %Z")
+    games = j["games"]
+    def frame_base():
+        im = Image.new("RGBA", (W, H), (10, 22, 38, 255)); d = ImageDraw.Draw(im)
+        for y in range(158, 960, 6): d.line([(0, y), (W, y)], fill=(14, 30, 50, 255))   # stadium-light texture
+        d.rectangle((0, 0, W, 158), fill=(8, 26, 44, 255))
+        im.alpha_composite(logo, (33, (158 - logo.height) // 2))
+        d.text((330, 30), "STEVENS WEATHER CENTER", font=font(51), fill=WHITE)
+        d.text((332, 98), j["label"] + "  |  " + j["title"].upper(), font=font(32, False), fill=(135, 217, 255, 255))
+        d.rectangle((0, 960, W, H), fill=(8, 26, 44, 255))
+        fit(d, (45, 975), "RECORDED " + stamp + " | OFFICIAL WEATHER SOURCES", 1800, 33, (255, 211, 151, 255))
+        fit(d, (45, 1027), j["source"], 1800, 27, (213, 236, 255, 255), False)
+        return im, d
+    def board(d, box):
+        x0, y0, x1, y1 = box
+        d.rounded_rectangle((x0 - 10, y0 - 10, x1 + 10, y1 + 10), radius=26, fill=(52, 64, 78, 255))   # metal frame
+        d.rounded_rectangle(box, radius=18, fill=(12, 13, 16, 255), outline=(88, 188, 235, 255), width=4)
+        for x in (x0 + 16, x1 - 16):
+            for y in (y0 + 16, y1 - 16): d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(120, 132, 146, 255))
+    def overview(path):
+        im, d = frame_base()
+        board(d, (30, 182, 780, 930))   # presenter appears here during the intro
+        led_text(im, (405, 560), "GAME DAY", 92, AMBER, Image, ImageDraw, ImageFont, ImageFilter, "mm")
+        board(d, (830, 182, 1890, 930))
+        led_text(im, (1360, 238), "UPCOMING GAMES", 52, AMBER, Image, ImageDraw, ImageFont, ImageFilter, "mm")
+        y = 300
+        for g in games:
+            d.rounded_rectangle((860, y, 1860, y + 110), radius=12, fill=(22, 24, 30, 255))
+            fit(d, (885, y + 14), g.get("label") or matchup(g), 960, 34, WHITE)
+            k = crew.stamp(g["kickoff"]); a = crew.stamp(j["airAt"])
+            when = {0: "", 1: "Tomorrow "}.get((k.astimezone(CT).date() - a.astimezone(CT).date()).days, k.astimezone(CT).strftime("%A "))
+            fit(d, (885, y + 62), when + clock(k) + " CT  |  " + g["venue"]["city"], 960, 28, DIM, False)
+            y += 122
+        im.convert("RGB").save(path); return path
+    def panel(i, path):
+        g = games[i]; f = g["forecast"]; v = g["venue"]
+        im, d = frame_base()
+        board(d, (30, 182, 1890, 930))
+        tag = (g.get("event") or g.get("league") or "GAME").upper()
+        led_text(im, (960, 236), tag + "  |  KICKOFF " + clock(crew.stamp(g["kickoff"])) + " CT", 50, RED, Image, ImageDraw, ImageFont, ImageFilter, "mm")
+        labels = ("TEAM", "TEAM") if g.get("neutral") else ("VISITOR", "HOME")
+        for k, (label, team) in enumerate(zip(labels, (g["away"], g["home"]))):
+            y = 320 + k * 190
+            d.rounded_rectangle((80, y, 1150, y + 160), radius=14, fill=(24, 27, 34, 255))
+            d.text((110, y + 18), label, font=font(30, False), fill=DIM)
+            fit(d, (110, y + 58), team.upper(), 1010, 70, WHITE)
+        # the "score" box: temperature at kickoff
+        d.rounded_rectangle((1210, 320, 1840, 670), radius=14, fill=(6, 6, 8, 255), outline=(255, 176, 46, 255), width=3)
+        d.text((1525, 345), "TEMP AT KICKOFF" if v["roof"] == "open" else "OUTSIDE TEMP", font=font(30, False), fill=DIM, anchor="ma")
+        led_text(im, (1525, 525), f"{f['temp']}°", 190, AMBER, Image, ImageDraw, ImageFont, ImageFilter, "mm")
+        cells = [("SKY", f["conditions"].upper()), ("WIND", f["wind"].upper().replace(" TO ", "-")),
+                 ("PRECIP", (str(round(f["chance"])) + "%") if f["chance"] is not None else "--")]
+        x = 80
+        for title, value in cells:
+            wdt = 560 if title == "SKY" else 380
+            d.rounded_rectangle((x, 710, x + wdt, 850), radius=14, fill=(24, 27, 34, 255))
+            d.text((x + 24, 724), title, font=font(28, False), fill=DIM)
+            fit(d, (x + 24, 768), value, wdt - 48, 48, AMBER)
+            x += wdt + 30
+        d.rounded_rectangle((1480, 710, 1840, 850), radius=14, fill=(24, 27, 34, 255))
+        d.text((1504, 724), "VENUE", font=font(28, False), fill=DIM)
+        fit(d, (1504, 768), roof_badge(v["roof"]), 312, 40, WHITE)
+        fit(d, (80, 872), v["stadium"].upper() + "  |  " + v["city"].upper(), 1760, 36, (135, 217, 255, 255))
+        im.convert("RGB").save(path); return path
+    entries = []; drawn = {}
+    for i, (_, row, seconds) in enumerate(cues):
+        key = "overview" if row is None else row
+        if key not in drawn:
+            drawn[key] = overview(out / "board-overview.png") if row is None else panel(row, out / f"board-{row:02}.png")
+        entries += [f"file '{drawn[key].resolve()}'", f"duration {seconds:.6f}"]
+    entries.append(f"file '{drawn[key].resolve()}'")
+    (out / "plates.txt").write_text("\n".join(entries) + "\n")
+
+
+def sports_title_card(out, title):
+    import numpy as np, soundfile as sf
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    import io
+    im = Image.new("RGBA", (1920, 1080), (8, 26, 44, 255)); d = ImageDraw.Draw(im)
+    with Image.open(io.BytesIO(crew.approved_logo_bytes())) as original:
+        logo = original.convert("RGBA").crop((300, 145, 1370, 745))
+    logo.thumbnail((700, 393), Image.Resampling.LANCZOS)
+    im.alpha_composite(logo, ((1920 - logo.width) // 2, 90))
+    d.rounded_rectangle((300, 560, 1620, 900), radius=28, fill=(52, 64, 78, 255))
+    d.rounded_rectangle((320, 580, 1600, 880), radius=20, fill=(12, 13, 16, 255), outline=(88, 188, 235, 255), width=5)
+    led_text(im, (960, 690), title.upper(), 104, (255, 176, 46, 255), Image, ImageDraw, ImageFont, ImageFilter, "mm")
+    d.text((960, 815), "STEVENS WEATHER CENTER", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 42), fill=(135, 217, 255, 255), anchor="mm")
+    png = out / "sports-title.png"; im.convert("RGB").save(png)
+    rate = 48000; wav = out / "sports-open.wav"; sf.write(wav, sports_open_audio(np, rate), rate)
+    v = out / "opening.mp4"
+    crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", "25", "-i", png, "-i", wav, "-vf", "format=yuv420p", "-t", "3", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", v])
+    return v, None
