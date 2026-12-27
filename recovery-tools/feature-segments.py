@@ -353,10 +353,10 @@ def game_words(g, air):
     else:
         weather = ROOF_WORDS[roof].format(stadium=v["stadium"]) + f" Outside the stadium, {sky}, around {f['temp']} degrees."
     out = [lead.replace("AT&T", "A T and T"), weather.replace("AT&T", "A T and T")]
-    if g.get("alerts"):
-        out.append(alert_sentence(g["alerts"]))
     if roof == "open" and f["chance"] is not None and f["chance"] >= 30:
         out.append(f"There's a {round(f['chance'])} percent chance of precipitation around game time.")
+    if g.get("alerts"):
+        out.append(alert_sentence(g["alerts"]))   # serious, always last for the game
     return out
 
 
