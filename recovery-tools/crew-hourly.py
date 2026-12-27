@@ -21,9 +21,9 @@ def _crew(rows):
  assert len(rows)==7
  return [(i,n,"chatterbox:"+i,"en-us",DESK_TITLES[k],h) for k,(i,n,h) in enumerate(rows)]
 EVENING=_crew([
-("maya-brooks","Maya Brooks",None),("derek-hollis","Derek Hollis",None),("nadia-hale","Nadia Hale",None),
-("ethan-cole","Ethan Cole",None),("daniel-okafor","Daniel Okafor",None),("rachel-thorne","Rachel Thorne",None),
-("isla-monroe","Isla Monroe",None)])
+("maya-brooks","Maya Brooks","f0323aa8a7949d67965d11f1ebd64554a1318cf1"),("derek-hollis","Derek Hollis","5755271b5b6efdac38abd7f9ee98dfe59ad06634"),("nadia-hale","Nadia Hale","308de39b29f62506a32de99f4a737d08c59d4374"),
+("ethan-cole","Ethan Cole","1f163e2904b881cd288e63b1afeae330ecd567b9"),("daniel-okafor","Daniel Okafor","d072991dc3b62c1abb2f434ab353cbb0a3695151"),("rachel-thorne","Rachel Thorne","1ad30c8991ead4501431762b9c6b159709240979"),
+("isla-monroe","Isla Monroe","2bd47b9202eb6b3d9b1ceda8366d52ef3b0695ed")])
 OVERNIGHT=_crew([
 ("caleb-rowan","Caleb Rowan",None),("sofia-vale","Sofia Vale",None),("marcus-fairley","Marcus Fairley",None),
 ("priya-marsh","Priya Marsh",None),("yuki-lane","Yuki Lane",None),("victor-banks","Victor Banks",None),
@@ -33,7 +33,7 @@ CREW_HOURS=(("morning",4,12),("evening",12,20),("overnight",20,4))
 # First air time (UTC) at which the Evening and Overnight crews may be used.
 # Until then, and for any crew whose portraits are not yet pinned, the
 # Morning crew keeps every hour exactly as before.
-NEW_CREWS_FROM=dt.datetime(2099,1,1,tzinfo=U)
+NEW_CREWS_FROM=dt.datetime(2026,12,27,18,0,tzinfo=U)  # 12:00 PM CST, Dec 27 2026
 def crew_name(air):
  h=air.astimezone(CT).hour
  for name,a,b in CREW_HOURS:
@@ -378,7 +378,10 @@ def check_plan():
  assert len({d[0] for d in ALL_DESKS})==21 and all(len(c)==7 for c in CREWS.values())
  assert all(tuple(d[4] for d in c)==DESK_TITLES for c in CREWS.values())
  # Until a crew is pinned and enabled, every hour keeps the original seven.
- assert crew_desks(stamp("2026-12-27T19:00:00Z")) is DESKS
+ with patch.object(module,"NEW_CREWS_FROM",stamp("2099-01-01T00:00:00Z")):
+  assert crew_desks(stamp("2026-12-27T19:00:00Z")) is DESKS
+ with patch.object(module,"crew_ready",lambda name:False):
+  assert crew_desks(stamp("2026-12-28T19:00:00Z")) is DESKS
  with patch.object(module,"NEW_CREWS_FROM",stamp("2026-01-01T00:00:00Z")),patch.object(module,"crew_ready",lambda name:True):
   assert crew_desks(stamp("2026-12-27T19:00:00Z")) is EVENING and crew_desks(stamp("2026-12-28T03:00:00Z")) is OVERNIGHT
   assert crew_desks(stamp("2026-12-27T16:00:00Z")) is DESKS
