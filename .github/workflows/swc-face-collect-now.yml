@@ -1,0 +1,28 @@
+name: SWC face collect now (copy finished samples, no publishing)
+on:
+  push:
+    branches: [claude/voice-audition]
+    paths: ['.github/workflows/swc-face-collect-now.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '52134042531'
+          github-token: ${{ github.token }}
+          pattern: face-*
+          path: faces
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir out; find faces -name '*.png' -exec cp {} out/ \; ; cd out; ls
+          git init -q -b claude/face-audition-early
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Early face samples"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:claude/face-audition-early
