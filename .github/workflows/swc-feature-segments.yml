@@ -99,8 +99,9 @@ jobs:
           cp "$p/out/segment.mp4" "$RUNNER_TEMP/sample/${{ matrix.kind }}.mp4"
           cp "$p/out/receipt.json" "$RUNNER_TEMP/sample/${{ matrix.kind }}-receipt.json"
           cp "$RUNNER_TEMP/feature/feature.json" "$RUNNER_TEMP/sample/${{ matrix.kind }}-feature.json"
-          still=$(ls "$p/out"/board-01.png "$p/out"/plate-001.png 2>/dev/null | head -1)
-          cp "$still" "$RUNNER_TEMP/sample/${{ matrix.kind }}-still.png"
+          for still in "$p/out/board-01.png" "$p/out/plate-003.png"; do
+            if [[ -f "$still" ]]; then cp "$still" "$RUNNER_TEMP/sample/${{ matrix.kind }}-still.png"; break; fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: sample-${{ matrix.kind }}
