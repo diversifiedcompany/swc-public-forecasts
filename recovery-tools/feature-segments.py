@@ -282,16 +282,23 @@ def schedule_games(air):
     entered from the leagues' published schedules (facts only, no logos)."""
     src = switch()["sports"]["scheduleSource"]
     assert src == "manual", "Only the manual published-schedule source is enabled"
-    rows = json.loads((HERE / "sports" / "schedule.json").read_text())["games"]
+    sched = json.loads((HERE / "sports" / "schedule.json").read_text())
+    age = (air - crew.stamp(sched["updated"])).total_seconds()
+    assert -86400 <= age <= 8 * 86400, "Season schedule list is out of date; segment held"
+    rows = sched["games"]
     out = []
     for g in rows:
         k = crew.stamp(g["kickoff"])
         if air - dt.timedelta(minutes=10) <= k <= air + dt.timedelta(hours=GAME_WINDOW_HOURS):
-            v = g.get("venue") or dict(zip(("stadium", "city", "lat", "lon", "roof"), NFL_VENUES[g["home"]]))
+            v = g.get("venue") or dict(zip(("stadium", "city", "lat", "lon", "roof"), NFL_VENUES[g.get("venueOf") or g["home"]]))
             assert v["roof"] in ("open", "dome", "retractable", "covered")
             out.append(dict(g, venue=v))
     out.sort(key=lambda g: (g["venue"]["roof"] != "open", g["kickoff"]))
-    return sorted(out[:MAX_GAMES], key=lambda g: g["kickoff"])
+    if len(out) > MAX_GAMES:
+        # Busy days: rotate through the slate hour by hour so every game gets airtime.
+        start = (int(air.timestamp() // 3600) * 3) % len(out)
+        out = (out + out)[start:start + MAX_GAMES]
+    return sorted(out, key=lambda g: g["kickoff"])
 
 
 def hourly_at(lat, lon, when):
@@ -418,7 +425,7 @@ def capture(kind, out, air):
                 print("Game held", matchup(g), type(e).__name__, e, flush=True)
         assert len(games) >= 2, "Too few games with verified kickoff forecasts"
         body = build_sports(games, air, desk, s["name"])
-        data = dict(games=games, logos=False, serious=any(g.get("alerts") for g in games))
+        data = dict(games=games, logos=False, serious=all(g.get("alerts") for g in games))
     j = dict(kind=kind, title=s["name"], crew=crew_name, desk=desk[0], name=desk[1], voice=desk[2], lang=desk[3],
              portrait=desk[5], capturedAt=t.isoformat(), airAt=air.isoformat(), label=crew.p_label(air), **body, **data)
     validate(j)
@@ -496,7 +503,8 @@ def render(root, out, models):
     cap.release(); assert n >= 30 and changes >= max(12, n // 8), "Actual presenter animation failed"
     mix, audio_mix = music_mix(audio, rate, production)
     if j["kind"] == "sports" and not j.get("serious"):
-        mix = np.clip(mix + sports_cue_effects(np, rate, cues, len(mix)), -.98, .98)
+        alerted = [k for k, g in enumerate(j["games"]) if g.get("alerts")]
+        mix = np.clip(mix + sports_cue_effects(np, rate, cues, len(mix), alerted), -.98, .98)
         audio_mix["effects"] = "original synthesized cheer, scoreboard buzzer and referee whistle"
     sf.write(out / "mix.wav", mix, rate)
     if j["kind"] == "sports": scoreboard_plates(j, out, cues)
@@ -624,6 +632,7 @@ def plates(j, out, cues, duration, logo_bytes=None):
 # ---------------- tests ----------------
 
 def test():
+    import numpy as np
     s = switch()
     assert s["attractions"]["enabled"] is False and s["sports"]["enabled"] is False, "Both segments stay off until approved"
     air = crew.stamp("2026-12-27T21:00:00Z")
@@ -655,6 +664,10 @@ def test():
     m = game_words(bowl, air)
     assert m[0].startswith("Tomorrow afternoon, in the Military Bowl, Virginia Tech and Army meet") and len(m) == 3, m
     assert game_line(dome_g) == "New York Giants at Detroit Lions | 7:15 PM CT | Indoors | outside 38 F", game_line(dome_g)
+    cues_t = [("intro", None, 3), ("row", 0, 4), ("row", 1, 4), ("row", 2, 4), ("row", None, 3)]
+    fxt = sports_cue_effects(np, 24000, cues_t, 18 * 24000, alerted=[1])
+    assert abs(fxt[int(11 * 24000):int(11.6 * 24000)]).max() > 0, "whistle into a clear game"
+    assert abs(fxt[int(7 * 24000):int(7.6 * 24000)]).max() == 0, "no whistle into an alerted game"
     sp_ = build_sports([open_g, dome_g, bowl], air, crew.EVENING[1], "Game Day Forecast")
     j = dict(kind="sports", title="Game Day Forecast", **sp_)
     validate(j)
@@ -751,14 +764,16 @@ def sports_open_audio(np, rate, seconds=3.0):
     return np.clip(out, -.98, .98)
 
 
-def sports_cue_effects(np, rate, cues, total):
-    """Whistle as each new game starts, a final buzzer at the close; quiet under the voice."""
+def sports_cue_effects(np, rate, cues, total, alerted=()):
+    """Mixed into the segment: whistle as each new game starts, a final buzzer at the
+    close, quiet under the voice. Owner rule: no whistle into a game under an
+    official alert; no closing buzzer if every game is under one."""
     fx = sports_effects(np, rate)
-    out = np.zeros(total); t = 0; last = None
+    out = np.zeros(total); t = 0; last = None; alerted = set(alerted)
     for kind, row, seconds in cues:
-        if kind == "row" and row is not None and row != last and last is not None:
+        if kind == "row" and row is not None and row != last and last is not None and row not in alerted:
             add_at(np, out, fx["whistle"], int(t * rate), .09)
-        if kind == "row" and row is None:
+        if kind == "row" and row is None and not (alerted and all(r in alerted for r in {c[1] for c in cues if c[1] is not None})):
             add_at(np, out, fx["buzzer"], max(0, total - len(fx["buzzer"]) - int(.1 * rate)), .14)
         if kind == "row" and row is not None: last = row
         t += seconds

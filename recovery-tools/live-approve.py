@@ -18,7 +18,7 @@ def identity(r,j,raw,data,air,t):
     need(hashlib.sha256(raw).hexdigest()==r["captureSha256"],"Capture hash")
     need(type(r["bytes"]) is int and 0<r["bytes"]<=100*1024**2 and len(data)==r["bytes"] and hashlib.sha256(data).hexdigest()==r["sha256"],"Media hash/bytes")
     need(300<=float(r["duration"])<=420 and r["status"]=="rendered-not-published","Not a normal-length completed edition")
-    op=r["opening"];need(op["duration"]==3 and op["videoFrames"]==75 and op["title"]=="Hourly Forecast" and op["theme"]=="original-house-palette-hourly-v1" and -35<op["meanVolume"]<-8,"Approved opening missing")
+    op=r["opening"];need(op["duration"]==3 and op["videoFrames"]==75 and op["title"]=="Hourly Forecast" and op["theme"] in ("original-house-palette-hourly-v1","upbeat-three-chime-v2") and -35<op["meanVolume"]<-8,"Approved opening missing")
     cast=tuple(x["voice"] for x in r["desks"])
     crew=j.get("crew","morning")
     need(crew in m.CREWS and crew in ("morning",m.crew_name(air)),"Crew identity")

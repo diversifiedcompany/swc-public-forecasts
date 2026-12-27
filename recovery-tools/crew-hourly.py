@@ -1517,17 +1517,28 @@ def render(root,index,out,models):
  receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=round(speed*native,6),voiceEngine="chatterbox-turbo" if chatter else "kokoro-82m",routineBodyTempo=round(max(pace,1.0) if pace>1.005 else 1.0,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
- # Original three-second station-news motif from the existing house palette.
- # This is separate from the unchanged ordinary narration bed.
+ # Owner, Dec 27 2026: replace the slow chord motif with three bright, upbeat
+ # chimes. Original synthesis (no third-party audio): rising bell tones over a
+ # light major lift, three seconds, used by the hourly and the feature segments.
  import math,wave,array
  rate=48000
- palette=((38,54,57,61,64),(40,52,57,59,66),(38,54,57,61,64))
+ bells=((0.00,659.26),(0.20,880.00),(0.40,1108.73))   # rising, not any known jingle
+ partials=((1.0,1.0,1.5),(2.0,.45,.8),(2.76,.30,.55),(5.40,.16,.3),(8.93,.08,.18))
+ lift=(440.00,554.37,659.26)
  data=array.array("h")
  for i in range(3*rate):
-  t=i/rate;k=min(2,int(t));x=t-k
-  env=min(1,x/.035,(1-x)/.12)*min(1,(3-t)/.18)
-  v=sum(.032*math.sin(2*math.pi*440*2**((note-69)/12)*x) for note in palette[k])
-  data.append(round(32767*env*v))
+  t=i/rate;v=0.0
+  for start,f in bells:
+   x=t-start
+   if x<0:continue
+   a=min(1,x/.004)
+   for ratio,amp,decay in partials:v+=.11*a*amp*math.exp(-x/decay)*math.sin(2*math.pi*f*ratio*x)
+  y=t-.40
+  if y>0:
+   pad=min(1,y/.25)*min(1,max(0,(2.95-t))/.6)
+   v+=pad*sum(.022*math.sin(2*math.pi*f*y) for f in lift)
+  v*=min(1,(3-t)/.12)
+  data.append(round(32767*max(-.98,min(.98,v))))
  assert len(data)==3*rate and max(abs(v) for v in data)>1200
  if sys.byteorder!="little":data.byteswap()
  with wave.open(str(path),"wb") as w:
@@ -1548,7 +1559,7 @@ def hourly_opening(out):
  info=sp.run(["ffmpeg","-hide_banner","-nostdin","-i",str(v),"-vn","-af","volumedetect","-f","null","-"],capture_output=True,text=True,check=True).stderr
  mean=re.search(r"mean_volume: (-?[0-9.]+) dB",info)
  assert mean and -35<float(mean[1])<-8,"Opening theme inaudible or too loud"
- receipt=dict(duration=3,videoFrames=75,title="Hourly Forecast",theme="original-house-palette-hourly-v1",logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",sha256=sha(v),meanVolume=float(mean[1]))
+ receipt=dict(duration=3,videoFrames=75,title="Hourly Forecast",theme="upbeat-three-chime-v2",logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",sha256=sha(v),meanVolume=float(mean[1]))
  logo.unlink();sound.unlink()
  return v,receipt
 def assemble(root,segments,out):
