@@ -632,7 +632,8 @@ def plates(j, out, cues, duration, logo_bytes=None):
 # ---------------- tests ----------------
 
 def test():
-    import numpy as np
+    try: import numpy as np
+    except ImportError: np = None   # plain runner python: sound checks run in the render environment
     s = switch()
     assert s["attractions"]["enabled"] is False and s["sports"]["enabled"] is False, "Both segments stay off until approved"
     air = crew.stamp("2026-12-27T21:00:00Z")
@@ -664,10 +665,11 @@ def test():
     m = game_words(bowl, air)
     assert m[0].startswith("Tomorrow afternoon, in the Military Bowl, Virginia Tech and Army meet") and len(m) == 3, m
     assert game_line(dome_g) == "New York Giants at Detroit Lions | 7:15 PM CT | Indoors | outside 38 F", game_line(dome_g)
-    cues_t = [("intro", None, 3), ("row", 0, 4), ("row", 1, 4), ("row", 2, 4), ("row", None, 3)]
-    fxt = sports_cue_effects(np, 24000, cues_t, 18 * 24000, alerted=[1])
-    assert abs(fxt[int(11 * 24000):int(11.6 * 24000)]).max() > 0, "whistle into a clear game"
-    assert abs(fxt[int(7 * 24000):int(7.6 * 24000)]).max() == 0, "no whistle into an alerted game"
+    if np is not None:
+        cues_t = [("intro", None, 3), ("row", 0, 4), ("row", 1, 4), ("row", 2, 4), ("row", None, 3)]
+        fxt = sports_cue_effects(np, 24000, cues_t, 18 * 24000, alerted=[1])
+        assert abs(fxt[int(11 * 24000):int(11.6 * 24000)]).max() > 0, "whistle into a clear game"
+        assert abs(fxt[int(7 * 24000):int(7.6 * 24000)]).max() == 0, "no whistle into an alerted game"
     sp_ = build_sports([open_g, dome_g, bowl], air, crew.EVENING[1], "Game Day Forecast")
     j = dict(kind="sports", title="Game Day Forecast", **sp_)
     validate(j)
