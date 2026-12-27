@@ -1,0 +1,147 @@
+{
+  "kind": "attractions",
+  "title": "Destination Weather",
+  "crew": "evening",
+  "desk": "ethan-cole",
+  "name": "Ethan Cole",
+  "voice": "chatterbox:ethan-cole",
+  "lang": "en-us",
+  "portrait": "1f163e2904b881cd288e63b1afeae330ecd567b9",
+  "capturedAt": "2026-12-27T21:00:17+00:00",
+  "airAt": "2026-12-27T22:00:00+00:00",
+  "label": "4 PM CST",
+  "lines": [
+    "Monument Valley | This Afternoon: 38 F | Sunny",
+    "Grand Teton National Park | This Afternoon: 27 F | Isolated Snow Showers",
+    "Acadia National Park | This Afternoon: 45 F | Cloudy | ALERT",
+    "Mount Fuji | 25 F | Clear skies",
+    "Stonehenge | 51 F | Cloudy skies"
+  ],
+  "sentences": [
+    "Let's check Monument Valley on the Utah and Arizona line.",
+    "This afternoon, the sun will be out, and temperatures should reach about 38 degrees.",
+    "Let's check Grand Teton National Park in Wyoming.",
+    "This afternoon, isolated snow showers are possible, and temperatures should reach about 27 degrees.",
+    "Let's check Acadia National Park on the coast of Maine.",
+    "This afternoon, clouds will fill the sky, and temperatures should reach about 45 degrees.",
+    "The National Weather Service has a flood watch and a high wind watch in effect there. If you're in the area, follow the instructions from local officials.",
+    "Over at Mount Fuji from Lake Kawaguchi, Japan, it's around seven o'clock in the morning local time.",
+    "Expect clear skies, with temperatures near 25 degrees.",
+    "Over at Stonehenge in England, it's around ten o'clock in the evening local time.",
+    "Expect cloudy skies, with temperatures near 51 degrees.",
+    "If you're heading out to see the sights, check the latest forecast before you go."
+  ],
+  "rows": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3,
+    3,
+    4,
+    4,
+    null
+  ],
+  "intro": "I'm Ethan Cole with Stevens Weather Center, and this is Destination Weather.",
+  "source": "MET Norway via SWC (CC BY 4.0); National Weather Service",
+  "items": [
+    {
+      "kind": "us",
+      "name": "Monument Valley",
+      "place": "on the Utah and Arizona line",
+      "lat": 36.998,
+      "lon": -110.0985,
+      "zone": "America/Denver",
+      "period": {
+        "chance": 0,
+        "period": "This Afternoon",
+        "temp": 38,
+        "conditions": "Sunny",
+        "start": "2026-12-27T14:00:00-07:00",
+        "end": "2026-12-27T18:00:00-07:00",
+        "day": true,
+        "detail": "Sunny, with a high near 38. Northwest wind around 5 mph.",
+        "wind": "NW 5 mph"
+      },
+      "issue": "2026-12-27T18:32:08+00:00",
+      "source": "National Weather Service",
+      "alerts": []
+    },
+    {
+      "kind": "us",
+      "name": "Grand Teton National Park",
+      "place": "in Wyoming",
+      "lat": 43.7904,
+      "lon": -110.6818,
+      "zone": "America/Denver",
+      "period": {
+        "chance": 19,
+        "period": "This Afternoon",
+        "temp": 27,
+        "conditions": "Isolated Snow Showers",
+        "start": "2026-12-27T14:00:00-07:00",
+        "end": "2026-12-27T18:00:00-07:00",
+        "day": true,
+        "detail": "Isolated snow showers before 3pm. Sunny. High near 27, with temperatures falling to around 19 in the afternoon. South wind around 8 mph. Chance of precipitation is 20%.",
+        "wind": "S 8 mph"
+      },
+      "issue": "2026-12-27T20:47:12+00:00",
+      "source": "National Weather Service",
+      "alerts": []
+    },
+    {
+      "kind": "us",
+      "name": "Acadia National Park",
+      "place": "on the coast of Maine",
+      "lat": 44.3386,
+      "lon": -68.2733,
+      "zone": "America/New_York",
+      "period": {
+        "chance": 0,
+        "period": "This Afternoon",
+        "temp": 45,
+        "conditions": "Cloudy",
+        "start": "2026-12-27T16:00:00-05:00",
+        "end": "2026-12-27T18:00:00-05:00",
+        "day": true,
+        "detail": "Cloudy, with a high near 45. Wind around 0 mph.",
+        "wind": "0 mph"
+      },
+      "issue": "2026-12-27T20:02:15+00:00",
+      "source": "National Weather Service",
+      "alerts": [
+        "Flood Watch",
+        "High Wind Watch"
+      ]
+    },
+    {
+      "kind": "world",
+      "name": "Mount Fuji",
+      "place": "from Lake Kawaguchi, Japan",
+      "lat": 35.4983,
+      "lon": 138.7611,
+      "zone": "Asia/Tokyo",
+      "temp": 25,
+      "symbol": "clearsky_day",
+      "valid": "2026-12-27T22:00:00Z",
+      "issue": "2026-12-27T19:17:10+00:00",
+      "source": "MET Norway via SWC (CC BY 4.0)"
+    },
+    {
+      "kind": "world",
+      "name": "Stonehenge",
+      "place": "in England",
+      "lat": 51.1789,
+      "lon": -1.8262,
+      "zone": "Europe/London",
+      "temp": 51,
+      "symbol": "cloudy",
+      "valid": "2026-12-27T22:00:00Z",
+      "issue": "2026-12-27T19:17:10+00:00",
+      "source": "MET Norway via SWC (CC BY 4.0)"
+    }
+  ]
+}
