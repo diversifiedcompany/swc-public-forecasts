@@ -18,5 +18,11 @@ def get(url, *a, **k):
     return real_get(url, *a, **k)
 m.get = get
 assert m.crew_desks(m.stamp(air)) is m.EVENING
-m.render(root, index, work / "out", models)
+try:
+    m.render(root, index, work / "out", models)
+except BaseException:
+    import traceback
+    for line in traceback.format_exc().strip().splitlines()[-12:]:
+        print("::error::" + line.replace("%", "%25"), flush=True)
+    raise
 print("::warning::render trial ok for", j["reports"][index]["id"])
