@@ -1,0 +1,54 @@
+name: SWC voice audition (samples only, no publishing)
+# Runs only on this branch. Writes nothing to the repository and publishes nothing.
+on:
+  push:
+    branches: [claude/voice-audition]
+    paths: ['.github/workflows/swc-voice-audition.yml', 'recovery-tools/voice_audition.py']
+permissions:
+  contents: read
+concurrency:
+  group: swc-voice-audition
+  cancel-in-progress: true
+jobs:
+  audition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        voice: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14']
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: recovery-tools/voice_audition.py
+          sparse-checkout-cone-mode: false
+      - name: Install free voice models (CPU)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all ffmpeg >/dev/null || true
+          python -m venv "$RUNNER_TEMP/qwen"
+          "$RUNNER_TEMP/qwen/bin/pip" install -q --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+          "$RUNNER_TEMP/qwen/bin/pip" install -q qwen-tts soundfile
+          python -m venv "$RUNNER_TEMP/cb"
+          "$RUNNER_TEMP/cb/bin/pip" install -q --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchaudio==2.6.0
+          "$RUNNER_TEMP/cb/bin/pip" install -q 'chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217'
+      - name: Design voice (Qwen3-TTS VoiceDesign)
+        timeout-minutes: 40
+        run: '"$RUNNER_TEMP/qwen/bin/python" recovery-tools/voice_audition.py design ${{ matrix.voice }} "$RUNNER_TEMP/out"'
+      - name: Read the same text with Chatterbox Turbo
+        timeout-minutes: 20
+        continue-on-error: true
+        run: '"$RUNNER_TEMP/cb/bin/python" recovery-tools/voice_audition.py clone ${{ matrix.voice }} "$RUNNER_TEMP/out"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: voice-${{ matrix.voice }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+          retention-days: 3
