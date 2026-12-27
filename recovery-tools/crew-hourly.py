@@ -12,7 +12,13 @@ DESKS=[
 ("lila-stone","Lila Stone","bf_emma","en-gb","World weather","d79d052af0fb32f4d06bf24c7f0d631ec25fd9a4"),
 ("tyler-gale","Tyler Gale","am_fenrir","en-us","Official weather alerts","124b8fe4e5b8eabb876c30e89cc804d289f6ba6c"),
 ("marina-cross","Marina Cross","af_kore","en-us","Tropical and coastal weather","e7a47fc422563729bf8bd9f5c03bafa5d0cc1f75")]
-VOICE_SPEEDS={"ava-hart":1.05,"grant-mercer":1.06,"elena-frost":1.05,"noah-skye":1.04,"lila-stone":1.05,"tyler-gale":1.02,"marina-cross":1.05}
+# Owner request 2026-12-27: read at the voice model's natural speed. A desk
+# that runs over its time budget is sped up by the voice model itself, not
+# by an audio time-stretch, and never past ROUTINE_MAX_TEMPO overall.
+VOICE_SPEEDS={"ava-hart":1.0,"grant-mercer":1.0,"elena-frost":1.0,"noah-skye":1.0,"lila-stone":1.0,"tyler-gale":1.0,"marina-cross":1.0}
+ROUTINE_MAX_TEMPO=1.14
+# Breath between sentences, in seconds (was a flat 0.2).
+SENTENCE_PAUSE=0.3
 LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","af_kore")
 def delivery_speed(desk):return VOICE_SPEEDS[desk]
 # Retain every narrated sentence; only modestly tighten routine body speech
@@ -22,7 +28,7 @@ def routine_pace_factor(desk,serious,total,intro):
  if serious or desk not in ROUTINE_DESK_BUDGET:return 1.0
  budget=ROUTINE_DESK_BUDGET[desk]
  if total<=budget or not 0<intro<budget:return 1.0
- return min(1.14,max(1.0,(total-intro)/(budget-intro)))
+ return min(ROUTINE_MAX_TEMPO,max(1.0,(total-intro)/(budget-intro)))
 def paced_body_bytes(raw,rate,factor):
  # Pitch-preserving tempo adjustment, never trim a sentence or the presenter intro.
  return sp.check_output(["ffmpeg","-nostdin","-v","error","-xerror","-f","f32le","-ar",str(rate),"-ac","1","-i","pipe:0","-af",f"atempo={factor:.8f}","-f","f32le","pipe:1"],input=raw,timeout=20)
@@ -286,7 +292,7 @@ def check_plan():
  assert routine_detailed_words(dict(safe_period,wind=""))==words(safe_period)
  assert len(routine_detailed_words(safe_period).split())<len(detailed_words(safe_period).split())
  assert "partly sunny" not in words(safe_period).lower()
- assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(1<speed<=1.06 for speed in VOICE_SPEEDS.values())
+ assert set(VOICE_SPEEDS)=={d[0] for d in DESKS} and all(speed==1.0 for speed in VOICE_SPEEDS.values())
  assert routine_pace_factor("ava-hart",False,54,3)==1
  assert 1<routine_pace_factor("ava-hart",False,66,3)<=1.14
  assert routine_pace_factor("noah-skye",False,120,3)==1.14
@@ -1162,7 +1168,6 @@ def render(root,index,out,models):
  assert len(intro)>2*rate and np.max(np.abs(intro))>.02
  # Separate complete sentences into actual speech cues, never arbitrary visual timers.
  sentences,forecast_rows=forecast_highlights(j,index)
- chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
  bits=d.get("dramas",[]) or ([d["drama"]] if d.get("drama") else [])
  assert not (d["serious"] and bits),"No comedy in serious coverage"
  after={};drama_rows={}
@@ -1172,21 +1177,34 @@ def render(root,index,out,models):
   if pos is None:continue
   if index in (0,1,2,6) and pos+1<len(sentences) and sentences[pos+1].startswith(("The wind ","Expect ","Winds should stay calm.")):pos+=1
   after.setdefault(pos,[]).append(k);drama_rows[k]=forecast_rows[pos]
- for i,phrase in enumerate(sentences):
-  body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=speed)
-  body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
-  start=sum(len(x) for x in chunks)/rate
-  chunks.append(np.zeros(rate//5,dtype=np.float32));chunks.append(body)
-  cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
-  for k in after.get(i,[]):
-   body,body_rate=tts.create(pronunciation(bits[k]["text"]),voice=d["voice"],lang=d["lang"],speed=speed)
+ pause=np.zeros(round(rate*SENTENCE_PAUSE),dtype=np.float32)
+ def narrate(body_speed):
+  # Whole sentences, each its own speech cue; the intro keeps the base speed.
+  chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
+  for i,phrase in enumerate(sentences):
+   body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=body_speed)
    body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
-   chunks.extend([np.zeros(rate//5,dtype=np.float32),body]);cues.append(("drama",k,(len(body)+rate//5)/rate))
+   start=sum(len(x) for x in chunks)/rate
+   chunks.append(pause);chunks.append(body)
+   cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
+   for k in after.get(i,[]):
+    body,body_rate=tts.create(pronunciation(bits[k]["text"]),voice=d["voice"],lang=d["lang"],speed=body_speed)
+    body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
+    chunks.extend([pause,body]);cues.append(("drama",k,(len(body)+len(pause))/rate))
+  return chunks,cues
+ chunks,cues=narrate(speed)
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
  duration=len(audio)/rate;assert 8<duration<150
- pace=routine_pace_factor(d["id"],d["serious"],duration,len(intro)/rate)
- if pace>1:
+ native=routine_pace_factor(d["id"],d["serious"],duration,len(intro)/rate)
+ if native>1:
+  # Over budget: re-read the body with the voice model's own speed control.
+  chunks,cues=narrate(speed*native)
+  audio=np.concatenate(chunks);duration=len(audio)/rate
+ # Any small remainder uses the earlier pitch-preserving stretch, capped so
+ # the combined speed-up never exceeds ROUTINE_MAX_TEMPO.
+ pace=min(routine_pace_factor(d["id"],d["serious"],duration,len(intro)/rate),ROUTINE_MAX_TEMPO/native)
+ if pace>1.005:
   # Pace each speech cue independently and use its measured sample count.
   paced_chunks=[intro];paced_cues=[cues[0]]
   for n,(kind,k,seconds) in enumerate(cues[1:]):
@@ -1378,7 +1396,7 @@ def render(root,index,out,models):
   filters=f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{min(on_camera,n/25):.6f})',format=yuv420p[v]"
  call(command+["-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=speed,routineBodyTempo=round(pace,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=round(speed*native,6),routineBodyTempo=round(max(pace,1.0) if pace>1.005 else 1.0,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.
