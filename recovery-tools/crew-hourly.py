@@ -143,7 +143,7 @@ def exact_request_commit(root,head):
 def recovery_mode():return os.getenv("SWC_FRESH_RECOVERY")=="1"
 def window(air,capture=False,late=False):
  delta=(air-now()).total_seconds()
- valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=900) if not capture else (300<=delta<=900)
+ valid=(-2100<delta<=0) if late and not capture else (-480<=delta<=0) if late else (-600<delta<=1200) if not capture else (300<=delta<=1200)
  if recovery_mode() and late:valid=(-1200<=delta<=0) if capture else (-2100<delta<=0)
  assert valid,"Outside authorized hourly production window"
 def requested_plan(root,air,t=None):
@@ -152,12 +152,12 @@ def requested_plan(root,air,t=None):
  key=local.strftime("%Y-%m-%d-%H")+("-fold1" if local.fold else "")
  delta=(air-t).total_seconds()
  late=(-1200 if recovery_mode() else -480)<=delta<=0
- eligible=air.minute==air.second==air.microsecond==0 and (late or 300<=delta<=900) and not (root/("fresh-recovery" if recovery_mode() else "recovery")/key).exists()
+ eligible=air.minute==air.second==air.microsecond==0 and (late or 300<=delta<=1200) and not (root/("fresh-recovery" if recovery_mode() else "recovery")/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=p_label(air),late=late)
 def plan(root,t=None):
  t=t or now()
  air,key,label=target(t)
- eligible=45<=t.minute<=54 and not (root/"recovery"/key).exists()
+ eligible=40<=t.minute<=54 and not (root/"recovery"/key).exists()
  return dict(eligible=eligible,slot=key,airAt=air.isoformat(),label=label)
 def check_plan():
  assert explicit_request_change({"head_commit":{"modified":["recovery-tools/hourly-request.json"]}})
@@ -354,6 +354,8 @@ def check_plan():
   assert requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]
   assert not requested_plan(p,air,air+dt.timedelta(minutes=9))["eligible"]
   assert requested_plan(p,air,air-dt.timedelta(minutes=12))["eligible"]
+  assert requested_plan(p,air,air-dt.timedelta(minutes=20))["eligible"]
+  assert not requested_plan(p,air,air-dt.timedelta(minutes=20,seconds=1))["eligible"]
   assert not requested_plan(p,air,air-dt.timedelta(minutes=30))["eligible"]
   (p/"recovery"/"2026-12-12-04").mkdir(parents=True)
   assert not requested_plan(p,air,air+dt.timedelta(minutes=2))["eligible"]

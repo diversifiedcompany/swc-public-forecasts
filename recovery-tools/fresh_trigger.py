@@ -23,7 +23,7 @@ def bounded(air, now):
     if air.minute or air.second or air.microsecond:
         raise ValueError("Not an exact hourly slot")
     delta = (air-now).total_seconds()
-    if not -1200 < delta <= 900:
+    if not -1200 < delta <= 1200:
         raise ValueError("Recovery request outside bounded window")
     return air
 
@@ -41,7 +41,7 @@ def failure_air(event, capture, now):
     captured = stamp(capture["capturedAt"])
     if capture.get("late") is True or capture.get("slot") != slot(air):
         raise ValueError("Wrong source slot")
-    if not 300 <= (air-captured).total_seconds() <= 900 or captured > now:
+    if not 300 <= (air-captured).total_seconds() <= 1200 or captured > now:
         raise ValueError("Source capture not within preair window")
     if capture.get("id") != captured.strftime("swc-%Y%m%dT%H%M%SZ"):
         raise ValueError("Source capture identity mismatch")

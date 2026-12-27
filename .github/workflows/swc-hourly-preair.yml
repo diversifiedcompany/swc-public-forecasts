@@ -99,12 +99,12 @@ jobs:
           else:
               air=crew.target(now)[0]
           delta=(air-now).total_seconds()
-          if 1200<delta<=1800:
-              time.sleep(delta-1195)
+          if 1500<delta<=1800:
+              time.sleep(delta-1495)
           plan=crew.requested_plan(root,air)
           remaining=(air-crew.now()).total_seconds()
-          if 900<remaining<=1200:
-              # Only software preparation may begin before the 15-minute window.
+          if 1200<remaining<=1500:
+              # Only software preparation may begin before the 20-minute window.
               plan["eligible"]=(air.minute==air.second==air.microsecond==0
 
                   and not (root/"recovery"/plan["slot"]).exists())
@@ -151,13 +151,13 @@ jobs:
           python3 - "${{ needs.plan.outputs.air_at }}" <<'PY'
           import datetime as dt,sys,time
           remaining=(dt.datetime.fromisoformat(sys.argv[1])-dt.datetime.now(dt.timezone.utc)).total_seconds()
-          assert remaining<=1200
+          assert remaining<=1500
           # If checkout missed the five-minute cutoff, take the first new
           # official snapshot after airtime. Never use a rejected snapshot.
           if 0 < remaining < 315:
               time.sleep(remaining+1)
           else:
-              time.sleep(max(0,remaining-895))
+              time.sleep(max(0,remaining-1195))
           PY
           test ! -e "recovery/${{ needs.plan.outputs.slot }}"
           git fetch --no-tags --depth=1 origin main
@@ -347,7 +347,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 40
     permissions:
       contents: write
       actions: read
