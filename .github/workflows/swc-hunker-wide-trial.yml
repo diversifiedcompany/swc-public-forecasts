@@ -1,0 +1,51 @@
+name: SWC Hunker wide trial data (not aired)
+# Trial only. Fetches the free weather data for a Hunker Status sample.
+# The station does not read anything on this branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/hunker-wide-trial]
+    paths: ['.github/workflows/swc-hunker-wide-trial.yml', 'recovery-tools/hunker-wide-fetch.py', 'recovery-tools/hunker-wide-candidates.json']
+permissions:
+  contents: read
+concurrency:
+  group: swc-hunker-wide-trial
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/hunker-wide-fetch.py
+            /recovery-tools/hunker-wide-candidates.json
+      - run: python3 recovery-tools/hunker-wide-fetch.py recovery-tools/hunker-wide-candidates.json "$RUNNER_TEMP/hunker-data.json.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hunker-data
+          path: ${{ runner.temp }}/hunker-data.json.gz
+          retention-days: 2
+  collect:
+    needs: fetch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hunker-data
+          path: data
+      - run: |
+          set -euo pipefail
+          git init -q out && cd out
+          git config user.name 'SWC Hunker trial'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -q -b claude/hunker-wide-samples
+          cp ../data/* .
+          git add . && git commit -qm "Hunker wide trial data (not aired)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:claude/hunker-wide-samples
