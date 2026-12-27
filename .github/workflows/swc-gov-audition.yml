@@ -1,0 +1,40 @@
+name: SWC gov pronunciation audition (trial only)
+on:
+  push:
+    branches: [claude/gov-audition]
+    paths: ['.github/workflows/swc-gov-audition.yml']
+permissions:
+  contents: write
+jobs:
+  audition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+      - uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/huggingface
+          key: swc-chatterbox-turbo-ab55923-v1
+      - name: Voice three spellings with Rachel Thorne and Marcus Fairley
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y -qq --no-install-recommends ffmpeg
+          c="$RUNNER_TEMP/cb"; python3 -m venv "$c"
+          "$c/bin/pip" install -q --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0' 'torchaudio==2.6.0'
+          "$c/bin/pip" install -q --disable-pip-version-check 'chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217' soundfile
+          printf '%s\n' '["Check the latest instructions at weather dot gov.", "Check the latest instructions at weather dot guhv.", "Check the latest instructions at weather dot guv."]' > lines.json
+          mkdir -p out samples
+          for host in rachel-thorne marcus-fairley; do
+            rm -f out/*.wav
+            "$c/bin/python" recovery-tools/voice_chatterbox.py "recovery-tools/voices/$host.wav" lines.json out
+            n=0; for v in A-gov B-guhv C-guv-now; do ffmpeg -v error -y -i out/line-00$n.wav -b:a 128k "samples/$host-$v.mp3"; n=$((n+1)); done
+          done
+          cd samples && git init -q && git checkout -q -b claude/gov-audition-samples && git add . && git -c user.name='SWC audition' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'gov audition samples (not aired)'
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:claude/gov-audition-samples
