@@ -680,9 +680,6 @@ def main():
     raise SystemExit("unknown command")
 
 
-if __name__ == "__main__":
-    main()
-
 
 # ---------------- sports look and sound (owner, Dec 27 2026) ----------------
 # Original SWC scoreboard template: each game is a scoreboard panel with the
@@ -900,3 +897,7 @@ def sports_title_card(out, title, quiet=False):
     v = out / "opening.mp4"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", "25", "-i", png, "-i", wav, "-vf", "format=yuv420p", "-t", "3", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", v])
     return v, None
+
+
+if __name__ == "__main__":
+    main()

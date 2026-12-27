@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [attractions, sports]
+        kind: [sports]
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
@@ -123,10 +123,10 @@ jobs:
         run: |
           set -euo pipefail
           ls -la samples
-          git init -q out && cd out
+          git clone -q --depth 1 --branch claude/feature-segments-samples "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out || { git init -q out && git -C out checkout -q -b claude/feature-segments-samples; }
+          cd out
           git config user.name 'SWC feature trial'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git checkout -q -b claude/feature-segments-samples
           cp ../samples/* .
           git add . && git commit -qm "Feature segment trial samples (not aired)"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:claude/feature-segments-samples
