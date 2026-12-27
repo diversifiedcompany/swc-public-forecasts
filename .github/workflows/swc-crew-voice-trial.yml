@@ -1,0 +1,70 @@
+name: SWC crew voice trial (no publishing)
+on:
+  push:
+    branches: [claude/three-crews-broadcast]
+    paths: ['.github/workflows/swc-crew-voice-trial.yml', 'recovery-tools/crew_voice_trial.py', 'recovery-tools/voice_chatterbox.py']
+permissions:
+  contents: write
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: maya-brooks, index: 0}
+          - {host: priya-marsh, index: 3}
+          - {host: victor-banks, index: 5}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /recovery-tools/
+            /recovery/2026-12-27-09/edition.json
+      - uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/huggingface
+          key: swc-chatterbox-turbo-ab55923-v1
+      - name: Prepare Chatterbox (same steps as the hourly workflow)
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          c="$RUNNER_TEMP/chatterbox"
+          python3 -m venv "$c"
+          "$c/bin/pip" install -q --disable-pip-version-check --timeout 30 --retries 2 --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0' 'torchaudio==2.6.0'
+          "$c/bin/pip" install -q --disable-pip-version-check --timeout 30 --retries 2 'chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217' soundfile
+          "$c/bin/python" -c "from chatterbox.tts_turbo import ChatterboxTurboTTS; ChatterboxTurboTTS.from_pretrained(device='cpu'); print('Chatterbox ready')"
+          echo "SWC_CHATTERBOX_PYTHON=$c/bin/python" >> "$GITHUB_ENV"
+          echo "::warning::Chatterbox setup took $(( $(date +%s) - start )) s"
+      - name: Voice a real desk script
+        run: |
+          python3 -m venv "$RUNNER_TEMP/k"; "$RUNNER_TEMP/k/bin/pip" install -q numpy soundfile
+          "$RUNNER_TEMP/k/bin/python" recovery-tools/crew_voice_trial.py recovery/2026-12-27-09/edition.json ${{ matrix.host }} ${{ matrix.index }} out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trial-${{ matrix.host }}
+          path: out/*-desk*
+          retention-days: 2
+  collect:
+    needs: trial
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trial-*
+          path: t
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir o; find t -type f -exec cp {} o/ \; ; cd o; ls
+          git init -q -b claude/crew-voice-trial
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Crew voice trial (not for broadcast)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:claude/crew-voice-trial
