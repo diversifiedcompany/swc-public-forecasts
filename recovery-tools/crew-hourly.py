@@ -12,6 +12,44 @@ DESKS=[
 ("lila-stone","Lila Stone","bf_emma","en-gb","World weather","d79d052af0fb32f4d06bf24c7f0d631ec25fd9a4"),
 ("tyler-gale","Tyler Gale","am_fenrir","en-us","Official weather alerts","124b8fe4e5b8eabb876c30e89cc804d289f6ba6c"),
 ("marina-cross","Marina Cross","af_kore","en-us","Tropical and coastal weather","e7a47fc422563729bf8bd9f5c03bafa5d0cc1f75")]
+# Owner decision 2026-12-27: three crews of seven, America/Chicago every day.
+# Morning 4 AM-12 PM is the original seven (DESKS, unchanged). The Evening and
+# Overnight crews use Chatterbox voices from approved references in voices/.
+# Their portrait hashes are the git blob SHA-1 of the published site portraits.
+DESK_TITLES=tuple(d[4] for d in DESKS)
+def _crew(rows):
+ assert len(rows)==7
+ return [(i,n,"chatterbox:"+i,"en-us",DESK_TITLES[k],h) for k,(i,n,h) in enumerate(rows)]
+EVENING=_crew([
+("maya-brooks","Maya Brooks",None),("derek-hollis","Derek Hollis",None),("nadia-hale","Nadia Hale",None),
+("ethan-cole","Ethan Cole",None),("daniel-okafor","Daniel Okafor",None),("rachel-thorne","Rachel Thorne",None),
+("isla-monroe","Isla Monroe",None)])
+OVERNIGHT=_crew([
+("caleb-rowan","Caleb Rowan",None),("sofia-vale","Sofia Vale",None),("marcus-fairley","Marcus Fairley",None),
+("priya-marsh","Priya Marsh",None),("yuki-lane","Yuki Lane",None),("victor-banks","Victor Banks",None),
+("owen-bayliss","Owen Bayliss",None)])
+CREWS={"morning":DESKS,"evening":EVENING,"overnight":OVERNIGHT}
+CREW_HOURS=(("morning",4,12),("evening",12,20),("overnight",20,4))
+# First air time (UTC) at which the Evening and Overnight crews may be used.
+# Until then, and for any crew whose portraits are not yet pinned, the
+# Morning crew keeps every hour exactly as before.
+NEW_CREWS_FROM=dt.datetime(2099,1,1,tzinfo=U)
+def crew_name(air):
+ h=air.astimezone(CT).hour
+ for name,a,b in CREW_HOURS:
+  if (a<=h<b) if a<b else (h>=a or h<b):return name
+def crew_ready(name):
+ m=pl.Path(__file__).with_name("crew")/"manifest.json"
+ studio=json.loads(m.read_text()) if m.is_file() else {}
+ voices=pl.Path(__file__).with_name("voices")
+ return all(d[5] and studio.get(d[0]) and (voices/(d[0]+".wav")).is_file() for d in CREWS[name])
+def crew_for(air):
+ name=crew_name(air)
+ if name!="morning" and (air<NEW_CREWS_FROM or not crew_ready(name)):return "morning"
+ return name
+def crew_desks(air):return CREWS[crew_for(air)]
+ALL_DESKS=DESKS+EVENING+OVERNIGHT
+def desk_index(desk):return next(k for crew in CREWS.values() for k,d in enumerate(crew) if d[0]==desk)
 # Owner request 2026-12-27: read at the voice model's natural speed. A desk
 # that runs over its time budget is sped up by the voice model itself, not
 # by an audio time-stretch, and never past ROUTINE_MAX_TEMPO overall.
@@ -20,13 +58,13 @@ ROUTINE_MAX_TEMPO=1.14
 # Breath between sentences, in seconds (was a flat 0.2).
 SENTENCE_PAUSE=0.3
 LEGACY_VOICES=("af_heart","am_puck","af_bella","bm_george","bf_emma","am_onyx","af_kore")
-def delivery_speed(desk):return VOICE_SPEEDS[desk]
+def delivery_speed(desk):return VOICE_SPEEDS.get(desk,1.0)
 # Retain every narrated sentence; only modestly tighten routine body speech
 # when the actual synthesized duration would consume the hourly wheel.
 ROUTINE_DESK_BUDGET={"ava-hart":54,"grant-mercer":55,"elena-frost":54,"noah-skye":60,"lila-stone":32}
 def routine_pace_factor(desk,serious,total,intro):
- if serious or desk not in ROUTINE_DESK_BUDGET:return 1.0
- budget=ROUTINE_DESK_BUDGET[desk]
+ budget=ROUTINE_DESK_BUDGET.get(desk) or ROUTINE_DESK_BUDGET.get(DESKS[desk_index(desk)][0]) if desk in {d[0] for d in ALL_DESKS} else ROUTINE_DESK_BUDGET.get(desk)
+ if serious or budget is None:return 1.0
  if total<=budget or not 0<intro<budget:return 1.0
  return min(ROUTINE_MAX_TEMPO,max(1.0,(total-intro)/(budget-intro)))
 def paced_body_bytes(raw,rate,factor):
@@ -331,6 +369,22 @@ def check_plan():
   else:raise AssertionError("Forbidden request must fail closed")
   assert fetch.call_count==1
  assert DESKS[1][2]=="am_michael" and DESKS[5][2]=="am_fenrir"
+ # Three crews: names by Central hour across both offsets and the repeated hour.
+ for iso,name in [("2026-12-27T09:59:59Z","overnight"),("2026-12-27T10:00:00Z","morning"),("2026-12-27T17:59:59Z","morning"),
+                  ("2026-12-27T18:00:00Z","evening"),("2026-12-28T01:59:59Z","evening"),("2026-12-28T02:00:00Z","overnight"),
+                  ("2027-07-01T09:00:00Z","morning"),("2027-07-01T17:00:00Z","evening"),("2027-07-02T01:00:00Z","overnight"),
+                  ("2027-11-07T06:30:00Z","overnight"),("2027-11-07T07:30:00Z","overnight"),("2027-11-07T10:00:00Z","morning")]:
+  assert crew_name(stamp(iso))==name,(iso,name)
+ assert len({d[0] for d in ALL_DESKS})==21 and all(len(c)==7 for c in CREWS.values())
+ assert all(tuple(d[4] for d in c)==DESK_TITLES for c in CREWS.values())
+ # Until a crew is pinned and enabled, every hour keeps the original seven.
+ assert crew_desks(stamp("2026-12-27T19:00:00Z")) is DESKS
+ with patch.object(module,"NEW_CREWS_FROM",stamp("2026-01-01T00:00:00Z")),patch.object(module,"crew_ready",lambda name:True):
+  assert crew_desks(stamp("2026-12-27T19:00:00Z")) is EVENING and crew_desks(stamp("2026-12-28T03:00:00Z")) is OVERNIGHT
+  assert crew_desks(stamp("2026-12-27T16:00:00Z")) is DESKS
+ assert routine_pace_factor("maya-brooks",False,66,3)==routine_pace_factor("ava-hart",False,66,3)
+ assert routine_pace_factor("rachel-thorne",True,90,3)==1 and routine_pace_factor("owen-bayliss",False,90,3)==1
+ assert delivery_speed("victor-banks")==1.0
  assert pronunciation("Demand a recount. Recounting the votes.")=="Demand a ree-count. ree-counting the votes."
  assert pronunciation("Tucson, Arizona; Tuscon; Santa Fe, New Mexico.")=="Too-sahn, Arizona; Too-sahn; Santa Fay, New Mexico."
  assert pronunciation("Visit weather.gov or weather dot gov.")=="Visit weather dot guv or weather dot guv."
@@ -1030,9 +1084,9 @@ def capture(root,air,key):
   try:ski=[ski_future.result()]
   except Exception as e:print("Mountain point held",type(e).__name__)
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
- data=[]
+ data=[];desks=crew_desks(air)
  def report(i,lines,script,src,city=None,periods=None,national=None):
-  d=DESKS[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
+  d=desks[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
  report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,CT)+" Central forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,CT)} Central weather update. ")+ " ".join(routine_detailed_words(q) for q in v)+" Check again before heading out.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
@@ -1059,7 +1113,7 @@ def capture(root,air,key):
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  finalize_eotw_narration(data,air)
- j=dict(editorialVersion="condition-matched-v3",capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
+ j=dict(editorialVersion="condition-matched-v3",crew=crew_for(air),capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
  validate_snow_edition(j)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
@@ -1146,13 +1200,34 @@ def narration_bed_target(voice_rms):
  # Target roughly 18 dB below speech; at most 15 dB below quiet narration.
  return min(.045,max(.025,voice_rms*10**(-18/20)),voice_rms*10**(-15/20))
 
+def chatterbox_speaker(host,out):
+ """Voice texts with Chatterbox Turbo (MIT) in a separate pinned environment."""
+ import numpy as np, soundfile as sf
+ ref=pl.Path(__file__).with_name("voices")/(host+".wav")
+ assert ref.is_file(),"Approved reference voice missing"
+ python=os.environ.get("SWC_CHATTERBOX_PYTHON")
+ assert python,"Chatterbox environment missing"
+ def speak(texts,_speed):
+  work=out/"chatterbox";work.mkdir(exist_ok=True)
+  (work/"in.json").write_text(json.dumps([pronunciation(t) for t in texts]))
+  for f in work.glob("line-*.wav"):f.unlink()
+  sp.run([python,str(pl.Path(__file__).with_name("voice_chatterbox.py")),str(ref),str(work/"in.json"),str(work)],check=True,timeout=900)
+  result=[]
+  for n in range(len(texts)):
+   pcm,r=sf.read(str(work/f"line-{n:03d}.wav"),dtype="float32")
+   assert r==24000 and pcm.ndim==1 and np.isfinite(pcm).all()
+   result.append(pcm)
+  return result
+ return speak
+
 def render(root,index,out,models):
  import numpy as np, soundfile as sf, torch, cv2
  from PIL import Image,ImageDraw,ImageFont
  from kokoro_onnx import Kokoro
  from ampixa_talkinghead import Avatar,renderers
  j=json.loads((root/"edition.json").read_text());validate_snow_edition(j);d=j["reports"][index];out.mkdir(exist_ok=False)
- assert d["id"]==DESKS[index][0] and d["portrait"]==DESKS[index][5]
+ desks=crew_desks(stamp(j["airAt"]))
+ assert d["id"]==desks[index][0] and d["portrait"]==desks[index][5] and d["voice"]==desks[index][2]
  # Only the identical publicly displayed, owner-approved portrait is accepted.
  raw=get("https://stevensweathercenter.com/weather-team/"+d["id"]+".jpg",200000,86400,True)
  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==d["portrait"],"Approved portrait hash mismatch"
@@ -1160,12 +1235,21 @@ def render(root,index,out,models):
  portrait=out/"portrait.png"
  production=stamp(j["airAt"])
  framing="full" if (production.astimezone(CT).hour+index)%2==0 else "half"
- tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
+ rate=24000
  speed=delivery_speed(d["id"])
- intro,rate=tts.create(pronunciation(d["intro"]),voice=d["voice"],lang=d["lang"],speed=speed)
- assert rate==24000
- intro=np.asarray(intro,dtype=np.float32)
- assert len(intro)>2*rate and np.max(np.abs(intro))>.02
+ chatter=d["voice"].startswith("chatterbox:")
+ if chatter:
+  speak=chatterbox_speaker(d["voice"].split(":",1)[1],out)
+ else:
+  tts=Kokoro(str(models/"kokoro-v1.0.onnx"),str(models/"voices-v1.0.bin"))
+  def speak(texts,s):
+   result=[]
+   for text in texts:
+    pcm,r=tts.create(pronunciation(text),voice=d["voice"],lang=d["lang"],speed=s);assert r==rate
+    result.append(np.asarray(pcm,dtype=np.float32))
+   return result
+ intro=speak([d["intro"]],speed)[0]
+ assert len(intro)>2*rate*(0.8 if chatter else 1) and np.max(np.abs(intro))>.02
  # Separate complete sentences into actual speech cues, never arbitrary visual timers.
  sentences,forecast_rows=forecast_highlights(j,index)
  bits=d.get("dramas",[]) or ([d["drama"]] if d.get("drama") else [])
@@ -1180,23 +1264,22 @@ def render(root,index,out,models):
  pause=np.zeros(round(rate*SENTENCE_PAUSE),dtype=np.float32)
  def narrate(body_speed):
   # Whole sentences, each its own speech cue; the intro keeps the base speed.
-  chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
+  order=[]
   for i,phrase in enumerate(sentences):
-   body,body_rate=tts.create(pronunciation(phrase),voice=d["voice"],lang=d["lang"],speed=body_speed)
-   body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
-   start=sum(len(x) for x in chunks)/rate
-   chunks.append(pause);chunks.append(body)
-   cues.append(("forecast",i,sum(len(x) for x in chunks)/rate-start))
-   for k in after.get(i,[]):
-    body,body_rate=tts.create(pronunciation(bits[k]["text"]),voice=d["voice"],lang=d["lang"],speed=body_speed)
-    body=np.asarray(body,dtype=np.float32);assert body_rate==rate and np.max(np.abs(body))>.02
-    chunks.extend([pause,body]);cues.append(("drama",k,(len(body)+len(pause))/rate))
+   order.append(("forecast",i,phrase))
+   for k in after.get(i,[]):order.append(("drama",k,bits[k]["text"]))
+  voiced=speak([text for _,_,text in order],body_speed)
+  chunks=[intro]; cues=[("intro",0,len(intro)/rate)]
+  for (kind,k,_),body in zip(order,voiced):
+   assert np.max(np.abs(body))>.02
+   chunks.extend([pause,body]);cues.append((kind,k,(len(body)+len(pause))/rate))
   return chunks,cues
  chunks,cues=narrate(speed)
  audio=np.concatenate(chunks)
  assert rate==24000 and audio.ndim==1 and np.isfinite(audio).all() and np.max(np.abs(audio))>.02
  duration=len(audio)/rate;assert 8<duration<150
  native=routine_pace_factor(d["id"],d["serious"],duration,len(intro)/rate)
+ if chatter:native=1.0
  if native>1:
   # Over budget: re-read the body with the voice model's own speed control.
   chunks,cues=narrate(speed*native)
@@ -1396,7 +1479,7 @@ def render(root,index,out,models):
   filters=f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{min(on_camera,n/25):.6f})',format=yuv420p[v]"
  call(command+["-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","2:a:0","-t",f"{duration:.3f}","-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","aac","-ar","48000","-ac","2","-b:a","128k","-movflags","+faststart",final])
  call(["ffmpeg","-v","error","-xerror","-i",final,"-f","null","-"])
- receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=round(speed*native,6),routineBodyTempo=round(max(pace,1.0) if pace>1.005 else 1.0,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
+ receipt=dict(desk=d["id"],wardrobe=look,edition=j["id"],duration=duration,voice=d["voice"],speechSpeed=round(speed*native,6),voiceEngine="chatterbox-turbo" if chatter else "kokoro-82m",routineBodyTempo=round(max(pace,1.0) if pace>1.005 else 1.0,6),animatedFrames=n,changedFrames=changes,music=not d["serious"],audioMix=audio_mix,presentation=("studio-"+camera if camera in ('desk','wall') else "animated-intro-dynamic-weather-graphics"),visualCues=len(cues),highlightRows=[forecast_rows[k] if kind=="forecast" else drama_rows.get(k) if kind=="drama" else None for kind,k,_ in cues],logoSha="173bfd58a65747f783873f0df45e2bace7ebb6bb",comedy=any(k=="drama" for k,_,_ in cues),bytes=final.stat().st_size,sha256=sha(final))
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2));print(receipt)
 def hourly_theme(path):
  # Original three-second station-news motif from the existing house palette.

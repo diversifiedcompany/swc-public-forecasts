@@ -270,6 +270,33 @@ jobs:
           curl -fL --retry 1 --max-time 180 "$base/kokoro-v1.0.onnx" -o "$p/models/kokoro-v1.0.onnx"
           curl -fL --retry 1 --max-time 120 "$base/voices-v1.0.bin" -o "$p/models/voices-v1.0.bin"
           (cd "$p/models"; printf '%s\n' 'beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a  kokoro-v1.0.onnx' 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin' | sha256sum -c -)
+      - name: Which crew is on duty for this slot
+        id: crew
+        env:
+          AIR_AT: ${{ needs.plan.outputs.air_at }}
+        run: |
+          set -euo pipefail
+          crew=$(PYTHONPATH=recovery-tools python3 -c "import importlib,os;m=importlib.import_module('crew-hourly');print(m.crew_for(m.stamp(os.environ['AIR_AT'])))")
+          echo "Crew on duty: $crew"
+          echo "crew=$crew" >> "$GITHUB_OUTPUT"
+      - name: Restore cached Chatterbox model
+        if: steps.crew.outputs.crew != 'morning'
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/huggingface
+          key: swc-chatterbox-turbo-ab55923-v1
+      - name: Prepare Chatterbox voices for the Evening or Overnight crew
+        if: steps.crew.outputs.crew != 'morning'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          c="$RUNNER_TEMP/chatterbox"
+          python3 -m venv "$c"
+          "$c/bin/pip" install -q --disable-pip-version-check --timeout 30 --retries 2 --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0' 'torchaudio==2.6.0'
+          "$c/bin/pip" install -q --disable-pip-version-check --timeout 30 --retries 2 'chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217' soundfile
+          "$c/bin/python" -c "from chatterbox.tts_turbo import ChatterboxTurboTTS; ChatterboxTurboTTS.from_pretrained(device='cpu'); print('Chatterbox ready')"
+          echo "SWC_CHATTERBOX_PYTHON=$c/bin/python" >> "$GITHUB_ENV"
       - name: Download exact fresh weather snapshot with bounded retries
         timeout-minutes: 9
         env:
@@ -290,9 +317,12 @@ jobs:
           n=$(nproc); if (( n > 4 )); then n=4; fi
           export OMP_NUM_THREADS="$n" MKL_NUM_THREADS="$n" OPENBLAS_NUM_THREADS="$n"
           "$p/env/bin/python" recovery-tools/crew-hourly.py render "$RUNNER_TEMP/edition" ${{ matrix.index }} "$p/out" "$p/models"
+      - name: Name the segment by its presenter
+        id: desk
+        run: python3 -c "import json,os;print('id='+json.load(open(os.environ['RUNNER_TEMP']+'/crew/out/receipt.json'))['desk'])" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
+          name: ${{ steps.desk.outputs.id }}
           path: |
             ${{ runner.temp }}/crew/out/segment.mp4
             ${{ runner.temp }}/crew/out/receipt.json

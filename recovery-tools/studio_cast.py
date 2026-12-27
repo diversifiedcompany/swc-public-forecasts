@@ -26,8 +26,29 @@ PINS.update({k: v for k,v in {'holiday-a0': '5b85e88fc79bb44cf458fafc8089345942f
 def festive(when):
     return date(2026,12,19)<=day(when)<date(2027,1,1)
 
+# Evening and Overnight crews (owner, Dec 27 2026): one full-length studio photo
+# per outfit, pinned by SHA-256 in crew/manifest.json; outfit changes daily.
+# These presenters have no holiday wardrobe.
+def _solo():
+    m=Path(__file__).with_name("crew")/"manifest.json"
+    return json.loads(m.read_text()) if m.is_file() else {}
+SOLO=_solo()
+def solo_shot(host,when,framing):
+    from PIL import Image
+    d=day(when);files=SOLO[host];slot=(d-FIRST).days%len(files);name,pin=files[slot]
+    raw=(Path(__file__).with_name("crew")/name).read_bytes()
+    digest=sha256(raw).hexdigest()
+    if digest!=pin:raise ValueError("SWC studio source mismatch")
+    with Image.open(io.BytesIO(raw)) as source:
+        top={"full":1,"half":.51,"close":.28}[framing]
+        picture=source.crop((0,0,source.width-source.width%2,2*round(source.height*top/2))).convert("RGB")
+    out=io.BytesIO();picture.save(out,format="PNG");data=out.getvalue()
+    return data,dict(host=host,date=d.isoformat(),outfit=host+"-studio-"+str(slot+1),framing=framing,asset=name,
+        sourceSha256=digest,portraitSha256=sha256(data).hexdigest(),selectorSha256=sha256(Path(__file__).read_bytes()).hexdigest())
+
 def shot(host,when,framing,seasonal=True):
     from PIL import Image
+    if host in SOLO:return solo_shot(host,when,framing)
     d=day(when)
     group=next(k for k,v in GROUPS.items() if host in v)
     slot=(d-FIRST).days%2
