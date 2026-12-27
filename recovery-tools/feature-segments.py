@@ -92,7 +92,7 @@ WORLD_ATTRACTIONS = [
  ("Santorini", "in Greece", 36.4618, 25.3753, "Europe/Athens"),
  ("Petra", "in Jordan", 30.3285, 35.4444, "Asia/Amman"),
  ("Angkor Wat", "in Cambodia", 13.4125, 103.8670, "Asia/Phnom_Penh"),
- ("Mount Fuji", "from Lake Kawaguchi, Japan", 35.4983, 138.7611, "Asia/Tokyo"),
+ ("Mount Fuji", "near Lake Kawaguchi, Japan", 35.4983, 138.7611, "Asia/Tokyo"),
  ("Stonehenge", "in England", 51.1789, -1.8262, "Europe/London"),
  ("Neuschwanstein Castle", "in Germany", 47.5576, 10.7498, "Europe/Berlin"),
  ("Zermatt and the Matterhorn", "in Switzerland", 46.0207, 7.7491, "Europe/Zurich"),
