@@ -307,6 +307,7 @@ def check_plan():
  assert len(snowbits)==8 and all(b["eotw"] for b in snowbits)
  test_snow_identity()
  test_drama_deck(air)
+ test_hype(air)
  assert sum("End of the World" in b["text"] for b in snowbits)==1
  assert sum("E O T W" in b["text"] for b in snowbits)==1
  assert "official alert" in snowbits[0]["text"]
@@ -1000,6 +1001,145 @@ def drama_caption(art):
         return "HUNKER DOWN | "+art["headline"],"EOTW = END OF THE WORLD | SWC HUMOR",True
     return art.get("headline",art["name"].upper()),"",False
 
+# More hyperbole (owner, Dec 27 2026), behind a switch: SWC_HYPE=1 or
+# recovery-tools/hype.json {"enabled": true}. One extra over-the-top line per
+# eligible desk, on top of the condition-matched drama deck. Same safety gates
+# as the drama deck, never weaker: no line on the alerts desk (5), the world
+# desk (4), the tropical desk while NHC reports storms, any city with an active
+# NWS alert at its point (comedyClear False), or any period whose text has
+# hazard words (warning, advisory, watch, gusts, ice, heavy, blizzard...).
+# Owner rule: severe weather alerts are always taken seriously, no joking.
+HYPE = {
+  "snow": [
+    "Stevens Weather Center can confirm the Snow Devil is in full redecorating mode, and the decorating budget is apparently infinite.",
+    "Snow shovels across the region are being called up to active duty, so please thank yours for the service.",
+    "The bread and milk aisles are bracing for impact, which is the most dramatic thing a grocery store can do.",
+    "Scientists are calling this the most flakes ever assembled in one sky, and by scientists we mean the whole SWC newsroom.",
+    "The Snow Devil has filed a permit to turn every driveway into a skating rink, and the city never even saw the paperwork.",
+    "If you hear a scream, that is just a windshield seeing the forecast.",
+    "This is the kind of snow that makes a snowman call a real estate agent.",
+    "Mittens, scarves and hats are now officially the hottest accessories in town, ironically.",
+  ],
+  "snow_chance": [
+    "A few flakes might show up, and the Snow Devil wants everyone to act very surprised.",
+    "There is a chance of snow, which means every school kid in the area is already wearing pajamas inside out.",
+    "Maybe snow, maybe not, but your windshield scraper is stretching in the corner just in case.",
+    "The Snow Devil has sent a save the date, so keep the boots by the door and the cocoa on standby.",
+  ],
+  "rain": [
+    "The Rain Duchess has the whole sky on tap today, and the bar is open.",
+    "Umbrellas everywhere are filing for overtime, and frankly, they have earned the raise.",
+    "Puddles are holding auditions to become lakes, and some of them are very talented.",
+    "Ducks have declared a regional holiday, so please give them the right of way.",
+    "Your gutters are about to earn their entire paycheck in one afternoon.",
+    "This is officially soggy sock weather, the least glamorous weather of all.",
+  ],
+  "rain_chance": [
+    "There is a chance of showers, so bring the umbrella and let it feel needed.",
+    "The Rain Duchess is checking her schedule, and you might be on it.",
+    "Rain is possible, which is weather speak for keep your hair plans flexible.",
+    "A shower could pop up, so this is not the day to debut the suede shoes.",
+  ],
+  "sun": [
+    "Lady Sunshine is putting on an absolute show, and we are giving her a standing ovation from the studio.",
+    "The sky is so blue it is practically showing off.",
+    "Sunglasses are now mandatory equipment, along with an attitude of pure gratitude.",
+    "Somewhere a weather villain is sulking, because this sky is spotless.",
+    "This sunshine is so bright the shadows are asking for sunscreen.",
+  ],
+  "cloud": [
+    "The clouds have moved in like they pay rent, and they brought all their furniture.",
+    "The sky has gone full gray blanket today, cozy if you like that sort of thing.",
+    "The sun is technically still up there, just behind about a mile of fluffy paperwork.",
+    "It is a moody sky today, the kind that would write poetry if it could.",
+  ],
+  "mixed": [
+    "Sun and clouds are sharing the sky today, and neither one is happy about the custody arrangement.",
+    "The sun keeps playing peekaboo, and honestly it is winning.",
+    "Half sunny, half cloudy, and one hundred percent dramatic.",
+    "The clouds are photobombing the sunshine all day long.",
+  ],
+  "night": [
+    "Clear skies tonight, so the stars are out and they are absolutely showing off.",
+    "It is a crystal clear night, perfect for pointing at the sky and pretending you know the constellations.",
+    "The moon has the whole stage tonight, with not a single cloud to heckle it.",
+  ],
+  "cold": [
+    "It is cold enough out there to freeze a thought halfway through the sentence.",
+    "Even the thermometer has asked for a blanket.",
+    "This is the kind of cold that makes your car think twice about starting, and then think a third time.",
+    "Penguins have reportedly started asking for directions to the area.",
+    "Double the socks, triple the patience, and maybe quadruple the hot chocolate.",
+    "The air outside has teeth today, so please dress like you mean it.",
+    "It is so chilly that the ice cubes are moving here to retire.",
+  ],
+  "mild": [
+    "Temperatures in the fifties, which is basically a heat wave if you ask a snowman.",
+    "It is so pleasant out there that the weather villains have taken the day off to sulk.",
+    "This is jacket optional weather, which is the weather version of a bonus day off.",
+    "Mild air has arrived, and your heavy coat is feeling deeply underappreciated.",
+  ],
+  "heat": [
+    "The Heat Tyrant has cranked the thermostat all the way up and hidden the remote.",
+    "It is so warm the sidewalks are taking reservations for frying eggs.",
+    "Ice cream trucks are revving their engines, and this is not a drill.",
+    "Shade is now the most valuable real estate in town.",
+  ],
+  "wind": [
+    "The wind has opinions today, and it is sharing every single one of them.",
+    "Hold onto your hat, and maybe your neighbor's hat too.",
+    "Trash cans may be relocating without notice, so keep an eye on yours.",
+    "Hair styling is not recommended today, the breeze has other plans for it.",
+  ],
+}
+HYPE_HAZARD=re.compile(r"warning|advisory|watch|emergency|hazard|danger|severe|gust|heavy|thunder|ice|icy|freez|blizzard|flood|hail|tornado|hurricane|tropical|wind chill|squall|smoke|accumulat",re.I)
+HYPE_CLOSINGS=(" Check again before heading out."," Check again before making plans."," Check back as the outlook changes."," These are selected cities"," This is a land forecast")
+
+def hype_enabled():
+    if os.getenv("SWC_HYPE")=="1":return True
+    try:return json.loads((pl.Path(__file__).resolve().parent/"hype.json").read_text()).get("enabled") is True
+    except (OSError,ValueError):return False
+
+def hype_for(index,air,city=None,periods=None,national=None,cue=0):
+    """One extra hyperbole line for an eligible desk, or None. Safety first."""
+    if index in (4,5):return None
+    if national is not None:
+        if not national or not all(s.get("comedyClear") is True for s in national):return None
+        candidates=[s["periods"][0] for s in national if s.get("periods")]
+    else:
+        if not city or city.get("comedyClear") is not True or not periods:return None
+        candidates=[periods[0]]
+    for q in candidates:
+        if HYPE_HAZARD.search(str(q.get("conditions",""))+" "+str(q.get("detail",""))):return None
+    kind=next((k for k in (period_kind(q) for q in candidates) if k),None)
+    if not kind:return None
+    bank=HYPE[kind]
+    hour=int(air.timestamp()//3600)
+    i=(hour*7+index*3+cue)%len(bank)
+    text=bank[i]
+    validate_snow_text(text,kind in ("snow","snow_chance"))
+    return dict(kind=kind,id=f"h1:{kind}:{i}",text=text)
+
+def with_hype(script,bit):
+    if not bit:return script
+    for marker in HYPE_CLOSINGS:
+        k=script.find(marker)
+        if k>=0:return script[:k]+" "+bit["text"]+script[k:]
+    return script+" "+bit["text"]
+
+def edition_hype(reports_args,air):
+    """Assign hype lines across an edition without repeating a line."""
+    used=set();out=[]
+    for index,city,periods,national in reports_args:
+        bit=None
+        for cue in range(4):
+            b=hype_for(index,air,city,periods,national,cue)
+            if b is None:break
+            if b["id"] not in used:
+                bit=b;used.add(b["id"]);break
+        out.append(bit)
+    return out
+
 def editorial_dramas(index,air,city=None,periods=None,national=None):
     # International model points do not establish local warning status.
     if index in (4,5):
@@ -1065,6 +1205,18 @@ def validate_weather_edition(edition):
     city=p["Boston"]
     expected.append(dict(dramas=editorial_dramas(6,air,city if not edition["tropical"] else None,city["periods"][:3])))
     finalize_eotw_narration(expected,air)
+    if edition.get("hype") is True:
+        boston=p["Boston"]
+        hype=edition_hype([(0,p["Chicago"],p["Chicago"]["periods"][:3],None)]+
+            [(i,(p.get(name) or next(x for x in p.values() if x["city"]!="Chicago")),(p.get(name) or next(x for x in p.values() if x["city"]!="Chicago"))["periods"][offset:offset+count],None) for i,name,offset,count in [(1,"New York",1,4),(2,"Denver",3,4)]]+
+            [(3,None,None,chosen),(4,None,None,None),(5,None,None,None),(6,boston if not edition["tropical"] else None,boston["periods"][:3],None)],air)
+        for actual,bit in zip(edition["reports"],hype):
+            if actual.get("hype")!=bit:
+                raise ValueError("Hyperbole line does not match verified forecast period: "+actual["id"])
+            if bit and (actual.get("serious") or bit["text"] not in actual["script"]):
+                raise ValueError("Hyperbole line not allowed or not in narration: "+actual["id"])
+    elif any(r.get("hype") for r in edition["reports"]):
+        raise ValueError("Hyperbole line without the hyperbole switch")
     if len(edition["reports"])!=len(expected):
         raise ValueError("Incomplete forecast desks")
     for actual,wanted in zip(edition["reports"],expected):
@@ -1074,6 +1226,31 @@ def validate_weather_edition(edition):
         for bit in bits:
             if bit["anchor"] not in actual["script"]:
                 raise ValueError("Commentary anchor absent from narration")
+
+def test_hype(air):
+    safe=dict(period="Sunday",temp=42,conditions="Partly Sunny",day=True,wind="W 5 mph",detail="Partly sunny, with a high near 42.")
+    clear=dict(city="Chicago",comedyClear=True,periods=[safe])
+    for kind,bank in HYPE.items():
+        assert len(bank)>=3 and len(set(bank))==len(bank),kind
+        for line in bank:
+            validate_snow_text(line,kind in ("snow","snow_chance"))
+            assert not re.search(r"\balert|warning|watch|advisory",line,re.I),line
+            assert all(line not in d for d in DRAMA.values()),line
+    assert hype_for(0,air,clear,[safe])["kind"]=="mixed"
+    # Owner rule: severe weather alerts are always taken seriously.
+    assert hype_for(5,air,clear,[safe]) is None
+    assert hype_for(4,air,clear,[safe]) is None
+    assert hype_for(6,air) is None
+    assert hype_for(0,air,dict(clear,comedyClear=False),[safe]) is None
+    for hazard in ("Winter Storm Warning in effect.","Gusts to 40 mph.","Wind chill values as low as -10.","Freezing rain.","Heavy snow.","Severe thunderstorms possible.","Flood watch."):
+        assert hype_for(0,air,clear,[dict(safe,detail=safe["detail"]+" "+hazard)]) is None,hazard
+    assert hype_for(0,air,clear,[dict(safe,conditions="Heavy Snow")]) is None
+    assert hype_for(3,air,national=[clear,dict(clear,city="Miami",comedyClear=False)]) is None
+    assert hype_for(3,air,national=[clear,dict(clear,city="Miami")])
+    assert with_hype("A. Check again before heading out.",dict(text="Wow."))=="A. Wow. Check again before heading out."
+    assert with_hype("A.",None)=="A."
+    bits=edition_hype([(0,clear,[safe],None),(1,clear,[safe],None),(2,clear,[safe],None)],air)
+    assert len({b["id"] for b in bits})==3
 
 def test_drama_deck(air):
     lines=[line for bank in DRAMA.values() for line in bank]
@@ -1118,8 +1295,17 @@ def capture(root,air,key):
  crew=crew_for(air)
  if crew!="morning" and not crew_live(crew):crew="morning"
  data=[];desks=CREWS[crew]
+ hype_on=hype_enabled();hype_used=set()
  def report(i,lines,script,src,city=None,periods=None,national=None):
-  d=desks[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
+  d=desks[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national)
+  h=None
+  if hype_on:
+   for cue in range(4):
+    hb=hype_for(i,air,city,periods,national,cue)
+    if hb is None:break
+    if hb["id"] not in hype_used:h=hb;hype_used.add(hb["id"]);break
+   script=with_hype(script,h)
+  data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits,**({"hype":h} if hype_on else {})))
  c=p["Chicago"];v=c["periods"][:3]
  report(0,["Chicago"]+[short_line(q) for q in v]+["NWS issued "+local_stamp(stamp(c["issue"]),c["city"])],("Here's your updated "+spoken_time(air,CT)+" Central forecast, starting in Chicago. " if late else f"Let's start in Chicago with your {spoken_time(air,CT)} Central weather update. ")+ " ".join(routine_detailed_words(q) for q in v)+" Check again before heading out.","National Weather Service",c,v)
  for i,city,ind,count in [(1,"New York",1,4),(2,"Denver",3,4)]:
@@ -1146,7 +1332,7 @@ def capture(root,air,key):
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  finalize_eotw_narration(data,air)
- j=dict(editorialVersion="condition-matched-v3",crew=crew,capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
+ j=dict(editorialVersion="condition-matched-v3",**({"hype":True} if hype_on else {}),crew=crew,capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
  validate_snow_edition(j)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
