@@ -48,12 +48,21 @@ def crew_for(air):
  if name!="morning" and (air<NEW_CREWS_FROM or not crew_ready(name)):return "morning"
  return name
 def crew_desks(air):return CREWS[crew_for(air)]
+def blob_sha(raw):return hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()
+def approved_portrait(desk,blob):
+ # Owner decision 2026-12-27: approved crew portraits are kept in this repo, so a
+ # crew can air even when the website publish is delayed. The bytes must match the
+ # pinned, owner-approved hash; otherwise fall back to the live website copy.
+ local=pl.Path(__file__).with_name("portraits")/(desk+".jpg")
+ if local.is_file():
+  raw=local.read_bytes()
+  if 0<len(raw)<=200000 and blob_sha(raw)==blob:return raw
+ return get("https://stevensweathercenter.com/weather-team/"+desk+".jpg",200000,86400,True)
 def crew_live(name):
- # A new crew goes on air only when every portrait on the live site is the pinned, approved one.
+ # A new crew goes on air only when every portrait is the pinned, approved one.
  for d in CREWS[name]:
   try:
-   raw=get("https://stevensweathercenter.com/weather-team/"+d[0]+".jpg",200000,86400,True)
-   if hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()!=d[5]:raise ValueError("portrait differs")
+   if blob_sha(approved_portrait(d[0],d[5]))!=d[5]:raise ValueError("portrait differs")
   except Exception as e:
    print("::warning::"+name+" crew held, Morning Crew keeps this hour:",d[0],type(e).__name__,flush=True);return False
  return True
@@ -394,6 +403,16 @@ def check_plan():
  with patch.object(module,"NEW_CREWS_FROM",stamp("2026-01-01T00:00:00Z")),patch.object(module,"crew_ready",lambda name:True):
   assert crew_desks(stamp("2026-12-27T19:00:00Z")) is EVENING and crew_desks(stamp("2026-12-28T03:00:00Z")) is OVERNIGHT
   assert crew_desks(stamp("2026-12-27T16:00:00Z")) is DESKS
+ # Real pins: 1 PM CT today is the Afternoon Crew and 8 PM CT the Overnight Crew,
+ # with every approved portrait read from this repo (no website request).
+ def no_site(*a,**k):raise AssertionError("website must not be needed for approved crew portraits")
+ with patch.object(module,"get",no_site):
+  assert crew_for(stamp("2026-12-27T19:00:00Z"))=="evening" and crew_live("evening")
+  assert crew_for(stamp("2026-12-28T02:00:00Z"))=="overnight" and crew_live("overnight")
+ # A portrait that does not match its pinned hash falls back to the website, and a
+ # failed website check holds the crew so the Morning Crew keeps the hour.
+ with patch.object(module,"get",no_site),patch.object(module,"OVERNIGHT",[d[:5]+("0"*40,) for d in OVERNIGHT]),patch.dict(module.CREWS,{"overnight":[d[:5]+("0"*40,) for d in OVERNIGHT]}):
+  assert not crew_live("overnight")
  assert routine_pace_factor("maya-brooks",False,66,3)==routine_pace_factor("ava-hart",False,66,3)
  assert routine_pace_factor("rachel-thorne",True,90,3)==1 and routine_pace_factor("owen-bayliss",False,90,3)==1
  assert delivery_speed("victor-banks")==1.0
@@ -1245,8 +1264,8 @@ def render(root,index,out,models):
  desks=CREWS[crew]
  assert d["id"]==desks[index][0] and d["portrait"]==desks[index][5] and d["voice"]==desks[index][2]
  # Only the identical publicly displayed, owner-approved portrait is accepted.
- raw=get("https://stevensweathercenter.com/weather-team/"+d["id"]+".jpg",200000,86400,True)
- assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==d["portrait"],"Approved portrait hash mismatch"
+ raw=approved_portrait(d["id"],d["portrait"])
+ assert blob_sha(raw)==d["portrait"],"Approved portrait hash mismatch"
  import studio_cast
  portrait=out/"portrait.png"
  production=stamp(j["airAt"])
