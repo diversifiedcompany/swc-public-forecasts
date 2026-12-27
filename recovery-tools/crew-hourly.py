@@ -1428,7 +1428,9 @@ def chatterbox_speaker(host,out):
  assert python,"Chatterbox environment missing"
  def speak(texts,_speed):
   work=out/"chatterbox";work.mkdir(exist_ok=True)
-  (work/"in.json").write_text(json.dumps([pronunciation(t) for t in texts]))
+  # Owner, Dec 27 2026: Chatterbox voices say "gov" correctly when it is spelled
+  # "gov"; the Kokoro respelling "guv" made them say "goov". Kokoro keeps "guv".
+  (work/"in.json").write_text(json.dumps([re.sub(r"\bguv\b","gov",pronunciation(t)) for t in texts]))
   for f in work.glob("line-*.wav"):f.unlink()
   sp.run([python,str(pl.Path(__file__).with_name("voice_chatterbox.py")),str(ref),str(work/"in.json"),str(work)],check=True,timeout=900)
   result=[]
