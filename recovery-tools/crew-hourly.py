@@ -48,6 +48,15 @@ def crew_for(air):
  if name!="morning" and (air<NEW_CREWS_FROM or not crew_ready(name)):return "morning"
  return name
 def crew_desks(air):return CREWS[crew_for(air)]
+def crew_live(name):
+ # A new crew goes on air only when every portrait on the live site is the pinned, approved one.
+ for d in CREWS[name]:
+  try:
+   raw=get("https://stevensweathercenter.com/weather-team/"+d[0]+".jpg",200000,86400,True)
+   if hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()!=d[5]:raise ValueError("portrait differs")
+  except Exception as e:
+   print("::warning::"+name+" crew held, Morning Crew keeps this hour:",d[0],type(e).__name__,flush=True);return False
+ return True
 ALL_DESKS=DESKS+EVENING+OVERNIGHT
 def desk_index(desk):return next(k for crew in CREWS.values() for k,d in enumerate(crew) if d[0]==desk)
 # Owner request 2026-12-27: read at the voice model's natural speed. A desk
@@ -1087,7 +1096,9 @@ def capture(root,air,key):
   try:ski=[ski_future.result()]
   except Exception as e:print("Mountain point held",type(e).__name__)
  assert len(p)>=5 and "Chicago" in p and "Boston" in p
- data=[];desks=crew_desks(air)
+ crew=crew_for(air)
+ if crew!="morning" and not crew_live(crew):crew="morning"
+ data=[];desks=CREWS[crew]
  def report(i,lines,script,src,city=None,periods=None,national=None):
   d=desks[i];intro=f"I'm {d[1]} with Stevens Weather Center.";bits=editorial_dramas(i,air,city,periods,national);data.append(dict(id=d[0],name=d[1],voice=d[2],lang=d[3],title=d[4],portrait=d[5],lines=lines,intro=intro,script=script,source=src,serious=i==5,drama=bits[0] if bits else None,dramas=bits))
  c=p["Chicago"];v=c["periods"][:3]
@@ -1116,7 +1127,7 @@ def capture(root,air,key):
  else:ts="The National Hurricane Center is not reporting any active tropical storms in its latest update."
  report(6,[(("Active NHC systems: "+", ".join(x["name"] for x in n[:4])) if n else "NHC feed: no active storms reported"),"Boston coastal land forecast"]+[short_line(q) for q in v],ts+" Boston coastal land forecast. "+" ".join(detailed_words(q) for q in v)+" This is a land forecast, not a marine advisory. Check the appropriate official marine forecast before heading out on the water. Visit Stevens Weather Center for your local forecast.","National Hurricane Center / National Weather Service",b if not n else None,v)
  finalize_eotw_narration(data,air)
- j=dict(editorialVersion="condition-matched-v3",crew=crew_for(air),capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
+ j=dict(editorialVersion="condition-matched-v3",crew=crew,capturedAt=t.isoformat(),id=t.strftime("swc-%Y%m%dT%H%M%SZ"),slot=key,airAt=air.isoformat(),label=p_label(air),late=late,reports=data,forecasts=p,world=w,alerts=a,tropical=n,ski=ski)
  validate_snow_edition(j)
  (root/"edition.json").write_text(json.dumps(j,indent=2));print(j["id"],len(data),"verified desks")
 def call(a,timeout=300):sp.run([str(x) for x in a],check=True,timeout=timeout)
@@ -1229,7 +1240,9 @@ def render(root,index,out,models):
  from kokoro_onnx import Kokoro
  from ampixa_talkinghead import Avatar,renderers
  j=json.loads((root/"edition.json").read_text());validate_snow_edition(j);d=j["reports"][index];out.mkdir(exist_ok=False)
- desks=crew_desks(stamp(j["airAt"]))
+ crew=j.get("crew","morning")
+ assert crew in CREWS and (crew=="morning" or stamp(j["airAt"])>=NEW_CREWS_FROM)
+ desks=CREWS[crew]
  assert d["id"]==desks[index][0] and d["portrait"]==desks[index][5] and d["voice"]==desks[index][2]
  # Only the identical publicly displayed, owner-approved portrait is accepted.
  raw=get("https://stevensweathercenter.com/weather-team/"+d["id"]+".jpg",200000,86400,True)
