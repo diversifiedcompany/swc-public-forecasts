@@ -1,0 +1,57 @@
+name: SWC feature segments starter
+# Checks every 10 minutes and starts each segment's render once per hour.
+# GitHub's timer often runs 30 to 40 minutes late, so this goes by the time the
+# check actually runs, never by the minute it was set for.
+#   Game Day Forecast (airs about :43): render for this hour before :28, or for
+#     next hour from :54 on, after this hour's has aired.
+#   Destination Weather (airs about :13): render for next hour from :24 on,
+#     after this hour's has aired.
+# A segment already published for that hour, or already rendering, is skipped.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: swc-feature-starter
+  cancel-in-progress: false
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Start any segment that is due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/contents/features/latest.json" --jq .content | base64 -d > latest.json || echo '{}' > latest.json
+          gh api "repos/$REPO/actions/workflows/swc-feature-segments-live.yml/runs?per_page=20" \
+            --jq '[.workflow_runs[]|select(.status!="completed")|.display_title]' > busy.json
+          python3 - <<'PY' > plan.txt
+          import json,datetime as dt
+          now=dt.datetime.now(dt.timezone.utc);m=now.minute
+          hour=now.replace(minute=0,second=0,microsecond=0);nxt=hour+dt.timedelta(hours=1)
+          latest=json.load(open("latest.json"));busy=json.load(open("busy.json"))
+          def published(kind,air):
+              e=latest.get(kind) or {}
+              return bool(e) and dt.datetime.fromisoformat(e["airAt"].replace("Z","+00:00"))>=air
+          want=[]
+          if m<28: want.append(("sports",hour))
+          if m>=54: want.append(("sports",nxt))
+          if m>=24: want.append(("attractions",nxt))
+          for kind,air in want:
+              a=air.strftime("%Y-%m-%dT%H:%M:%SZ")
+              if published(kind,air): print("skip",kind,a,"already published")
+              elif any(t.startswith(f"Feature {kind} ") for t in busy): print("skip",kind,a,"already rendering")
+              else: print("start",kind,a)
+          PY
+          cat plan.txt
+          grep '^start ' plan.txt | while read -r _ kind air; do
+            gh api -X POST "repos/$REPO/actions/workflows/swc-feature-segments-live.yml/dispatches" \
+              -f ref=main -f "inputs[kind]=$kind" -f "inputs[air]=$air"
+            echo "Started $kind for $air"
+          done

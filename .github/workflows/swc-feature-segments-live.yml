@@ -1,18 +1,21 @@
 name: SWC feature segments (Destination Weather and Game Day Forecast)
 # Owner approved for air Dec 27 2026. Renders each hour on free runners, separate
 # from the top-of-hour forecast, whose start time this never touches.
-# Destination Weather airs about :13 (rendered from :52 the hour before);
-# Game Day Forecast airs about :43 (rendered from :22).
-# The station plays only a finished file whose airAt is the current hour.
+# Destination Weather airs about :13, Game Day Forecast about :43.
+# Started by swc-feature-segments-starter.yml, which checks every 10 minutes and
+# asks for each segment once per hour (GitHub's own timer runs too late to aim at
+# a minute). The station plays only a finished file whose airAt is the current hour.
+run-name: Feature ${{ inputs.kind }} ${{ inputs.air }}
 on:
-  schedule:
-    - cron: '52 * * * *'
-    - cron: '22 * * * *'
   workflow_dispatch:
     inputs:
       kind:
         description: attractions or sports
         required: true
+      air:
+        description: air hour in UTC, like 2026-12-28T01:00:00Z (blank picks one)
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -20,10 +23,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     concurrency:
-      group: swc-feature-live-${{ github.event_name == 'workflow_dispatch' && inputs.kind || (github.event.schedule == '52 * * * *' && 'attractions' || 'sports') }}
+      group: swc-feature-live-${{ inputs.kind }}
       cancel-in-progress: false
     env:
-      KIND: ${{ github.event_name == 'workflow_dispatch' && inputs.kind || (github.event.schedule == '52 * * * *' && 'attractions' || 'sports') }}
+      KIND: ${{ inputs.kind }}
       HF_HUB_DISABLE_TELEMETRY: '1'
       HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
       EGL_PLATFORM: surfaceless
@@ -38,6 +41,8 @@ jobs:
             /recovery-tools/
       - name: Switch, checks and air hour
         id: plan
+        env:
+          AIR_IN: ${{ inputs.air }}
         run: |
           set -euo pipefail
           [[ "$KIND" == attractions || "$KIND" == sports ]]
@@ -45,7 +50,9 @@ jobs:
           enabled=$(python3 -c "import json,os;print(json.load(open('recovery-tools/feature-segments.json'))[os.environ['KIND']]['enabled'])")
           echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
           # Attractions: next top of hour. Sports: this hour (airs at :43).
-          air=$(python3 -c "
+          air="$AIR_IN"
+          [[ -z "$air" || "$air" =~ ^20[0-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:00:00Z$ ]]
+          [[ -n "$air" ]] || air=$(python3 -c "
           import datetime as dt,os
           n=dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
           print((n+dt.timedelta(hours=1) if (os.environ['KIND']=='attractions' and dt.datetime.now(dt.timezone.utc).minute>=30) else n).strftime('%Y-%m-%dT%H:%M:%SZ'))")
@@ -116,7 +123,7 @@ jobs:
     permissions:
       contents: write
     env:
-      KIND: ${{ github.event_name == 'workflow_dispatch' && inputs.kind || (github.event.schedule == '52 * * * *' && 'attractions' || 'sports') }}
+      KIND: ${{ inputs.kind }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -139,11 +146,13 @@ jobs:
           assert hashlib.sha256(raw).hexdigest()==r["sha256"] and len(raw)==r["bytes"] and r["kind"]==kind
           air=dt.datetime.fromisoformat(r["airAt"].replace("Z","+00:00"))
           name=f"{kind}-{air.strftime('%Y%m%dT%H')}.mp4"
+          latest=pathlib.Path("features/latest.json")
+          j=json.loads(latest.read_text()) if latest.is_file() else {}
+          if kind in j and dt.datetime.fromisoformat(j[kind]["airAt"].replace("Z","+00:00"))>air:
+              print("A newer hour is already published; leaving it in place");raise SystemExit(0)
           d=pathlib.Path("features")/kind;d.mkdir(parents=True,exist_ok=True)
           (d/name).write_bytes(raw)
           for old in sorted(d.glob(f"{kind}-*.mp4"))[:-6]:old.unlink()   # keep the latest six
-          latest=pathlib.Path("features/latest.json")
-          j=json.loads(latest.read_text()) if latest.is_file() else {}
           j[kind]=dict(airAt=r["airAt"],path=f"features/{kind}/{name}",sha256=r["sha256"],bytes=r["bytes"],duration=r["duration"],
                        title=r["title"],presenter=r["presenter"],crew=r["crew"],playMinute=13 if kind=="attractions" else 43)
           latest.write_text(json.dumps(j,indent=2,sort_keys=True)+"\n");print(j[kind])
@@ -151,5 +160,6 @@ jobs:
           git config user.name 'SWC feature segments'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A features
+          git diff --cached --quiet && { echo "Nothing new to publish"; exit 0; }
           git commit -qm "Feature segment $KIND ready for air"
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
