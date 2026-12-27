@@ -211,13 +211,13 @@ def us_point(item, air):
     c = crew.point((name, f"{lat:.4f},{lon:.4f}"), air)
     p = c["periods"][0]
     return dict(kind="us", name=name, place=place, lat=lat, lon=lon, zone=zone, period=p, issue=c["issue"],
-                source="National Weather Service")
+                source="National Weather Service", alerts=alerts_at(lat, lon) or [])
 
 
 def attraction_words(x):
     if x["kind"] == "us":
         w = crew.words(x["period"])
-        return [f"Let's check {x['name']} {x['place']}.", w]
+        return [f"Let's check {x['name']} {x['place']}.", w] + ([alert_sentence(x["alerts"])] if x.get("alerts") else [])
     t = crew.stamp(x["valid"]).astimezone(ZoneInfo(x["zone"]))
     local = "midnight" if (t.hour, t.minute) == (0, 0) else "noon" if (t.hour, t.minute) == (12, 0) else crew.spoken_time(t, t.tzinfo)
     return [f"Over at {x['name']} {x['place']}, it's around {local} local time.",
@@ -233,7 +233,7 @@ def attraction_line(x):
     n = n[0].upper() + n[1:]
     if x["kind"] == "us":
         p = x["period"]
-        return f"{n} | {p['period']}: {p['temp']} F | {p['conditions']}"
+        return f"{n} | {p['period']}: {p['temp']} F | {p['conditions']}" + (" | ALERT" if x.get("alerts") else "")
     return f"{n} | {x['temp']} F | {symbol_label(x['symbol'])}"
 
 
@@ -248,6 +248,31 @@ def build_attractions(items, air, desk, name):
     rows.append(None)
     sources = sorted({x["source"] for x in items})
     return dict(lines=lines, sentences=spoken, rows=rows, intro=intro, source="; ".join(sources))
+
+
+# ---------------- serious weather (owner rule: alerts are never joked about) ----------------
+ALERT_EVENT = re.compile(r"Warning|Watch|Advisory|Emergency", re.I)
+ALERT_KIND = re.compile(r"weather|storm|snow|wind|flood|tornado|hurricane|freeze|frost|fog|ice|heat|cold|blizzard|avalanche|surf|tsunami|dust|marine|coastal|rip current|fire", re.I)
+
+
+def alerts_at(lat, lon):
+    """Active NWS warnings, watches and advisories at a US point; None if the check failed."""
+    try:
+        j = crew.get(f"https://api.weather.gov/alerts/active?status=actual&point={lat:.4f},{lon:.4f}", 2000000, 60)
+    except Exception as e:
+        print("Alert check unavailable", lat, lon, type(e).__name__, flush=True)
+        return None
+    events = []
+    for f in j.get("features", []):
+        e = f["properties"].get("event", "")
+        if ALERT_EVENT.search(e) and ALERT_KIND.search(e) and e not in events:
+            events.append(crew.safe(e))
+    return events
+
+
+def alert_sentence(events):
+    names = " and ".join(("a " + e.lower()) for e in events[:2])
+    return f"The National Weather Service has {names} in effect there. If you're in the area, follow the instructions from local officials."
 
 
 # ---------------- sports ----------------
@@ -328,6 +353,8 @@ def game_words(g, air):
     else:
         weather = ROOF_WORDS[roof].format(stadium=v["stadium"]) + f" Outside the stadium, {sky}, around {f['temp']} degrees."
     out = [lead.replace("AT&T", "A T and T"), weather.replace("AT&T", "A T and T")]
+    if g.get("alerts"):
+        out.append(alert_sentence(g["alerts"]))
     if roof == "open" and f["chance"] is not None and f["chance"] >= 30:
         out.append(f"There's a {round(f['chance'])} percent chance of precipitation around game time.")
     return out
@@ -385,12 +412,13 @@ def capture(kind, out, air):
             v = g["venue"]
             try:
                 g["forecast"] = hourly_at(v["lat"], v["lon"], crew.stamp(g["kickoff"]))
+                g["alerts"] = alerts_at(v["lat"], v["lon"]) or []
                 games.append(g)
             except Exception as e:
                 print("Game held", matchup(g), type(e).__name__, e, flush=True)
         assert len(games) >= 2, "Too few games with verified kickoff forecasts"
         body = build_sports(games, air, desk, s["name"])
-        data = dict(games=games, logos=False)
+        data = dict(games=games, logos=False, serious=any(g.get("alerts") for g in games))
     j = dict(kind=kind, title=s["name"], crew=crew_name, desk=desk[0], name=desk[1], voice=desk[2], lang=desk[3],
              portrait=desk[5], capturedAt=t.isoformat(), airAt=air.isoformat(), label=crew.p_label(air), **body, **data)
     validate(j)
@@ -467,7 +495,7 @@ def render(root, out, models):
         prev = g; n += 1
     cap.release(); assert n >= 30 and changes >= max(12, n // 8), "Actual presenter animation failed"
     mix, audio_mix = music_mix(audio, rate, production)
-    if j["kind"] == "sports":
+    if j["kind"] == "sports" and not j.get("serious"):
         mix = np.clip(mix + sports_cue_effects(np, rate, cues, len(mix)), -.98, .98)
         audio_mix["effects"] = "original synthesized cheer, scoreboard buzzer and referee whistle"
     sf.write(out / "mix.wav", mix, rate)
@@ -479,7 +507,7 @@ def render(root, out, models):
     show = min(on_camera, n / 25)
     filters = f"[1:v]fps=25,scale=750:674:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=750:674:(ow-iw)/2:(oh-ih)/2:color=0x081733,setsar=1[host];[0:v][host]overlay=34:182:repeatlast=0:eof_action=pass:enable='lt(t,{show:.6f})',format=yuv420p[v]"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", bg, "-i", rawvid, "-i", out / "mix.wav", "-filter_complex_threads", "1", "-filter_complex", filters, "-map", "[v]", "-map", "2:a:0", "-t", f"{duration:.3f}", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", body])
-    opening, _ = (sports_title_card if j["kind"] == "sports" else title_card)(out, j["title"])
+    opening, _ = sports_title_card(out, j["title"], quiet=bool(j.get("serious"))) if j["kind"] == "sports" else title_card(out, j["title"])
     final = out / "segment.mp4"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", opening, "-i", body, "-filter_complex", "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", final])
     crew.call(["ffmpeg", "-v", "error", "-xerror", "-i", final, "-f", "null", "-"])
@@ -633,6 +661,10 @@ def test():
     # Schedule window, outdoor games preferred, sorted by kickoff.
     games = schedule_games(air)
     assert games and all(crew.stamp(g["kickoff"]) >= air - dt.timedelta(minutes=10) for g in games)
+    warned = dict(open_g, alerts=["Winter Storm Warning"])
+    ww = game_words(warned, air)
+    assert ww[-1].startswith("The National Weather Service has a winter storm warning in effect there.") and "joke" not in " ".join(ww)
+    assert attraction_words(dict(a[0], alerts=["Wind Advisory"]))[-1].startswith("The National Weather Service has a wind advisory")
     assert desk_index_for("attractions", air) == 3
     assert sorted(desk_index_for("sports", air + dt.timedelta(hours=h)) for h in range(6)) == [0, 1, 2, 4, 5, 6]
     print("Verified rotation, wording, roof handling, schedule window and switches.", [matchup(g) for g in games])
@@ -832,7 +864,11 @@ def scoreboard_plates(j, out, cues, logo_bytes=None):
         d.rounded_rectangle((1480, 710, 1840, 850), radius=14, fill=(24, 27, 34, 255))
         d.text((1504, 724), "VENUE", font=font(28, False), fill=DIM)
         fit(d, (1504, 768), roof_badge(v["roof"]), 312, 40, WHITE)
-        fit(d, (80, 872), v["stadium"].upper() + "  |  " + v["city"].upper(), 1760, 36, (135, 217, 255, 255))
+        if g.get("alerts"):
+            d.rounded_rectangle((70, 862, 1850, 915), radius=10, fill=(165, 30, 45, 255))
+            fit(d, (90, 868), "NWS ALERT: " + " | ".join(g["alerts"][:2]).upper() + "  |  " + v["city"].upper(), 1740, 36, WHITE)
+        else:
+            fit(d, (80, 872), v["stadium"].upper() + "  |  " + v["city"].upper(), 1760, 36, (135, 217, 255, 255))
         im.convert("RGB").save(path); return path
     entries = []; drawn = {}
     for i, (_, row, seconds) in enumerate(cues):
@@ -844,7 +880,7 @@ def scoreboard_plates(j, out, cues, logo_bytes=None):
     (out / "plates.txt").write_text("\n".join(entries) + "\n")
 
 
-def sports_title_card(out, title):
+def sports_title_card(out, title, quiet=False):
     import numpy as np, soundfile as sf
     from PIL import Image, ImageDraw, ImageFont, ImageFilter
     import io
@@ -858,7 +894,9 @@ def sports_title_card(out, title):
     led_text(im, (960, 690), title.upper(), 104, (255, 176, 46, 255), Image, ImageDraw, ImageFont, ImageFilter, "mm")
     d.text((960, 815), "STEVENS WEATHER CENTER", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 42), fill=(135, 217, 255, 255), anchor="mm")
     png = out / "sports-title.png"; im.convert("RGB").save(png)
-    rate = 48000; wav = out / "sports-open.wav"; sf.write(wav, sports_open_audio(np, rate), rate)
+    rate = 48000; wav = out / "sports-open.wav"
+    if quiet: crew.hourly_theme(wav)   # active alert: station motif only, no cheer or buzzer
+    else: sf.write(wav, sports_open_audio(np, rate), rate)
     v = out / "opening.mp4"
     crew.call(["ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", "25", "-i", png, "-i", wav, "-vf", "format=yuv420p", "-t", "3", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", v])
     return v, None
