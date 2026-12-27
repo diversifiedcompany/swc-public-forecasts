@@ -1,0 +1,64 @@
+name: Outlet frame check (read-only)
+on:
+  push:
+    branches: [claude/outlet-frame-check]
+permissions:
+  contents: write
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          python3 -m pip install -q yt-dlp pillow
+      - name: Capture
+        run: |
+          mkdir -p out
+          stamp=$(date -u +%Y%m%dT%H%M%SZ); echo "$stamp" > out/captured-utc.txt
+          # Website, Roku and (likely) Fire TV feed
+          timeout 60 ffmpeg -nostdin -v error -i https://live.stevensweathercenter.com/hls/live.m3u8 -frames:v 1 -update 1 out/hls.png || echo "hls failed" >> out/errors.txt
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 https://live.stevensweathercenter.com/hls/live.m3u8 > out/hls-size.txt 2>&1 || true
+          # YouTube live
+          vid=$(curl -sL -A 'Mozilla/5.0' https://www.youtube.com/@diversifiedcompany/live | grep -o '"videoId":"[A-Za-z0-9_-]\{11\}"' | head -1 | cut -d'"' -f4)
+          echo "youtube video: $vid" >> out/errors.txt
+          if [ -n "$vid" ]; then
+            curl -sfL -o out/youtube-thumb.jpg "https://i.ytimg.com/vi/$vid/maxresdefault_live.jpg" || echo "yt thumb failed" >> out/errors.txt
+            url=$(timeout 60 yt-dlp -g -f 'best[height<=1080]' "https://www.youtube.com/watch?v=$vid" 2>>out/errors.txt | head -1)
+            if [ -n "$url" ]; then timeout 60 ffmpeg -nostdin -v error -i "$url" -frames:v 1 -update 1 out/youtube.png || echo "yt frame failed" >> out/errors.txt; fi
+          fi
+          # Rumble live
+          rurl=$(timeout 60 yt-dlp -g "https://rumble.com/user/DiversifiedMedia/live" 2>>out/errors.txt | head -1)
+          if [ -n "$rurl" ]; then timeout 60 ffmpeg -nostdin -v error -i "$rurl" -frames:v 1 -update 1 out/rumble.png || echo "rumble frame failed" >> out/errors.txt; fi
+          ls -la out
+      - name: Measure borders
+        run: |
+          python3 - <<'PY'
+          import json, glob
+          from PIL import Image
+          res={}
+          for p in sorted(glob.glob('out/*.png')+glob.glob('out/*.jpg')):
+              im=Image.open(p).convert('L'); w,h=im.size; px=im.load()
+              def dark_col(x): return sum(px[x,y]<24 for y in range(0,h,2))/len(range(0,h,2))>0.97
+              def dark_row(y): return sum(px[x,y]<24 for x in range(0,w,2))/len(range(0,w,2))>0.97
+              l=0
+              while l<w//4 and dark_col(l): l+=1
+              r=0
+              while r<w//4 and dark_col(w-1-r): r+=1
+              t=0
+              while t<h//4 and dark_row(t): t+=1
+              b=0
+              while b<h//4 and dark_row(h-1-b): b+=1
+              res[p]=dict(width=w,height=h,left=l,right=r,top=t,bottom=b,
+                          width_used_pct=round(100*(w-l-r)/w,2),height_used_pct=round(100*(h-t-b)/h,2))
+          json.dump(res,open('out/borders.json','w'),indent=1); print(json.dumps(res,indent=1))
+          PY
+      - name: Save results to branch
+        run: |
+          git config user.name "swc-frame-check"; git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan claude/outlet-frame-check-results
+          git rm -rfq . ; cp -r out/* . ; rm -rf out
+          git add -A; git commit -qm "Outlet frame check $(cat captured-utc.txt)"
+          git push -f origin claude/outlet-frame-check-results
