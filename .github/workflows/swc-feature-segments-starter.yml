@@ -56,7 +56,7 @@ jobs:
               else: print("start",kind,a)
           PY
           cat plan.txt
-          grep '^start ' plan.txt | while read -r _ kind air; do
+          { grep '^start ' plan.txt || true; } | while read -r _ kind air; do
             gh api -X POST "repos/$REPO/actions/workflows/swc-feature-segments-live.yml/dispatches" \
               -f ref=main -f "inputs[kind]=$kind" -f "inputs[air]=$air"
             echo "Started $kind for $air"
