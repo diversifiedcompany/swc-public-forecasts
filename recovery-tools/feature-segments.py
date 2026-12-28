@@ -501,9 +501,10 @@ def render(root, out, models):
         if prev is not None and np.mean(np.abs(g - prev)) > .05: changes += 1
         prev = g; n += 1
     cap.release(); assert n >= 30 and changes >= max(12, n // 8), "Actual presenter animation failed"
-    mix, audio_mix = music_mix(audio, rate, production)
-    if j["kind"] == "sports" and not j.get("serious"):
-        alerted = [k for k, g in enumerate(j["games"]) if g.get("alerts")]
+    game_day = j["kind"] == "sports" and not j.get("serious")
+    alerted = [k for k, g in enumerate(j["games"]) if g.get("alerts")] if game_day else []
+    mix, audio_mix = music_mix(audio, rate, production, game_day=game_day, cues=cues, alerted=alerted)
+    if game_day:
         mix = np.clip(mix + sports_cue_effects(np, rate, cues, len(mix), alerted), -.98, .98)
         audio_mix["effects"] = "original synthesized cheer, scoreboard buzzer and referee whistle"
     sf.write(out / "mix.wav", mix, rate)
@@ -526,21 +527,53 @@ def render(root, out, models):
     (out / "receipt.json").write_text(json.dumps(receipt, indent=2)); print(receipt, flush=True)
 
 
-def music_mix(audio, rate, production):
+def sports_bed(track, count, rate):
+    """Overlap the ending and opening so long forecasts have no hard restart."""
+    import numpy as np
+    overlap = rate
+    assert len(track) > 2 * overlap
+    angle = np.linspace(0, np.pi / 2, overlap, dtype=np.float32)
+    bed = np.empty(count, dtype=np.float32)
+    bed[:len(track)] = track[:count]
+    end = len(track)
+    while end < count:
+        start = end - overlap
+        bed[start:end] *= np.cos(angle)
+        bed[start:end] += track[:overlap] * np.sin(angle)
+        bed[end:end + len(track) - overlap] = track[overlap:overlap + count - end]
+        end += len(track) - overlap
+    return bed
+
+
+def music_mix(audio, rate, production, *, game_day=False, cues=(), alerted=()):
     import numpy as np
     t = np.arange(len(audio)) / rate; duration = len(audio) / rate
     part = crew.station_daypart(production)
-    theme = HERE / "music" / (part + ".opus")
+    theme = HERE / "music" / ("game-day.opus" if game_day else part + ".opus")
     raw = sp.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(theme), "-ar", str(rate), "-ac", "1", "-f", "f32le", "-"], timeout=20)
     track = np.frombuffer(raw, dtype="<f4")
-    bed = track[(np.arange(len(audio)) + 23 * rate) % len(track)].copy()
+    if game_day:
+        bed = sports_bed(track, len(audio), rate)
+    else:
+        bed = track[(np.arange(len(audio)) + 23 * rate) % len(track)].copy()
     bed *= np.minimum(1, t / .35) * np.minimum(1, (duration - t) / .35)
     voice = audio * .88
     active = voice[np.abs(voice) > .015]; voice_rms = float(np.sqrt(np.mean(active ** 2)))
     bed *= crew.narration_bed_target(voice_rms) / float(np.sqrt(np.mean(bed ** 2)))
+    # Fade out ahead of an alerted matchup. Never boost other rows to compensate.
+    if game_day and alerted:
+        start = 0
+        for kind, row, seconds in cues:
+            end = start + round(seconds * rate)
+            if kind == "row" and row in alerted:
+                lo, hi = max(0, start - rate // 4), min(len(bed), end + rate // 4)
+                bed[lo:start] *= np.linspace(1, 0, start - lo)
+                bed[start:end] = 0
+                bed[end:hi] *= np.linspace(0, 1, hi - end)
+            start = end
     bed_rms = float(np.sqrt(np.mean(bed ** 2)))
     assert bed_rms <= voice_rms * .18
-    return np.clip(voice + bed, -.98, .98), dict(arrangement="daypart-" + part, musicRelativeDb=round(20 * np.log10(bed_rms / voice_rms), 2))
+    return np.clip(voice + bed, -.98, .98), dict(arrangement="game-day" if game_day else "daypart-" + part, musicRelativeDb=round(20 * np.log10(bed_rms / voice_rms), 2) if bed_rms else None)
 
 
 def title_card(out, title):
@@ -634,6 +667,14 @@ def plates(j, out, cues, duration, logo_bytes=None):
 def test():
     try: import numpy as np
     except ImportError: np = None   # plain runner python: sound checks run in the render environment
+    assert (HERE / "music/game-day.opus").stat().st_size > 100000
+    if np is not None:
+        # Check a short report and multiple overlaps without requiring FFmpeg.
+        sample = np.linspace(-.3, .3, 600, dtype=np.float32)
+        for size in (170, 600, 601, 1790):
+            loop = sports_bed(sample, size, 10)
+            assert len(loop) == size and np.isfinite(loop).all()
+            assert np.max(np.abs(np.diff(loop))) < .08
     s = switch()
     assert all(isinstance(s[k]["enabled"], bool) for k in s)   # owner approved both for air, Dec 27 2026
     air = crew.stamp("2026-12-27T21:00:00Z")
