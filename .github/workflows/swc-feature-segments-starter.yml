@@ -7,9 +7,15 @@ name: SWC feature segments starter
 #   Destination Weather (airs about :13): render for next hour from :24 on,
 #     after this hour's has aired.
 # A segment already published for that hour, or already rendering, is skipped.
+# GitHub's own timer fires only every few hours in this repository, so the check
+# also runs whenever the hourly forecast's own jobs start or finish (several
+# times an hour, at about :03, :10, :27, :31 and :48).
 on:
   schedule:
     - cron: '*/10 * * * *'
+  workflow_run:
+    workflows: ["SWC fresh hourly TV recovery", "SWC recurring seven-presenter hourly pre-air"]
+    types: [requested, completed]
   workflow_dispatch:
 permissions:
   contents: read
