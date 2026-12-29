@@ -1,0 +1,99 @@
+name: SWC outfit audition (sample images only, no publishing)
+on:
+  push:
+    branches: [claude/outfit-audition]
+    paths: ['.github/workflows/swc-outfit-audition.yml', 'recovery-tools/outfit_audition/**']
+permissions:
+  contents: write
+concurrency:
+  group: swc-outfit-audition
+  cancel-in-progress: true
+jobs:
+  outfit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        key: ['01','02','03','04','05','06']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            recovery-tools/outfit_audition
+            recovery-tools/crew
+          sparse-checkout-cone-mode: false
+      - name: Get stable-diffusion.cpp (prebuilt release, else build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/sd"; mkdir -p "$d"; cd "$d"
+          gh release view -R leejet/stable-diffusion.cpp --json assets --jq '.assets[].name' > assets.txt
+          name=$(grep -iE 'ubuntu|linux' assets.txt | grep -iE 'x64|x86_64|amd64|avx2' | grep -viE 'cuda|vulkan|rocm|sycl|arm|aarch64' | head -1 || true)
+          if [ -n "$name" ]; then gh release download -R leejet/stable-diffusion.cpp --pattern "$name"; unzip -oq "$name" || tar -xf "$name" || true; fi
+          exe=$(find "$d" -type f \( -name sd -o -name sd-cli \) | head -1 || true)
+          if [ -z "$exe" ]; then
+            git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp src
+            cmake -S src -B build -DCMAKE_BUILD_TYPE=Release >/dev/null
+            cmake --build build --config Release -j"$(nproc)" >/dev/null
+            exe=$(find "$d/build" -type f \( -name sd -o -name sd-cli \) | head -1)
+          fi
+          chmod +x "$exe"; echo "SD_EXE=$exe" >> "$GITHUB_ENV"
+          export LD_LIBRARY_PATH="$(dirname "$exe"):${LD_LIBRARY_PATH:-}"
+          "$exe" --help | grep -iE "init-img|mask|strength" || true
+      - name: Download FLUX.1-schnell (Apache-2.0) and encoders
+        run: |
+          set -uo pipefail
+          m="$RUNNER_TEMP/models"; mkdir -p "$m"
+          get(){ out="$1"; shift; for u in "$@"; do code=$(curl -sL -o "$out" -w '%{http_code}' --retry 2 "$u"); echo "::warning::download $code $u"; if [ "$code" = 200 ]; then return 0; fi; done; return 1; }
+          H=https://huggingface.co
+          get "$m/flux.gguf" $H/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q4_K_S.gguf $H/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q4_0.gguf || exit 1
+          get "$m/ae.safetensors" $H/black-forest-labs/FLUX.1-schnell/resolve/main/ae.safetensors $H/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors $H/ffxvs/vae-flux/resolve/main/ae.safetensors || exit 1
+          get "$m/clip_l.safetensors" $H/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors || exit 1
+          get "$m/t5xxl.safetensors" $H/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors || exit 1
+      - name: Paint in the outfit (masked image-to-image, face and pose kept)
+        run: |
+          set -euo pipefail
+          exe="$SD_EXE"; export LD_LIBRARY_PATH="$(dirname "$exe"):${LD_LIBRARY_PATH:-}"
+          m="$RUNNER_TEMP/models"; mkdir -p out
+          read host outfit < <(python3 -c "import json;h,o=json.load(open('recovery-tools/outfit_audition/jobs.json'))['${{ matrix.key }}'];print(h,o)")
+          python3 -c "from PIL import Image" 2>/dev/null || pip install -q pillow
+          python3 -c "from PIL import Image;Image.open('recovery-tools/crew/$host-0.jpg').convert('RGB').save('init.png')"
+          prompt="Photorealistic full-length studio photograph of a professional television meteorologist standing upright facing the camera, hands lightly clasped in front at the waist, wearing ${outfit}, plain deep navy blue seamless studio backdrop with a soft blue floor, soft even studio lighting, sharp detail"
+          for strength in 0.85 0.95; do
+            start=$(date +%s)
+            "$exe" --diffusion-model "$m/flux.gguf" --vae "$m/ae.safetensors" --clip_l "$m/clip_l.safetensors" --t5xxl "$m/t5xxl.safetensors" \
+              -p "$prompt" --cfg-scale 1.0 --sampling-method euler --steps 8 -W 576 -H 1344 --seed 7 -t 4 \
+              -i init.png --mask "recovery-tools/outfit_audition/$host-mask.png" --strength $strength \
+              -o "out/outfit-${{ matrix.key }}-$host-st${strength}.png"
+            echo "outfit ${{ matrix.key }} strength $strength took $(( $(date +%s) - start )) s"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: outfit-${{ matrix.key }}
+          path: out/
+          retention-days: 3
+  collect:
+    needs: outfit
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: outfit-*
+          path: outfits
+      - name: Copy images to the samples branch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir out; find outfits -name '*.png' -exec cp {} out/ \;
+          cd out; ls
+          git init -q -b claude/outfit-audition-samples
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Outfit audition samples (not for broadcast)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:claude/outfit-audition-samples
