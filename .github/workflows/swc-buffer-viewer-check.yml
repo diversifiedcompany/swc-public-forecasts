@@ -1,0 +1,33 @@
+name: SWC buffering viewer check (read-only)
+on:
+  push:
+    branches: [claude/buffer-viewer-check]
+  workflow_dispatch:
+    inputs:
+      seconds: {description: seconds to watch, default: '4200'}
+permissions:
+  contents: write
+concurrency: {group: swc-buffer-viewer-check, cancel-in-progress: false}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env: {GITHUB_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          python3 -m pip install -q yt-dlp
+      - name: Watch website/Roku feed and YouTube
+        env: {SECONDS_TO_WATCH: "${{ github.event.inputs.seconds || '4200' }}"}
+        run: |
+          mkdir -p out
+          python3 tools/viewer_check.py website https://live.stevensweathercenter.com/hls/live.m3u8 "$SECONDS_TO_WATCH" out/website.json &
+          ( yt=$(yt-dlp -g --no-warnings -f 'best[protocol^=m3u8]' 'https://www.youtube.com/@diversifiedcompany/live' 2>out/yt-dlp.txt | head -1)
+            if [ -n "$yt" ]; then python3 tools/viewer_check.py youtube "$yt" "$SECONDS_TO_WATCH" out/youtube.json; else echo none >> out/yt-dlp.txt; fi ) &
+          ( for i in $(seq 1 $(( SECONDS_TO_WATCH / 600 ))); do sleep 600; ./tools/push-results.sh || true; done ) &
+          wait
+      - name: Publish results
+        if: always()
+        run: ./tools/push-results.sh
