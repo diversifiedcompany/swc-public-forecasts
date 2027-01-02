@@ -1,4 +1,4 @@
-name: SWC outfit audition (sample images only, no publishing)
+name: SWC outfit audition v2, all 14 (sample images only, no publishing)
 on:
   push:
     branches: [claude/outfit-audition]
@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 19
       matrix:
-        key: ['01','02','03','04','05','06']
+        key: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -54,23 +54,28 @@ jobs:
           get "$m/ae.safetensors" $H/black-forest-labs/FLUX.1-schnell/resolve/main/ae.safetensors $H/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors $H/ffxvs/vae-flux/resolve/main/ae.safetensors || exit 1
           get "$m/clip_l.safetensors" $H/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors || exit 1
           get "$m/t5xxl.safetensors" $H/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors || exit 1
-      - name: Paint in the outfit (masked image-to-image, face and pose kept)
+      - name: Paint in the outfits (masked image-to-image, face and pose kept)
         run: |
           set -euo pipefail
           exe="$SD_EXE"; export LD_LIBRARY_PATH="$(dirname "$exe"):${LD_LIBRARY_PATH:-}"
           m="$RUNNER_TEMP/models"; mkdir -p out
-          read host outfit < <(python3 -c "import json;h,o=json.load(open('recovery-tools/outfit_audition/jobs.json'))['${{ matrix.key }}'];print(h,o)")
           python3 -c "from PIL import Image" 2>/dev/null || pip install -q pillow
-          python3 -c "from PIL import Image;Image.open('recovery-tools/crew/$host-0.jpg').convert('RGB').save('init.png')"
-          prompt="Photorealistic full-length studio photograph of a professional television meteorologist standing upright facing the camera, hands lightly clasped in front at the waist, wearing ${outfit}, plain deep navy blue seamless studio backdrop with a soft blue floor, soft even studio lighting, sharp detail"
-          for strength in 0.85 0.95; do
+          python3 - <<'P' > list.tsv
+          import json
+          for e in json.load(open('recovery-tools/outfit_audition/jobs.json'))['${{ matrix.key }}']:
+              print(e['host'],e['n'],e['outfit'],sep='\t')
+          P
+          while IFS=$'\t' read -r host n outfit; do
+            src="recovery-tools/outfit_audition/base/$host-0.jpg"; [ -f "$src" ] || src="recovery-tools/crew/$host-0.jpg"
+            python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save('init.png')" "$src"
+            prompt="Photorealistic full-length studio photograph of a professional television meteorologist standing upright facing the camera, hands lightly clasped in front at the waist, wearing ${outfit}, plain deep navy blue seamless studio backdrop with a soft blue floor, soft even studio lighting, sharp detail"
             start=$(date +%s)
             "$exe" --diffusion-model "$m/flux.gguf" --vae "$m/ae.safetensors" --clip_l "$m/clip_l.safetensors" --t5xxl "$m/t5xxl.safetensors" \
               -p "$prompt" --cfg-scale 1.0 --sampling-method euler --steps 8 -W 576 -H 1344 --seed 7 -t 4 \
-              -i init.png --mask "recovery-tools/outfit_audition/$host-mask.png" --strength $strength \
-              -o "out/outfit-${{ matrix.key }}-$host-st${strength}.png"
-            echo "outfit ${{ matrix.key }} strength $strength took $(( $(date +%s) - start )) s"
-          done
+              -i init.png --mask "recovery-tools/outfit_audition/$host-mask.png" --strength 0.9 \
+              -o "out/$host-outfit-$n.png" < /dev/null
+            echo "$host outfit $n took $(( $(date +%s) - start )) s"
+          done < list.tsv
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: outfit-${{ matrix.key }}
